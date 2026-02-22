@@ -184,7 +184,7 @@ public class LogMelFeatureExtractor {
     }
     
     private float[] createMelFilterbank() {
-        int nFreq = N_FFT / 2 + 1;
+        int nFreq = N_FFT + 1;  // Match powerSpectrum length (n/2 + 1 where n = N_FFT * 2)
         float[] melFB = new float[N_MELS * nFreq];
         
         float melMin = hzToMel(0);

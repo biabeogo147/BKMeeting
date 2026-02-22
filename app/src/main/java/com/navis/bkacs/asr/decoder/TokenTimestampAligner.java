@@ -85,8 +85,9 @@ public class TokenTimestampAligner {
             String tokenStr = tokenizer.decode(Collections.singletonList(tt.tokenId));
             
             // Check if this token starts a new word
-            boolean startsNewWord = tokenStr.startsWith("▁") || tokenStr.startsWith("##") || 
-                                    tokenStr.startsWith(" ") || tokenStr.startsWith("_");
+            // Only tokens with ▁ prefix start new words
+            // Tokens with ## or no prefix are continuations of current word
+            boolean startsNewWord = tokenStr.startsWith("▁");
             
             if (startsNewWord && !currentWordTokens.isEmpty()) {
                 // Save previous word

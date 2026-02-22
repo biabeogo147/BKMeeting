@@ -89,6 +89,7 @@ public class BpeTokenizer {
             } else if (token.startsWith("##")) {
                 sb.append(token.substring(2));
             } else {
+                // Non-prefixed token is continuation of current word (no space)
                 sb.append(token);
             }
         }
@@ -111,7 +112,9 @@ public class BpeTokenizer {
             }
             
             String token = idToToken.getOrDefault(id, "");
-            boolean isWordStart = token.startsWith("▁") || token.startsWith("##");
+            // Only tokens with ▁ prefix start new words
+            // Tokens with ## or no prefix are continuations
+            boolean isWordStart = token.startsWith("▁");
             
             if (isWordStart && currentWord.length() > 0) {
                 // Save previous word
