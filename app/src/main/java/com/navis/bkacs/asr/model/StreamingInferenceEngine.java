@@ -1,82 +1,211 @@
 package com.navis.bkacs.asr.model;
 
+import ai.onnxruntime.OrtEnvironment;
+import ai.onnxruntime.OrtException;
+
 import com.navis.bkacs.asr.api.RecognizerConfig;
 import com.navis.bkacs.asr.api.WordTimestamp;
 import com.navis.bkacs.asr.audio.AudioFrame;
+import com.navis.bkacs.asr.audio.LogMelFeatureExtractor;
+import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
+import com.navis.bkacs.asr.decoder.TokenTimestampAligner;
+import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
 
+import android.content.Context;
+
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
+/**
+ * Streaming inference engine using real ONNX transducer decoder with beam search.
+ */
 public class StreamingInferenceEngine {
-    private static final int SAMPLE_RATE = 16000;
-
+    private static final int BEAM_SIZE = 5;
+    private static final int FEATURE_CHUNK_FRAMES = 16;
+    
     private final RecognizerConfig.InferenceConfig config;
+    private final String modelName;
+    private final boolean modelReady;
+    
+    private final LogMelFeatureExtractor featureExtractor;
+    private final BeamSearchTransducerDecoder decoder;
+    private final TokenTimestampAligner timestampAligner;
+    private final BpeTokenizer tokenizer;
+    
     private long segmentStartMs = -1L;
     private long segmentEndMs = -1L;
-    private int totalSamples = 0;
-
-    public StreamingInferenceEngine(RecognizerConfig.InferenceConfig config) {
+    private List<Short> sampleBuffer;
+    private List<float[]> featureBuffer;
+    private BeamSearchTransducerDecoder.DecodeResult lastPartialResult;
+    
+    public StreamingInferenceEngine(
+            Context context,
+            RecognizerConfig.InferenceConfig config,
+            RecognizerConfig.ModelConfig modelConfig,
+            boolean modelReady,
+            OnnxSessionManager sessionManager) throws OrtException, IOException {
+        
         this.config = config;
+        this.modelName = modelConfig.modelName;
+        this.modelReady = modelReady;
+        
+        this.featureExtractor = new LogMelFeatureExtractor();
+        
+        if (modelReady) {
+            OnnxModelInspector.ModelIoSpec ioSpec = OnnxModelInspector.inspect(
+                    modelConfig.modelName,
+                    sessionManager.getEncoderSession(),
+                    sessionManager.getDecoderSession(),
+                    sessionManager.getJoinerSession()
+            );
+            
+            this.decoder = new BeamSearchTransducerDecoder(
+                    OrtEnvironment.getEnvironment(),
+                    sessionManager.getEncoderSession(),
+                    sessionManager.getDecoderSession(),
+                    sessionManager.getJoinerSession(),
+                    ioSpec,
+                    BEAM_SIZE
+            );
+            
+            String tokensPath = modelConfig.assetsModelDir + "/tokens.txt";
+            this.tokenizer = BpeTokenizer.loadFromAssets(context, tokensPath);
+            this.timestampAligner = new TokenTimestampAligner(tokenizer);
+        } else {
+            this.decoder = null;
+            this.tokenizer = null;
+            this.timestampAligner = null;
+        }
+        
+        resetSegment();
     }
-
+    
     public void acceptAudioChunk(AudioFrame frame) {
         if (segmentStartMs < 0) {
             segmentStartMs = frame.captureTimeMs;
         }
         segmentEndMs = frame.captureTimeMs;
-        totalSamples += frame.samples.length;
+        
+        for (short sample : frame.samples) {
+            sampleBuffer.add(sample);
+        }
+        
+        int samplesPerFrame = 160;
+        while (sampleBuffer.size() >= samplesPerFrame * FEATURE_CHUNK_FRAMES) {
+            short[] chunk = new short[samplesPerFrame * FEATURE_CHUNK_FRAMES];
+            for (int i = 0; i < chunk.length; i++) {
+                chunk[i] = sampleBuffer.get(i);
+            }
+            sampleBuffer.subList(0, chunk.length).clear();
+            
+            float[][] features = featureExtractor.extract(chunk);
+            Collections.addAll(featureBuffer, features);
+        }
     }
-
+    
     public DecodeResult decodePartial() {
-        if (totalSamples <= 0) {
+        if (!modelReady || decoder == null) {
+            return new DecodeResult("Model not ready", Collections.emptyList());
+        }
+        
+        if (featureBuffer.isEmpty()) {
             return new DecodeResult("", Collections.emptyList());
         }
-
-        double seconds = (double) totalSamples / SAMPLE_RATE;
-        String text = String.format(Locale.US, "partial %.2fs", seconds);
-        return new DecodeResult(text, buildWordTimestamps(text));
+        
+        try {
+            float[][] features = featureBuffer.toArray(new float[0][]);
+            decoder.encodeFeatures(features);
+            
+            while (decoder.decodeStep()) {
+                // Continue decoding
+            }
+            
+            lastPartialResult = decoder.getPartialResult();
+            String text = tokenizer.decode(lastPartialResult.tokenIds);
+            
+            List<WordTimestamp> timestamps = Collections.emptyList();
+            if (config.enableWordTimestamps) {
+                timestamps = timestampAligner.alignTokensToWords(
+                        lastPartialResult.tokenIds,
+                        getTokenTimeSteps(lastPartialResult),
+                        segmentStartMs
+                );
+            }
+            
+            return new DecodeResult(text, timestamps);
+            
+        } catch (OrtException e) {
+            return new DecodeResult("Decode error: " + e.getMessage(), Collections.emptyList());
+        }
     }
-
+    
     public DecodeResult finalizeSegment() {
-        if (totalSamples <= 0) {
-            return new DecodeResult("", Collections.emptyList());
+        if (!modelReady || decoder == null) {
+            return new DecodeResult("Model not ready", Collections.emptyList());
         }
-
-        double seconds = (double) totalSamples / SAMPLE_RATE;
-        String text = String.format(Locale.US, "final %.2fs", seconds);
-        DecodeResult result = new DecodeResult(text, buildWordTimestamps(text));
-        resetSegment();
-        return result;
+        
+        try {
+            if (!sampleBuffer.isEmpty()) {
+                short[] remaining = new short[sampleBuffer.size()];
+                for (int i = 0; i < remaining.length; i++) {
+                    remaining[i] = sampleBuffer.get(i);
+                }
+                float[][] features = featureExtractor.extract(remaining);
+                Collections.addAll(featureBuffer, features);
+            }
+            
+            float[][] allFeatures = featureBuffer.toArray(new float[0][]);
+            decoder.encodeFeatures(allFeatures);
+            
+            while (decoder.decodeStep()) {
+                // Continue decoding
+            }
+            
+            BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
+            String text = tokenizer.decode(finalResult.tokenIds);
+            
+            List<WordTimestamp> timestamps = Collections.emptyList();
+            if (config.enableWordTimestamps) {
+                timestamps = timestampAligner.alignTokensToWords(
+                        finalResult.tokenIds,
+                        getTokenTimeSteps(finalResult),
+                        segmentStartMs
+                );
+            }
+            
+            resetSegment();
+            return new DecodeResult(text, timestamps);
+            
+        } catch (OrtException e) {
+            return new DecodeResult("Decode error: " + e.getMessage(), Collections.emptyList());
+        }
     }
-
+    
     public void resetSegment() {
         segmentStartMs = -1L;
         segmentEndMs = -1L;
-        totalSamples = 0;
+        sampleBuffer = new ArrayList<>();
+        featureBuffer = new ArrayList<>();
+        lastPartialResult = null;
+        
+        if (featureExtractor != null) {
+            featureExtractor.reset();
+        }
+        if (decoder != null) {
+            decoder.reset();
+        }
     }
-
-    private List<WordTimestamp> buildWordTimestamps(String text) {
-        if (!config.enableWordTimestamps || segmentStartMs < 0 || segmentEndMs < segmentStartMs || text.isEmpty()) {
-            return Collections.emptyList();
+    
+    private List<Integer> getTokenTimeSteps(BeamSearchTransducerDecoder.DecodeResult result) {
+        List<Integer> timeSteps = new ArrayList<>();
+        int framesPerToken = Math.max(1, result.timeSteps / Math.max(1, result.tokenIds.size()));
+        
+        for (int i = 0; i < result.tokenIds.size(); i++) {
+            timeSteps.add(i * framesPerToken);
         }
-
-        String[] words = text.split("\\s+");
-        if (words.length == 0) {
-            return Collections.emptyList();
-        }
-
-        long total = Math.max(1L, segmentEndMs - segmentStartMs);
-        long slot = Math.max(1L, total / words.length);
-        List<WordTimestamp> out = new ArrayList<>(words.length);
-        long cursor = segmentStartMs;
-        for (int i = 0; i < words.length; i++) {
-            long start = cursor;
-            long end = (i == words.length - 1) ? segmentEndMs : Math.min(segmentEndMs, cursor + slot);
-            out.add(new WordTimestamp(words[i], start, end));
-            cursor = end;
-        }
-        return out;
+        
+        return timeSteps;
     }
 }

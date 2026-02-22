@@ -8,10 +8,18 @@ import org.junit.Test;
 public class ModelPathResolverJavaTest {
     @Test
     public void buildAssetPathFollowsConfig() {
-        RecognizerConfig.ModelConfig config = new RecognizerConfig.ModelConfig("speech.onnx", "assets_models", "models");
+        RecognizerConfig.ModelConfig config = new RecognizerConfig.ModelConfig(
+                "zipformer/fp32",
+                "zipformer",
+                "encoder.onnx",
+                "decoder.onnx",
+                "joiner.onnx",
+                "bpe.model",
+                "models"
+        );
 
-        String path = ModelPathResolver.buildAssetPath(config);
+        String path = ModelPathResolver.buildAssetPath(config.assetsModelDir, config.encoderFileName);
 
-        Assert.assertEquals("assets_models/speech.onnx", path);
+        Assert.assertEquals("zipformer/encoder.onnx", path);
     }
 }

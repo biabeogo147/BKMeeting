@@ -18,31 +18,61 @@ public class ModelPathResolver {
         this.modelConfig = modelConfig;
     }
 
-    public String resolveModelPath() throws IOException {
+    public ResolvedModelPaths resolveModelPaths() throws IOException {
         File localDir = new File(context.getFilesDir(), modelConfig.localModelSubdir);
         if (!localDir.exists()) {
             //noinspection ResultOfMethodCallIgnored
             localDir.mkdirs();
         }
 
-        File localModel = new File(localDir, modelConfig.modelFileName);
-        if (localModel.exists()) {
-            return localModel.getAbsolutePath();
+        File encoder = new File(localDir, modelConfig.encoderFileName);
+        File decoder = new File(localDir, modelConfig.decoderFileName);
+        File joiner = new File(localDir, modelConfig.joinerFileName);
+
+        ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.encoderFileName), encoder);
+        ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.decoderFileName), decoder);
+        ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.joinerFileName), joiner);
+        
+        // Copy BPE tokenizer tokens file if specified
+        String bpePath = null;
+        if (modelConfig.bpeFileName != null && !modelConfig.bpeFileName.isEmpty()) {
+            File bpe = new File(localDir, modelConfig.bpeFileName);
+            ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.bpeFileName), bpe);
+            bpePath = bpe.getAbsolutePath();
         }
 
-        String assetPath = buildAssetPath(modelConfig);
+        return new ResolvedModelPaths(encoder.getAbsolutePath(), decoder.getAbsolutePath(), joiner.getAbsolutePath(), bpePath);
+    }
+
+    private void ensureCopied(String assetPath, File localPath) throws IOException {
+        if (localPath.exists()) {
+            return;
+        }
         try (InputStream input = context.getAssets().open(assetPath);
-             OutputStream output = java.nio.file.Files.newOutputStream(localModel.toPath())) {
+             OutputStream output = java.nio.file.Files.newOutputStream(localPath.toPath())) {
             byte[] buf = new byte[4096];
             int read;
             while ((read = input.read(buf)) > 0) {
                 output.write(buf, 0, read);
             }
         }
-        return localModel.getAbsolutePath();
     }
 
-    public static String buildAssetPath(RecognizerConfig.ModelConfig config) {
-        return config.assetsModelDir + "/" + config.modelFileName;
+    public static String buildAssetPath(String assetsModelDir, String fileName) {
+        return assetsModelDir + "/" + fileName;
+    }
+
+    public static final class ResolvedModelPaths {
+        public final String encoderPath;
+        public final String decoderPath;
+        public final String joinerPath;
+        public final String bpePath;
+
+        public ResolvedModelPaths(String encoderPath, String decoderPath, String joinerPath, String bpePath) {
+            this.encoderPath = encoderPath;
+            this.decoderPath = decoderPath;
+            this.joinerPath = joinerPath;
+            this.bpePath = bpePath;
+        }
     }
 }

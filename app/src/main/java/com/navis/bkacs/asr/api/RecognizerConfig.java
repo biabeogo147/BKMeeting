@@ -96,17 +96,41 @@ public class RecognizerConfig {
     }
 
     public static class ModelConfig {
-        public final String modelFileName;
+        public final String modelName;
         public final String assetsModelDir;
+        public final String encoderFileName;
+        public final String decoderFileName;
+        public final String joinerFileName;
+        public final String bpeFileName;
         public final String localModelSubdir;
 
         public ModelConfig() {
-            this("model.onnx", "models", "models");
+            this(
+                    "zipformer/fp32",
+                    "zipformer",
+                    "encoder-epoch-20-avg-10.onnx",
+                    "decoder-epoch-20-avg-10.onnx",
+                    "joiner-epoch-20-avg-10.onnx",
+                    "tokens.txt",
+                    "models"
+            );
         }
 
-        public ModelConfig(String modelFileName, String assetsModelDir, String localModelSubdir) {
-            this.modelFileName = modelFileName;
+        public ModelConfig(
+                String modelName,
+                String assetsModelDir,
+                String encoderFileName,
+                String decoderFileName,
+                String joinerFileName,
+                String bpeFileName,
+                String localModelSubdir
+        ) {
+            this.modelName = modelName;
             this.assetsModelDir = assetsModelDir;
+            this.encoderFileName = encoderFileName;
+            this.decoderFileName = decoderFileName;
+            this.joinerFileName = joinerFileName;
+            this.bpeFileName = bpeFileName;
             this.localModelSubdir = localModelSubdir;
         }
     }

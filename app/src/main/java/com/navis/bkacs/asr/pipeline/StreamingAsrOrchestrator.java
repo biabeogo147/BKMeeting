@@ -58,17 +58,23 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         this.microphone = new MicrophoneCapturer(config.audio, this::enqueueFrame);
         this.vad = new WebRtcVadProcessor(config.vad);
         this.segmentAssembler = new SegmentAssembler();
-        this.inference = new StreamingInferenceEngine(config.inference);
         this.modelPathResolver = new ModelPathResolver(appContext, config.model);
         this.queue = new ArrayDeque<>(config.inference.maxBufferedChunks);
 
         try {
-            String modelPath = modelPathResolver.resolveModelPath();
-            sessionManager.load(modelPath, config.inference);
-            Log.i(TAG, "ONNX loaded once from: " + modelPath);
+            ModelPathResolver.ResolvedModelPaths paths = modelPathResolver.resolveModelPaths();
+            sessionManager.load(paths, config.inference);
+            Log.i(TAG, "ONNX loaded from: " + config.model.modelName);
+            this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, sessionManager.isLoaded(), sessionManager);
         } catch (Exception e) {
             emit(new RecognitionEvent.Error("MODEL_LOAD_FAILED", e.getMessage(), e));
-            Log.w(TAG, "Model load failed, using placeholder inference", e);
+            Log.w(TAG, "Model load failed", e);
+            try {
+                this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, false, sessionManager);
+            } catch (Exception e2) {
+                this.inference = null;
+                Log.e(TAG, "Failed to create inference engine", e2);
+            }
         }
 
         startPipelineWorker();
@@ -120,6 +126,20 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         this.listener = listener;
     }
 
+    public void runExternalFrames(Iterable<AudioFrame> frames) {
+        if (frames == null || preprocessor == null || vad == null || inference == null) {
+            return;
+        }
+        emit(new RecognitionEvent.StateChanged(RecognizerState.RUNNING));
+        for (AudioFrame frame : frames) {
+            if (frame != null) {
+                processFrame(frame);
+            }
+        }
+        flushFinalSegment();
+        emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
+    }
+
     private void startPipelineWorker() {
         if (pipelineExecutor != null) {
             pipelineExecutor.shutdownNow();
@@ -136,18 +156,21 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 if (frame == null) {
                     continue;
                 }
-
-                AudioFrame processed = preprocessor.process(frame);
-                VadDecision decision = vad.process(processed);
-                if (decision == VadDecision.SPEECH) {
-                    segmentAssembler.append(processed);
-                    inference.acceptAudioChunk(processed);
-                    maybeEmitPartial(processed.captureTimeMs);
-                } else if (decision == VadDecision.END_OF_SEGMENT) {
-                    flushFinalSegment();
-                }
+                processFrame(frame);
             }
         });
+    }
+
+    private void processFrame(AudioFrame frame) {
+        AudioFrame processed = preprocessor.process(frame);
+        VadDecision decision = vad.process(processed);
+        if (decision == VadDecision.SPEECH) {
+            segmentAssembler.append(processed);
+            inference.acceptAudioChunk(processed);
+            maybeEmitPartial(processed.captureTimeMs);
+        } else if (decision == VadDecision.END_OF_SEGMENT) {
+            flushFinalSegment();
+        }
     }
 
     private void enqueueFrame(AudioFrame frame) {

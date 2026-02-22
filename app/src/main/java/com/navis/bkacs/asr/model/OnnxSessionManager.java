@@ -8,11 +8,13 @@ import com.navis.bkacs.asr.api.RecognizerConfig;
 
 public class OnnxSessionManager {
     private OrtEnvironment environment;
-    private OrtSession session;
+    private OrtSession encoderSession;
+    private OrtSession decoderSession;
+    private OrtSession joinerSession;
 
-    public synchronized OrtSession load(String modelPath, RecognizerConfig.InferenceConfig config) throws OrtException {
-        if (session != null) {
-            return session;
+    public synchronized void load(ModelPathResolver.ResolvedModelPaths paths, RecognizerConfig.InferenceConfig config) throws OrtException {
+        if (encoderSession != null && decoderSession != null && joinerSession != null) {
+            return;
         }
 
         if (environment == null) {
@@ -24,25 +26,60 @@ public class OnnxSessionManager {
         options.setIntraOpNumThreads(config.intraOpThreads);
         options.setInterOpNumThreads(config.interOpThreads);
 
-        session = environment.createSession(modelPath, options);
-        return session;
+        encoderSession = environment.createSession(paths.encoderPath, options);
+        decoderSession = environment.createSession(paths.decoderPath, options);
+        joinerSession = environment.createSession(paths.joinerPath, options);
     }
 
-    public synchronized OrtSession getSession() {
-        if (session == null) {
+    public synchronized OrtSession getEncoderSession() {
+        if (encoderSession == null) {
             throw new IllegalStateException("ONNX session is not loaded");
         }
-        return session;
+        return encoderSession;
+    }
+
+    public synchronized OrtSession getDecoderSession() {
+        if (decoderSession == null) {
+            throw new IllegalStateException("ONNX session is not loaded");
+        }
+        return decoderSession;
+    }
+
+    public synchronized OrtSession getJoinerSession() {
+        if (joinerSession == null) {
+            throw new IllegalStateException("ONNX session is not loaded");
+        }
+        return joinerSession;
+    }
+
+    public synchronized boolean isLoaded() {
+        return encoderSession != null && decoderSession != null && joinerSession != null;
     }
 
     public synchronized void close() {
         try {
-            if (session != null) {
-                session.close();
+            if (encoderSession != null) {
+                encoderSession.close();
             }
         } catch (Exception ignored) {
         }
-        session = null;
+        encoderSession = null;
+
+        try {
+            if (decoderSession != null) {
+                decoderSession.close();
+            }
+        } catch (Exception ignored) {
+        }
+        decoderSession = null;
+
+        try {
+            if (joinerSession != null) {
+                joinerSession.close();
+            }
+        } catch (Exception ignored) {
+        }
+        joinerSession = null;
 
         try {
             if (environment != null) {

@@ -10,7 +10,7 @@ public class StreamingInferenceEngineJavaTest {
     @Test
     public void partialContainsWordLevelTimestamps() {
         RecognizerConfig.InferenceConfig inferenceConfig = new RecognizerConfig.InferenceConfig(true, 200, 80, 2, 1);
-        StreamingInferenceEngine engine = new StreamingInferenceEngine(inferenceConfig);
+        StreamingInferenceEngine engine = new StreamingInferenceEngine(inferenceConfig, "zipformer/fp32", true);
 
         engine.acceptAudioChunk(new AudioFrame(new short[320], 16000, 1, 1000L));
         engine.acceptAudioChunk(new AudioFrame(new short[320], 16000, 1, 1020L));

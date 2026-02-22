@@ -3,8 +3,10 @@ package com.navis.bkacs;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.AdapterView;
 import android.widget.Button;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,8 +19,13 @@ import com.navis.bkacs.asr.api.RecognitionEvent;
 import com.navis.bkacs.asr.api.RecognizerConfig;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 import com.navis.bkacs.asr.api.WordTimestamp;
+import com.navis.bkacs.asr.audio.SampleAudioFrameExtractor;
+import com.navis.bkacs.asr.model.ModelCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
+import com.navis.bkacs.asr.pipeline.StreamingAsrOrchestrator;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
@@ -32,6 +39,11 @@ public class MainActivity extends AppCompatActivity {
     private Button btnInit;
     private Button btnStart;
     private Button btnStop;
+    private Button btnTestSample;
+    private Spinner spinnerModel;
+
+    private List<ModelCatalog.ModelOption> modelOptions = new ArrayList<>();
+    private ModelCatalog.ModelOption selectedModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,6 +51,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         initViews();
+        setupModelSelector();
         setupButtons();
     }
 
@@ -50,23 +63,65 @@ public class MainActivity extends AppCompatActivity {
         btnInit = findViewById(R.id.btn_init);
         btnStart = findViewById(R.id.btn_start);
         btnStop = findViewById(R.id.btn_stop);
+        btnTestSample = findViewById(R.id.btn_test_sample);
+        spinnerModel = findViewById(R.id.spinner_model);
+    }
+
+    private void setupModelSelector() {
+        modelOptions = ModelCatalog.all();
+        ArrayAdapter<ModelCatalog.ModelOption> adapter = new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_item,
+                modelOptions
+        );
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerModel.setAdapter(adapter);
+        selectedModel = modelOptions.isEmpty() ? null : modelOptions.get(0);
+        spinnerModel.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (position >= 0 && position < modelOptions.size()) {
+                    selectedModel = modelOptions.get(position);
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                // no-op
+            }
+        });
     }
 
     private void setupButtons() {
         btnInit.setOnClickListener(v -> initializeEngine());
         btnStart.setOnClickListener(v -> checkPermissionAndStart());
         btnStop.setOnClickListener(v -> stopRecognition());
+        btnTestSample.setOnClickListener(v -> runSampleTest());
     }
 
     private void initializeEngine() {
+        if (selectedModel == null) {
+            showToast("No model selected");
+            return;
+        }
+        if (engine != null) {
+            engine.release();
+        }
         engine = AsrEngineFactory.create(this);
         engine.setListener(this::handleEvent);
 
-        RecognizerConfig config = new RecognizerConfig();
+        RecognizerConfig defaults = new RecognizerConfig();
+        RecognizerConfig config = new RecognizerConfig(
+                defaults.audio,
+                defaults.preprocess,
+                defaults.vad,
+                defaults.inference,
+                selectedModel.config
+        );
         engine.initialize(config);
 
-        showToast("Engine initialized");
-        tvState.setText("Initialized");
+        showToast("Engine initialized: " + selectedModel.name);
+        tvState.setText("Initialized - " + selectedModel.name);
     }
 
     private void checkPermissionAndStart() {
@@ -95,6 +150,36 @@ public class MainActivity extends AppCompatActivity {
         if (engine != null) {
             engine.stop();
         }
+    }
+
+    private void runSampleTest() {
+        if (!(engine instanceof StreamingAsrOrchestrator)) {
+            showToast("Engine does not support sample test");
+            return;
+        }
+        if (engine == null) {
+            showToast("Please initialize engine first");
+            return;
+        }
+
+        tvRealtime.setText("");
+        tvFinal.setText("");
+        tvWords.setText("");
+
+        new Thread(() -> {
+            try {
+                RecognizerConfig defaults = new RecognizerConfig();
+                List<com.navis.bkacs.asr.audio.AudioFrame> frames = SampleAudioFrameExtractor.extractFramesFromAsset(
+                        this,
+                        "speech/sample-1.mp3",
+                        defaults.audio.sampleRate,
+                        defaults.audio.chunkMs
+                );
+                ((StreamingAsrOrchestrator) engine).runExternalFrames(frames);
+            } catch (IOException e) {
+                runOnUiThread(() -> showToast("Sample decode failed: " + e.getMessage()));
+            }
+        }, "sample-test-thread").start();
     }
 
     private void handleEvent(RecognitionEvent event) {
