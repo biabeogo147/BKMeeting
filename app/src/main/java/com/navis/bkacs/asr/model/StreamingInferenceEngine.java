@@ -104,6 +104,7 @@ public class StreamingInferenceEngine {
     private List<TokenTimestamp> computeTokenTimestamps(
             List<Integer> tokenIds,
             List<Integer> tokenTimeSteps,
+            int totalTimeSteps,
             long segmentStartMs,
             long segmentEndMs
     ) {
@@ -112,11 +113,34 @@ public class StreamingInferenceEngine {
         }
 
         List<TokenTimestamp> result = new ArrayList<>();
+        long segmentDurationMs = (segmentStartMs >= 0 && segmentEndMs >= segmentStartMs)
+                ? (segmentEndMs - segmentStartMs)
+                : 0L;
+        float msPerStep = totalTimeSteps > 0 && segmentDurationMs > 0
+                ? (float) segmentDurationMs / totalTimeSteps
+                : 10f;
 
         for (int i = 0; i < tokenTimeSteps.size(); i++) {
             int tokenId = (tokenIds != null && i < tokenIds.size()) ? tokenIds.get(i) : -1;
             String token = tokenizer.decode(Collections.singletonList(tokenId));
-            result.add(new TokenTimestamp(token, segmentStartMs, segmentEndMs));
+            int startStep = Math.max(0, tokenTimeSteps.get(i));
+
+            int endStep;
+            if (i + 1 < tokenTimeSteps.size()) {
+                endStep = Math.max(startStep + 1, tokenTimeSteps.get(i + 1));
+            } else {
+                endStep = Math.max(startStep + 1, totalTimeSteps);
+            }
+
+            long startMs = Math.round(startStep * msPerStep);
+            long endMs = Math.round(endStep * msPerStep);
+
+            if (segmentDurationMs > 0) {
+                startMs = Math.min(startMs, segmentDurationMs);
+                endMs = Math.min(Math.max(endMs, startMs), segmentDurationMs);
+            }
+
+            result.add(new TokenTimestamp(token, startMs, endMs));
         }
 
         return result;
@@ -142,8 +166,8 @@ public class StreamingInferenceEngine {
             lastPartialResult = decoder.getPartialResult();
             String text = tokenizer.decode(lastPartialResult.tokenIds);
 
-            List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? getTokenTimeSteps(lastPartialResult) : null;
-            List<TokenTimestamp> timestamps = computeTokenTimestamps(lastPartialResult.tokenIds, tokenTimeSteps, segmentStartMs, segmentEndMs);
+            List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? lastPartialResult.tokenTimeSteps : null;
+            List<TokenTimestamp> timestamps = computeTokenTimestamps(lastPartialResult.tokenIds, tokenTimeSteps, lastPartialResult.timeSteps, segmentStartMs, segmentEndMs);
 
             return new DecodeResult(text, timestamps);
             
@@ -177,8 +201,8 @@ public class StreamingInferenceEngine {
             BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
             String text = tokenizer.decode(finalResult.tokenIds);
 
-            List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? getTokenTimeSteps(finalResult) : null;
-            List<TokenTimestamp> timestamps = computeTokenTimestamps(finalResult.tokenIds, tokenTimeSteps, segmentStartMs, segmentEndMs);
+            List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? finalResult.tokenTimeSteps : null;
+            List<TokenTimestamp> timestamps = computeTokenTimestamps(finalResult.tokenIds, tokenTimeSteps, finalResult.timeSteps, segmentStartMs, segmentEndMs);
 
             resetSegment();
             return new DecodeResult(text, timestamps);
@@ -203,14 +227,4 @@ public class StreamingInferenceEngine {
         }
     }
     
-    private List<Integer> getTokenTimeSteps(BeamSearchTransducerDecoder.DecodeResult result) {
-        List<Integer> timeSteps = new ArrayList<>();
-        int framesPerToken = Math.max(1, result.timeSteps / Math.max(1, result.tokenIds.size()));
-        
-        for (int i = 0; i < result.tokenIds.size(); i++) {
-            timeSteps.add(i * framesPerToken);
-        }
-        
-        return timeSteps;
-    }
 }

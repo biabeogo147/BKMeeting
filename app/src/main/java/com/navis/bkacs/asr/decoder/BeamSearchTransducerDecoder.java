@@ -151,10 +151,10 @@ public class BeamSearchTransducerDecoder {
      */
     public DecodeResult getPartialResult() {
         if (beams == null || beams.isEmpty()) {
-            return new DecodeResult(Collections.emptyList(), 0, 0);
+            return new DecodeResult(Collections.emptyList(), Collections.emptyList(), 0, 0);
         }
         BeamHypothesis best = beams.get(0);
-        return new DecodeResult(best.tokens, currentTimeStep, best.getTotalScore());
+        return new DecodeResult(best.tokens, best.tokenTimeSteps, currentTimeStep, best.getTotalScore());
     }
     
     /**
@@ -162,12 +162,12 @@ public class BeamSearchTransducerDecoder {
      */
     public DecodeResult finalizeDecode() {
         if (beams == null || beams.isEmpty()) {
-            return new DecodeResult(Collections.emptyList(), 0, 0);
+            return new DecodeResult(Collections.emptyList(), Collections.emptyList(), 0, 0);
         }
         
         // Get best beam
         BeamHypothesis best = beams.get(0);
-        return new DecodeResult(best.tokens, currentTimeStep, best.getTotalScore());
+        return new DecodeResult(best.tokens, best.tokenTimeSteps, currentTimeStep, best.getTotalScore());
     }
     
     /**
@@ -331,11 +331,13 @@ public class BeamSearchTransducerDecoder {
      */
     public static class DecodeResult {
         public final List<Integer> tokenIds;
+        public final List<Integer> tokenTimeSteps;
         public final int timeSteps;
         public final float score;
         
-        public DecodeResult(List<Integer> tokenIds, int timeSteps, float score) {
+        public DecodeResult(List<Integer> tokenIds, List<Integer> tokenTimeSteps, int timeSteps, float score) {
             this.tokenIds = tokenIds != null ? tokenIds : Collections.emptyList();
+            this.tokenTimeSteps = tokenTimeSteps != null ? tokenTimeSteps : Collections.emptyList();
             this.timeSteps = timeSteps;
             this.score = score;
         }
