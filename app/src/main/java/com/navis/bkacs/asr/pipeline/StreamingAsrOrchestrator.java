@@ -65,12 +65,12 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             ModelPathResolver.ResolvedModelPaths paths = modelPathResolver.resolveModelPaths();
             sessionManager.load(paths, config.inference);
             Log.i(TAG, "ONNX loaded from: " + config.model.modelName);
-            this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, sessionManager.isLoaded(), sessionManager);
+            this.inference = new StreamingInferenceEngine(appContext, config.inference, config.pipeline, config.model, sessionManager.isLoaded(), sessionManager);
         } catch (Exception e) {
             emit(new RecognitionEvent.Error("MODEL_LOAD_FAILED", e.getMessage(), e));
             Log.w(TAG, "Model load failed", e);
             try {
-                this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, false, sessionManager);
+                this.inference = new StreamingInferenceEngine(appContext, config.inference, config.pipeline, config.model, false, sessionManager);
             } catch (Exception e2) {
                 this.inference = null;
                 Log.e(TAG, "Failed to create inference engine", e2);
@@ -163,6 +163,14 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
 
     private void processFrame(AudioFrame frame) {
         AudioFrame processed = preprocessor.process(frame);
+
+        if (!config.pipeline.enableVad) {
+            segmentAssembler.append(processed);
+            inference.acceptAudioChunk(processed);
+            maybeEmitPartial(processed.captureTimeMs);
+            return;
+        }
+
         VadDecision decision = vad.process(processed);
         if (decision == VadDecision.SPEECH) {
             segmentAssembler.append(processed);

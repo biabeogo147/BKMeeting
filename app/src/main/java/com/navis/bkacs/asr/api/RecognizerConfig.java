@@ -5,26 +5,43 @@ import android.media.MediaRecorder;
 public class RecognizerConfig {
     public final AudioConfig audio;
     public final PreprocessConfig preprocess;
+    public final PipelineConfig pipeline;
     public final VadConfig vad;
     public final InferenceConfig inference;
     public final ModelConfig model;
 
     public RecognizerConfig() {
-        this(new AudioConfig(), new PreprocessConfig(), new VadConfig(), new InferenceConfig(), new ModelConfig());
+        this(new AudioConfig(), new PreprocessConfig(), new PipelineConfig(), new VadConfig(), new InferenceConfig(), new ModelConfig());
     }
 
     public RecognizerConfig(
             AudioConfig audio,
             PreprocessConfig preprocess,
+            PipelineConfig pipeline,
             VadConfig vad,
             InferenceConfig inference,
             ModelConfig model
     ) {
         this.audio = audio;
         this.preprocess = preprocess;
+        this.pipeline = pipeline;
         this.vad = vad;
         this.inference = inference;
         this.model = model;
+    }
+
+    public static class PipelineConfig {
+        public final boolean enableVad;
+        public final boolean enableLogMel;
+
+        public PipelineConfig() {
+            this(true, true);
+        }
+
+        public PipelineConfig(boolean enableVad, boolean enableLogMel) {
+            this.enableVad = enableVad;
+            this.enableLogMel = enableLogMel;
+        }
     }
 
     public static class AudioConfig {

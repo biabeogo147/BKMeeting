@@ -1,0 +1,17 @@
+{
+  "pipeline": {
+    "enableVad": true,
+    "enableLogMel": true
+  },
+  "vad": {
+    "silenceDurationMs": 300,
+    "speechDurationMs": 50
+  },
+  "inference": {
+    "enableTokenTimestamps": true,
+    "emitPartialIntervalMs": 200,
+    "maxBufferedChunks": 80,
+    "intraOpThreads": 2,
+    "interOpThreads": 1
+  }
+}

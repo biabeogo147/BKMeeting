@@ -19,6 +19,7 @@ import com.navis.bkacs.asr.api.RecognitionEvent;
 import com.navis.bkacs.asr.api.RecognizerConfig;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 import com.navis.bkacs.asr.api.TokenTimestamp;
+import com.navis.bkacs.asr.api.AsrConfigLoader;
 import com.navis.bkacs.asr.audio.SampleAudioFrameExtractor;
 import com.navis.bkacs.asr.model.ModelCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
@@ -111,11 +112,13 @@ public class MainActivity extends AppCompatActivity {
         engine.setListener(this::handleEvent);
 
         RecognizerConfig defaults = new RecognizerConfig();
+        RecognizerConfig baseConfig = AsrConfigLoader.loadFromAssets(this, "asr_config.json", defaults);
         RecognizerConfig config = new RecognizerConfig(
-                defaults.audio,
-                defaults.preprocess,
-                defaults.vad,
-                defaults.inference,
+                baseConfig.audio,
+                baseConfig.preprocess,
+                baseConfig.pipeline,
+                baseConfig.vad,
+                baseConfig.inference,
                 selectedModel.config
         );
         engine.initialize(config);
