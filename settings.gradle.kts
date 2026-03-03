@@ -17,6 +17,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io")
+        maven(url = "https://mvn.0110.be/releases")
     }
 }
 

@@ -170,7 +170,7 @@ public class MainActivity extends AppCompatActivity {
                 RecognizerConfig defaults = new RecognizerConfig();
                 List<com.navis.bkacs.asr.audio.AudioFrame> frames = SampleAudioFrameExtractor.extractFramesFromAsset(
                         this,
-                        "speech/sample-1.mp3",
+                        "speech/sample-2.wav",
                         defaults.audio.sampleRate,
                         defaults.audio.chunkMs
                 );
