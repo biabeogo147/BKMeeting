@@ -23,8 +23,8 @@ public class RecognitionEventTest {
 
     @Test
     public void partialResult_carriesTextAndWords() {
-        WordTimestamp word1 = new WordTimestamp("hello", 1000L, 1200L);
-        WordTimestamp word2 = new WordTimestamp("world", 1300L, 1500L);
+        TokenTimestamp word1 = new TokenTimestamp("hello", 1000L, 1200L);
+        TokenTimestamp word2 = new TokenTimestamp("world", 1300L, 1500L);
 
         RecognitionEvent.PartialResult event = new RecognitionEvent.PartialResult(
                 "hello world",
@@ -32,10 +32,10 @@ public class RecognitionEventTest {
         );
 
         Assert.assertEquals("hello world", event.getText());
-        Assert.assertEquals(2, event.getWords().size());
-        Assert.assertEquals("hello", event.getWords().get(0).getWord());
-        Assert.assertEquals(1000L, event.getWords().get(0).getStartMs());
-        Assert.assertEquals("world", event.getWords().get(1).getWord());
+        Assert.assertEquals(2, event.getTokens().size());
+        Assert.assertEquals("hello", event.getTokens().get(0).getToken());
+        Assert.assertEquals(1000L, event.getTokens().get(0).getStartMs());
+        Assert.assertEquals("world", event.getTokens().get(1).getToken());
     }
 
     @Test
@@ -46,12 +46,12 @@ public class RecognitionEventTest {
         );
 
         Assert.assertEquals("test", event.getText());
-        Assert.assertTrue(event.getWords().isEmpty());
+        Assert.assertTrue(event.getTokens().isEmpty());
     }
 
     @Test
     public void finalResult_carriesTextAndWords() {
-        WordTimestamp word = new WordTimestamp("speech", 500L, 800L);
+        TokenTimestamp word = new TokenTimestamp("speech", 500L, 800L);
 
         RecognitionEvent.FinalResult event = new RecognitionEvent.FinalResult(
                 "speech",
@@ -59,9 +59,9 @@ public class RecognitionEventTest {
         );
 
         Assert.assertEquals("speech", event.getText());
-        Assert.assertEquals(1, event.getWords().size());
-        Assert.assertEquals(500L, event.getWords().get(0).getStartMs());
-        Assert.assertEquals(800L, event.getWords().get(0).getEndMs());
+        Assert.assertEquals(1, event.getTokens().size());
+        Assert.assertEquals(500L, event.getTokens().get(0).getStartMs());
+        Assert.assertEquals(800L, event.getTokens().get(0).getEndMs());
     }
 
     @Test
@@ -103,18 +103,18 @@ public class RecognitionEventTest {
 
     @Test
     public void wordTimestamp_fieldsCorrect() {
-        WordTimestamp word = new WordTimestamp("test", 1000L, 1200L);
+        TokenTimestamp word = new TokenTimestamp("test", 1000L, 1200L);
 
-        Assert.assertEquals("test", word.getWord());
+        Assert.assertEquals("test", word.getToken());
         Assert.assertEquals(1000L, word.getStartMs());
         Assert.assertEquals(1200L, word.getEndMs());
     }
 
     @Test
     public void wordTimestamp_emptyWordAllowed() {
-        WordTimestamp word = new WordTimestamp("", 0L, 0L);
+        TokenTimestamp word = new TokenTimestamp("", 0L, 0L);
 
-        Assert.assertEquals("", word.getWord());
+        Assert.assertEquals("", word.getToken());
         Assert.assertEquals(0L, word.getStartMs());
         Assert.assertEquals(0L, word.getEndMs());
     }

@@ -4,11 +4,10 @@ import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 
 import com.navis.bkacs.asr.api.RecognizerConfig;
-import com.navis.bkacs.asr.api.WordTimestamp;
+import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.LogMelFeatureExtractor;
 import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
-import com.navis.bkacs.asr.decoder.TokenTimestampAligner;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
 
 import android.content.Context;
@@ -31,7 +30,6 @@ public class StreamingInferenceEngine {
     
     private final LogMelFeatureExtractor featureExtractor;
     private final BeamSearchTransducerDecoder decoder;
-    private final TokenTimestampAligner timestampAligner;
     private final BpeTokenizer tokenizer;
     
     private long segmentStartMs = -1L;
@@ -72,11 +70,9 @@ public class StreamingInferenceEngine {
             
             String tokensPath = modelConfig.assetsModelDir + "/tokens.txt";
             this.tokenizer = BpeTokenizer.loadFromAssets(context, tokensPath);
-            this.timestampAligner = new TokenTimestampAligner(tokenizer);
         } else {
             this.decoder = null;
             this.tokenizer = null;
-            this.timestampAligner = null;
         }
         
         resetSegment();
@@ -104,7 +100,28 @@ public class StreamingInferenceEngine {
             Collections.addAll(featureBuffer, features);
         }
     }
-    
+
+    private List<TokenTimestamp> computeTokenTimestamps(
+            List<Integer> tokenIds,
+            List<Integer> tokenTimeSteps,
+            long segmentStartMs,
+            long segmentEndMs
+    ) {
+        if (tokenTimeSteps == null || tokenTimeSteps.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<TokenTimestamp> result = new ArrayList<>();
+
+        for (int i = 0; i < tokenTimeSteps.size(); i++) {
+            int tokenId = (tokenIds != null && i < tokenIds.size()) ? tokenIds.get(i) : -1;
+            String token = tokenizer.decode(Collections.singletonList(tokenId));
+            result.add(new TokenTimestamp(token, segmentStartMs, segmentEndMs));
+        }
+
+        return result;
+    }
+
     public DecodeResult decodePartial() {
         if (!modelReady || decoder == null) {
             return new DecodeResult("Model not ready", Collections.emptyList());
@@ -124,16 +141,10 @@ public class StreamingInferenceEngine {
             
             lastPartialResult = decoder.getPartialResult();
             String text = tokenizer.decode(lastPartialResult.tokenIds);
-            
-            List<WordTimestamp> timestamps = Collections.emptyList();
-            if (config.enableWordTimestamps) {
-                timestamps = timestampAligner.alignTokensToWords(
-                        lastPartialResult.tokenIds,
-                        getTokenTimeSteps(lastPartialResult),
-                        segmentStartMs
-                );
-            }
-            
+
+            List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? getTokenTimeSteps(lastPartialResult) : null;
+            List<TokenTimestamp> timestamps = computeTokenTimestamps(lastPartialResult.tokenIds, tokenTimeSteps, segmentStartMs, segmentEndMs);
+
             return new DecodeResult(text, timestamps);
             
         } catch (OrtException e) {
@@ -165,16 +176,10 @@ public class StreamingInferenceEngine {
             
             BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
             String text = tokenizer.decode(finalResult.tokenIds);
-            
-            List<WordTimestamp> timestamps = Collections.emptyList();
-            if (config.enableWordTimestamps) {
-                timestamps = timestampAligner.alignTokensToWords(
-                        finalResult.tokenIds,
-                        getTokenTimeSteps(finalResult),
-                        segmentStartMs
-                );
-            }
-            
+
+            List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? getTokenTimeSteps(finalResult) : null;
+            List<TokenTimestamp> timestamps = computeTokenTimestamps(finalResult.tokenIds, tokenTimeSteps, segmentStartMs, segmentEndMs);
+
             resetSegment();
             return new DecodeResult(text, timestamps);
             

@@ -101,62 +101,6 @@ public class BpeTokenizer {
         return sb.toString().trim();
     }
     
-    /**
-     * Decode with word-level token boundaries.
-     * Returns list of (word, startTokenIndex, endTokenIndex) for timestamp alignment.
-     */
-    public List<WordTokenRange> decodeWithRanges(List<Integer> tokenIds) {
-        List<WordTokenRange> words = new ArrayList<>();
-        StringBuilder currentWord = new StringBuilder();
-        int wordStartIdx = -1;
-        
-        for (int i = 0; i < tokenIds.size(); i++) {
-            int id = tokenIds.get(i);
-            if (id == BLANK_TOKEN_ID || id == UNK_TOKEN_ID) {
-                continue;
-            }
-            
-            String token = idToToken.getOrDefault(id, "");
-            // Only tokens with ▁ prefix start new words
-            // Tokens with ## or no prefix are continuations
-            boolean isWordStart = token.startsWith("▁");
-            
-            if (isWordStart && currentWord.length() > 0) {
-                // Save previous word
-                words.add(new WordTokenRange(
-                    currentWord.toString(),
-                    wordStartIdx,
-                    i - 1
-                ));
-                currentWord = new StringBuilder();
-            }
-            
-            if (wordStartIdx == -1) {
-                wordStartIdx = i;
-            }
-            
-            // Strip prefix and append
-            if (token.startsWith("▁")) {
-                currentWord.append(token.substring(1));
-            } else if (token.startsWith("##")) {
-                currentWord.append(token.substring(2));
-            } else {
-                currentWord.append(token);
-            }
-        }
-        
-        // Add final word
-        if (currentWord.length() > 0) {
-            words.add(new WordTokenRange(
-                currentWord.toString(),
-                wordStartIdx,
-                tokenIds.size() - 1
-            ));
-        }
-        
-        return words;
-    }
-    
     public int getBlankTokenId() {
         return BLANK_TOKEN_ID;
     }

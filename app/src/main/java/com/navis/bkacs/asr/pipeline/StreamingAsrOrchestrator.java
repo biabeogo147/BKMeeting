@@ -207,7 +207,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
         DecodeResult partial = inference.decodePartial();
         if (!partial.text.isEmpty()) {
-            emit(new RecognitionEvent.PartialResult(partial.text, partial.words));
+            emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
             lastPartialEmitAt = nowMs;
         }
     }
@@ -220,7 +220,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             return;
         }
         DecodeResult result = inference.finalizeSegment();
-        emit(new RecognitionEvent.FinalResult(result.text, result.words));
+        emit(new RecognitionEvent.FinalResult(result.text, result.tokens));
         segmentAssembler.clear();
     }
 

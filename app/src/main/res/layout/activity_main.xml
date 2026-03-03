@@ -95,7 +95,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="Word Timestamps:"
+        android:text="Token Timestamps:"
         android:textStyle="bold" />
 
     <ScrollView
@@ -104,7 +104,7 @@
         android:layout_weight="1">
 
         <TextView
-            android:id="@+id/tv_words"
+            android:id="@+id/tv_tokens"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text=""

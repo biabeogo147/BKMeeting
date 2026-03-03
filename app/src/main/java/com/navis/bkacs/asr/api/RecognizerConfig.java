@@ -76,7 +76,7 @@ public class RecognizerConfig {
     }
 
     public static class InferenceConfig {
-        public final boolean enableWordTimestamps;
+        public final boolean enableTokenTimestamps;
         public final int emitPartialIntervalMs;
         public final int maxBufferedChunks;
         public final int intraOpThreads;
@@ -86,8 +86,8 @@ public class RecognizerConfig {
             this(true, 200, 80, 2, 1);
         }
 
-        public InferenceConfig(boolean enableWordTimestamps, int emitPartialIntervalMs, int maxBufferedChunks, int intraOpThreads, int interOpThreads) {
-            this.enableWordTimestamps = enableWordTimestamps;
+        public InferenceConfig(boolean enableTokenTimestamps, int emitPartialIntervalMs, int maxBufferedChunks, int intraOpThreads, int interOpThreads) {
+            this.enableTokenTimestamps = enableTokenTimestamps;
             this.emitPartialIntervalMs = emitPartialIntervalMs;
             this.maxBufferedChunks = maxBufferedChunks;
             this.intraOpThreads = intraOpThreads;

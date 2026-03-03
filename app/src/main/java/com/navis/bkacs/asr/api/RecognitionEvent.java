@@ -8,37 +8,37 @@ public abstract class RecognitionEvent {
 
     public static final class PartialResult extends RecognitionEvent {
         private final String text;
-        private final List<WordTimestamp> words;
+        private final List<TokenTimestamp> tokens;
 
-        public PartialResult(String text, List<WordTimestamp> words) {
+        public PartialResult(String text, List<TokenTimestamp> tokens) {
             this.text = text;
-            this.words = words == null ? Collections.emptyList() : words;
+            this.tokens = tokens == null ? Collections.emptyList() : tokens;
         }
 
         public String getText() {
             return text;
         }
 
-        public List<WordTimestamp> getWords() {
-            return words;
+        public List<TokenTimestamp> getTokens() {
+            return tokens;
         }
     }
 
     public static final class FinalResult extends RecognitionEvent {
         private final String text;
-        private final List<WordTimestamp> words;
+        private final List<TokenTimestamp> tokens;
 
-        public FinalResult(String text, List<WordTimestamp> words) {
+        public FinalResult(String text, List<TokenTimestamp> tokens) {
             this.text = text;
-            this.words = words == null ? Collections.emptyList() : words;
+            this.tokens = tokens == null ? Collections.emptyList() : tokens;
         }
 
         public String getText() {
             return text;
         }
 
-        public List<WordTimestamp> getWords() {
-            return words;
+        public List<TokenTimestamp> getTokens() {
+            return tokens;
         }
     }
 

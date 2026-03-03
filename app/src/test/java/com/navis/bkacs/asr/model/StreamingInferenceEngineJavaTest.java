@@ -54,7 +54,7 @@ public class StreamingInferenceEngineJavaTest {
         DecodeResult result = engine.decodePartial();
 
         Assert.assertEquals("Model not ready", result.text);
-        Assert.assertTrue(result.words.isEmpty());
+        Assert.assertTrue(result.tokens.isEmpty());
     }
 
     @Test
@@ -71,7 +71,7 @@ public class StreamingInferenceEngineJavaTest {
         DecodeResult result = engine.finalizeSegment();
 
         Assert.assertEquals("Model not ready", result.text);
-        Assert.assertTrue(result.words.isEmpty());
+        Assert.assertTrue(result.tokens.isEmpty());
     }
 
     @Test
@@ -131,6 +131,6 @@ public class StreamingInferenceEngineJavaTest {
         DecodeResult result = engine.decodePartial();
 
         Assert.assertEquals("Model not ready", result.text);
-        Assert.assertTrue(result.words.isEmpty());
+        Assert.assertTrue(result.tokens.isEmpty());
     }
 }

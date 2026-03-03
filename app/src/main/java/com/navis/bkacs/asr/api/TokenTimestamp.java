@@ -1,18 +1,18 @@
 package com.navis.bkacs.asr.api;
 
-public class WordTimestamp {
-    private final String word;
+public class TokenTimestamp {
+    private final String token;
     private final long startMs;
     private final long endMs;
 
-    public WordTimestamp(String word, long startMs, long endMs) {
-        this.word = word;
+    public TokenTimestamp(String token, long startMs, long endMs) {
+        this.token = token;
         this.startMs = startMs;
         this.endMs = endMs;
     }
 
-    public String getWord() {
-        return word;
+    public String getToken() {
+        return token;
     }
 
     public long getStartMs() {

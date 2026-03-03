@@ -22,7 +22,7 @@ public class RecognizerConfigTest {
         Assert.assertEquals(50, config.vad.speechDurationMs);
 
         // Inference defaults
-        Assert.assertTrue(config.inference.enableWordTimestamps);
+        Assert.assertTrue(config.inference.enableTokenTimestamps);
         Assert.assertEquals(200, config.inference.emitPartialIntervalMs);
         Assert.assertEquals(80, config.inference.maxBufferedChunks);
         Assert.assertEquals(2, config.inference.intraOpThreads);
@@ -64,7 +64,7 @@ public class RecognizerConfigTest {
         Assert.assertEquals(8000, config.audio.sampleRate);
         Assert.assertEquals(500, config.vad.silenceDurationMs);
         Assert.assertEquals(100, config.vad.speechDurationMs);
-        Assert.assertFalse(config.inference.enableWordTimestamps);
+        Assert.assertFalse(config.inference.enableTokenTimestamps);
         Assert.assertEquals(500, config.inference.emitPartialIntervalMs);
         Assert.assertEquals("custom/model", config.model.modelName);
         Assert.assertTrue(config.preprocess.enableAec);
@@ -97,7 +97,7 @@ public class RecognizerConfigTest {
                 true, 100, 50, 1, 1
         );
 
-        Assert.assertTrue(inference.enableWordTimestamps);
+        Assert.assertTrue(inference.enableTokenTimestamps);
         Assert.assertEquals(100, inference.emitPartialIntervalMs);
         Assert.assertEquals(50, inference.maxBufferedChunks);
         Assert.assertEquals(1, inference.intraOpThreads);

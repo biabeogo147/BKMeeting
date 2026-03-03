@@ -1,16 +1,16 @@
 package com.navis.bkacs.asr.model;
 
-import com.navis.bkacs.asr.api.WordTimestamp;
+import com.navis.bkacs.asr.api.TokenTimestamp;
 
 import java.util.Collections;
 import java.util.List;
 
 public class DecodeResult {
     public final String text;
-    public final List<WordTimestamp> words;
+    public final List<TokenTimestamp> tokens;
 
-    public DecodeResult(String text, List<WordTimestamp> words) {
+    public DecodeResult(String text, List<TokenTimestamp> tokens) {
         this.text = text;
-        this.words = words == null ? Collections.emptyList() : words;
+        this.tokens = tokens == null ? Collections.emptyList() : tokens;
     }
 }

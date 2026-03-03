@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat;
 import com.navis.bkacs.asr.api.RecognitionEvent;
 import com.navis.bkacs.asr.api.RecognizerConfig;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
-import com.navis.bkacs.asr.api.WordTimestamp;
+import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.audio.SampleAudioFrameExtractor;
 import com.navis.bkacs.asr.model.ModelCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
@@ -35,7 +35,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvState;
     private TextView tvRealtime;
     private TextView tvFinal;
-    private TextView tvWords;
+    private TextView tvTokens;
     private Button btnInit;
     private Button btnStart;
     private Button btnStop;
@@ -59,7 +59,7 @@ public class MainActivity extends AppCompatActivity {
         tvState = findViewById(R.id.tv_state);
         tvRealtime = findViewById(R.id.tv_realtime);
         tvFinal = findViewById(R.id.tv_final);
-        tvWords = findViewById(R.id.tv_words);
+        tvTokens = findViewById(R.id.tv_tokens);
         btnInit = findViewById(R.id.btn_init);
         btnStart = findViewById(R.id.btn_start);
         btnStop = findViewById(R.id.btn_stop);
@@ -143,7 +143,7 @@ public class MainActivity extends AppCompatActivity {
         engine.start();
         tvRealtime.setText("");
         tvFinal.setText("");
-        tvWords.setText("");
+        tvTokens.setText("");
     }
 
     private void stopRecognition() {
@@ -160,7 +160,7 @@ public class MainActivity extends AppCompatActivity {
 
         tvRealtime.setText("");
         tvFinal.setText("");
-        tvWords.setText("");
+        tvTokens.setText("");
 
         new Thread(() -> {
             try {
@@ -183,11 +183,11 @@ public class MainActivity extends AppCompatActivity {
             if (event instanceof RecognitionEvent.PartialResult) {
                 RecognitionEvent.PartialResult partial = (RecognitionEvent.PartialResult) event;
                 tvRealtime.setText(partial.getText());
+                displayWordTimestamps(partial.getTokens());
             } else if (event instanceof RecognitionEvent.FinalResult) {
                 RecognitionEvent.FinalResult result = (RecognitionEvent.FinalResult) event;
                 tvFinal.setText(result.getText());
                 tvRealtime.setText("");
-                displayWordTimestamps(result.getWords());
             } else if (event instanceof RecognitionEvent.StateChanged) {
                 RecognitionEvent.StateChanged state = (RecognitionEvent.StateChanged) event;
                 tvState.setText(state.getState().name());
@@ -198,23 +198,23 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void displayWordTimestamps(List<WordTimestamp> words) {
-        if (words == null || words.isEmpty()) {
-            tvWords.setText("No word timestamps");
+    private void displayWordTimestamps(List<TokenTimestamp> tokens) {
+        if (tokens == null || tokens.isEmpty()) {
+            tvTokens.setText("No token timestamps");
             return;
         }
 
         StringBuilder sb = new StringBuilder();
-        for (WordTimestamp word : words) {
-            sb.append(word.getWord())
+        for (TokenTimestamp token : tokens) {
+            sb.append(token.getToken())
               .append(" [")
-              .append(word.getStartMs())
+              .append(token.getStartMs())
               .append("ms - ")
-              .append(word.getEndMs())
+              .append(token.getEndMs())
               .append("ms]")
               .append("\n");
         }
-        tvWords.setText(sb.toString());
+        tvTokens.setText(sb.toString());
     }
 
     private void showToast(String message) {
