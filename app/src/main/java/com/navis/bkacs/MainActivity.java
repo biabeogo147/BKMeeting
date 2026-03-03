@@ -157,10 +157,6 @@ public class MainActivity extends AppCompatActivity {
             showToast("Engine does not support sample test");
             return;
         }
-        if (engine == null) {
-            showToast("Please initialize engine first");
-            return;
-        }
 
         tvRealtime.setText("");
         tvFinal.setText("");

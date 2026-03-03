@@ -66,12 +66,10 @@ public class BeamSearchTransducerDecoder {
         int numBins = features[0].length;
         
         // Create input tensor [batch=1, time, mel_bins]
-        float[] flatFeatures = new float[numFrames * numBins];
-        for (int t = 0; t < numFrames; t++) {
-            System.arraycopy(features[t], 0, flatFeatures, t * numBins, numBins);
-        }
+        float[][][] reshapedFeatures = new float[1][numFrames][numBins];
+        reshapedFeatures[0] = features;
         
-        OnnxTensor xTensor = OnnxTensor.createTensor(environment, flatFeatures);
+        OnnxTensor xTensor = OnnxTensor.createTensor(environment, reshapedFeatures);
         
         long[] xLensData = {numFrames};
         OnnxTensor xLensTensor = OnnxTensor.createTensor(environment, xLensData);
@@ -89,11 +87,7 @@ public class BeamSearchTransducerDecoder {
         int outTime = (int) encoderOutShape[1];
         int outDim = (int) encoderOutShape[2];
         
-        float[] flatEncoderOut = (float[]) encoderOutTensor.getValue();
-        this.encoderOutput = new float[outTime][outDim];
-        for (int t = 0; t < outTime; t++) {
-            System.arraycopy(flatEncoderOut, t * outDim, this.encoderOutput[t], 0, outDim);
-        }
+        this.encoderOutput = ((float[][][]) encoderOutTensor.getValue())[0];
         this.encoderOutputLen = outTime;
         this.currentTimeStep = 0;
         
@@ -116,14 +110,14 @@ public class BeamSearchTransducerDecoder {
         }
         
         // Get current encoder frame
-        float[] encoderFrame = encoderOutput[currentTimeStep];
+        float[][] encoderFrame = new float[][]{encoderOutput[currentTimeStep]};
         
         // Expand all current beams
         List<BeamHypothesis> newBeams = new ArrayList<>();
         
         for (BeamHypothesis beam : beams) {
             // Run decoder for this beam
-            float[] decoderOut = runDecoder(beam.tokens);
+            float[][] decoderOut = runDecoder(beam.tokens);
             
             // Run joiner
             float[] logits = runJoiner(encoderFrame, decoderOut);
@@ -191,46 +185,40 @@ public class BeamSearchTransducerDecoder {
         beams.add(new BeamHypothesis());
     }
     
-    private float[] runDecoder(List<Integer> tokens) throws OrtException {
-        // Create token tensor [batch=1, seq_len]
-        int seqLen = Math.max(1, tokens.size());
-        long[] yShape = {1, seqLen};
-        long[] yData = new long[seqLen];
-        
-        if (tokens.isEmpty()) {
-            yData[0] = BLANK_TOKEN_ID;
-        } else {
-            for (int i = 0; i < tokens.size(); i++) {
-                yData[i] = tokens.get(i);
-            }
-        }
-        
+    private float[][] runDecoder(List<Integer> tokens) throws OrtException {
+        // Create token tensor [batch=1, 2]
+        int seqLen = tokens.size();
+        long[][] yData = new long[1][2];
+        yData[0][0] = BLANK_TOKEN_ID;
+        yData[0][1] = BLANK_TOKEN_ID;
+
+        if (seqLen >= 1) yData[0][1] = tokens.get(seqLen - 1);
+        if (seqLen >= 2) yData[0][0] = tokens.get(seqLen - 2);
+
         OnnxTensor yTensor = OnnxTensor.createTensor(environment, yData);
-        
-        long[] yLensData = {seqLen};
-        OnnxTensor yLensTensor = OnnxTensor.createTensor(environment, yLensData);
+
+        //long[] yLensData = {1, seqLen};
+        //OnnxTensor yLensTensor = OnnxTensor.createTensor(environment, yLensData);
         
         Map<String, OnnxTensor> decoderInputs = new HashMap<>();
         decoderInputs.put(ioSpec.decoderInputY, yTensor);
-        decoderInputs.put(ioSpec.decoderInputYLens, yLensTensor);
+        //decoderInputs.put(ioSpec.decoderInputYLens, yLensTensor);
         
         OrtSession.Result decoderResult = decoderSession.run(decoderInputs);
         OnnxTensor decoderOutTensor = (OnnxTensor) decoderResult.get(ioSpec.decoderOutput).get();
         
-        float[] decoderOut = (float[]) decoderOutTensor.getValue();
-        int decoderDim = ioSpec.decoderOutputDim;
-        float[] lastFrame = new float[decoderDim];
-        System.arraycopy(decoderOut, (seqLen - 1) * decoderDim, lastFrame, 0, decoderDim);
+        float[][] decoderOut = (float[][]) decoderOutTensor.getValue();
+        float[][] lastFrame = new float[][]{decoderOut[0]};
         
         yTensor.close();
-        yLensTensor.close();
+        //yLensTensor.close();
         decoderOutTensor.close();
         
         return lastFrame;
     }
     
-    private float[] runJoiner(float[] encoderOut, float[] decoderOut) throws OrtException {
-        // Joiner inputs: encoder_out [1, 1, enc_dim], decoder_out [1, 1, dec_dim]
+    private float[] runJoiner(float[][] encoderOut, float[][] decoderOut) throws OrtException {
+        // Joiner inputs: encoder_out [1, enc_dim], decoder_out [1, dec_dim]
         OnnxTensor encTensor = OnnxTensor.createTensor(environment, encoderOut);
         OnnxTensor decTensor = OnnxTensor.createTensor(environment, decoderOut);
         
@@ -241,7 +229,7 @@ public class BeamSearchTransducerDecoder {
         OrtSession.Result joinerResult = joinerSession.run(joinerInputs);
         OnnxTensor logitsTensor = (OnnxTensor) joinerResult.get(ioSpec.joinerOutput).get();
         
-        float[] logits = (float[]) logitsTensor.getValue();
+        float[] logits = ((float[][]) logitsTensor.getValue())[0];
         int vocabSize = logits.length;
         
         // Apply log softmax

@@ -80,6 +80,11 @@ public class BpeTokenizer {
                 continue;
             }
             String token = idToToken.getOrDefault(id, "");
+
+            // Remove ID, only return word
+            String[] parts = token.trim().split("\\s+");
+            token = parts[0];
+
             // Handle BPE subword prefix (e.g., "▁" or "##")
             if (token.startsWith("▁")) {
                 if (sb.length() > 0) {
