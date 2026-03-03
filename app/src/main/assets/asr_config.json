@@ -1,7 +1,6 @@
 {
   "pipeline": {
-    "enableVad": true,
-    "enableLogMel": true
+    "enableVad": true
   },
   "vad": {
     "silenceDurationMs": 300,

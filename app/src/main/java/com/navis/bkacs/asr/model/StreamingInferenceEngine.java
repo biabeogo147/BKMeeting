@@ -11,7 +11,6 @@ import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
 
 import android.content.Context;
-import android.util.Log;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -24,14 +23,12 @@ import java.util.List;
 public class StreamingInferenceEngine {
     private static final int BEAM_SIZE = 5;
     private static final int FEATURE_CHUNK_FRAMES = 16;
-    private static final String TAG = "ASR_INFERENCE";
     
     private final RecognizerConfig.InferenceConfig config;
     private final String modelName;
     private final boolean modelReady;
     
     private final LogMelFeatureExtractor featureExtractor;
-    private final boolean enableLogMel;
     private final BeamSearchTransducerDecoder decoder;
     private final BpeTokenizer tokenizer;
     
@@ -44,7 +41,6 @@ public class StreamingInferenceEngine {
     public StreamingInferenceEngine(
             Context context,
             RecognizerConfig.InferenceConfig config,
-            RecognizerConfig.PipelineConfig pipelineConfig,
             RecognizerConfig.ModelConfig modelConfig,
             boolean modelReady,
             OnnxSessionManager sessionManager) throws OrtException, IOException {
@@ -52,9 +48,8 @@ public class StreamingInferenceEngine {
         this.config = config;
         this.modelName = modelConfig.modelName;
         this.modelReady = modelReady;
-        this.enableLogMel = pipelineConfig == null || pipelineConfig.enableLogMel;
 
-        this.featureExtractor = this.enableLogMel ? new LogMelFeatureExtractor() : null;
+        this.featureExtractor = new LogMelFeatureExtractor();
         
         if (modelReady) {
             OnnxModelInspector.ModelIoSpec ioSpec = OnnxModelInspector.inspect(
@@ -93,9 +88,6 @@ public class StreamingInferenceEngine {
             sampleBuffer.add(sample);
         }
         
-        if (!enableLogMel) {
-            return;
-        }
 
         int samplesPerFrame = 160;
         while (sampleBuffer.size() >= samplesPerFrame * FEATURE_CHUNK_FRAMES) {
@@ -160,9 +152,6 @@ public class StreamingInferenceEngine {
             return new DecodeResult("Model not ready", Collections.emptyList());
         }
 
-        if (!enableLogMel) {
-            return new DecodeResult("Log-mel is disabled. Current model requires acoustic features.", Collections.emptyList());
-        }
         
         if (featureBuffer.isEmpty()) {
             return new DecodeResult("", Collections.emptyList());
@@ -194,9 +183,6 @@ public class StreamingInferenceEngine {
             return new DecodeResult("Model not ready", Collections.emptyList());
         }
 
-        if (!enableLogMel) {
-            return new DecodeResult("Log-mel is disabled. Current model requires acoustic features.", Collections.emptyList());
-        }
 
         try {
             if (!sampleBuffer.isEmpty()) {
@@ -238,9 +224,6 @@ public class StreamingInferenceEngine {
         
         if (featureExtractor != null) {
             featureExtractor.reset();
-        }
-        if (!enableLogMel) {
-            Log.i(TAG, "Log-mel frontend disabled by config");
         }
         if (decoder != null) {
             decoder.reset();

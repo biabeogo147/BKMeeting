@@ -32,15 +32,13 @@ public class RecognizerConfig {
 
     public static class PipelineConfig {
         public final boolean enableVad;
-        public final boolean enableLogMel;
 
         public PipelineConfig() {
-            this(true, true);
+            this(true);
         }
 
-        public PipelineConfig(boolean enableVad, boolean enableLogMel) {
+        public PipelineConfig(boolean enableVad) {
             this.enableVad = enableVad;
-            this.enableLogMel = enableLogMel;
         }
     }
 

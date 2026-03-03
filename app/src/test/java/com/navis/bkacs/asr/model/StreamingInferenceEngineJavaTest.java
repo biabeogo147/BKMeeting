@@ -30,7 +30,6 @@ public class StreamingInferenceEngineJavaTest {
     private OnnxSessionManager sessionManager;
 
     private RecognizerConfig.InferenceConfig inferenceConfig;
-    private RecognizerConfig.PipelineConfig pipelineConfig;
     private RecognizerConfig.ModelConfig modelConfig;
 
     @Before
@@ -38,7 +37,6 @@ public class StreamingInferenceEngineJavaTest {
         context = ApplicationProvider.getApplicationContext();
         sessionManager = new OnnxSessionManager();
         inferenceConfig = new RecognizerConfig.InferenceConfig(true, 200, 80, 2, 1);
-        pipelineConfig = new RecognizerConfig.PipelineConfig(true, true);
         modelConfig = new RecognizerConfig.ModelConfig();
     }
 
@@ -47,7 +45,6 @@ public class StreamingInferenceEngineJavaTest {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
                 context,
                 inferenceConfig,
-                pipelineConfig,
                 modelConfig,
                 false, // modelReady = false
                 sessionManager
@@ -65,7 +62,6 @@ public class StreamingInferenceEngineJavaTest {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
                 context,
                 inferenceConfig,
-                pipelineConfig,
                 modelConfig,
                 false, // modelReady = false
                 sessionManager
@@ -83,7 +79,6 @@ public class StreamingInferenceEngineJavaTest {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
                 context,
                 inferenceConfig,
-                pipelineConfig,
                 modelConfig,
                 false,
                 sessionManager
@@ -106,7 +101,6 @@ public class StreamingInferenceEngineJavaTest {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
                 context,
                 inferenceConfig,
-                pipelineConfig,
                 modelConfig,
                 false,
                 sessionManager
@@ -129,7 +123,6 @@ public class StreamingInferenceEngineJavaTest {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
                 context,
                 inferenceConfig,
-                pipelineConfig,
                 modelConfig,
                 false,
                 sessionManager

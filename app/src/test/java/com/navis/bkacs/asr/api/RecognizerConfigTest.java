@@ -19,7 +19,6 @@ public class RecognizerConfigTest {
 
         // Pipeline defaults
         Assert.assertTrue(config.pipeline.enableVad);
-        Assert.assertTrue(config.pipeline.enableLogMel);
 
         // VAD defaults
         Assert.assertEquals(300, config.vad.silenceDurationMs);
@@ -50,7 +49,7 @@ public class RecognizerConfigTest {
         RecognizerConfig.AudioConfig audioConfig = new RecognizerConfig.AudioConfig(
                 8000, 1, 10, android.media.MediaRecorder.AudioSource.MIC
         );
-        RecognizerConfig.PipelineConfig pipelineConfig = new RecognizerConfig.PipelineConfig(false, false);
+        RecognizerConfig.PipelineConfig pipelineConfig = new RecognizerConfig.PipelineConfig(false);
         RecognizerConfig.VadConfig vadConfig = new RecognizerConfig.VadConfig(500, 100);
         RecognizerConfig.InferenceConfig inferenceConfig = new RecognizerConfig.InferenceConfig(
                 false, 500, 100, 4, 2
@@ -68,7 +67,6 @@ public class RecognizerConfigTest {
 
         Assert.assertEquals(8000, config.audio.sampleRate);
         Assert.assertFalse(config.pipeline.enableVad);
-        Assert.assertFalse(config.pipeline.enableLogMel);
         Assert.assertEquals(500, config.vad.silenceDurationMs);
         Assert.assertEquals(100, config.vad.speechDurationMs);
         Assert.assertFalse(config.inference.enableTokenTimestamps);

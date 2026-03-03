@@ -28,8 +28,7 @@ public final class AsrConfigLoader {
             RecognizerConfig.PipelineConfig pipeline = fallback.pipeline;
             if (pipelineNode != null) {
                 pipeline = new RecognizerConfig.PipelineConfig(
-                        pipelineNode.optBoolean("enableVad", fallback.pipeline.enableVad),
-                        pipelineNode.optBoolean("enableLogMel", fallback.pipeline.enableLogMel)
+                        pipelineNode.optBoolean("enableVad", fallback.pipeline.enableVad)
                 );
             }
 

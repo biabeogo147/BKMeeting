@@ -7,8 +7,7 @@
 ```json
 {
   "pipeline": {
-    "enableVad": true,
-    "enableLogMel": true
+    "enableVad": true
   }
 }
 ```
@@ -18,19 +17,20 @@
 - `pipeline.enableVad`: bật/tắt VAD trong orchestrator.
   - `true`: chạy VAD, chỉ đẩy speech vào model, tự động chốt câu khi gặp `END_OF_SEGMENT`.
   - `false`: bỏ qua VAD, mọi frame đi thẳng vào inference cho tới khi người dùng bấm stop.
-- `pipeline.enableLogMel`: bật/tắt frontend log-mel trong `StreamingInferenceEngine`.
-  - `true`: dùng `LogMelFeatureExtractor` như pipeline hiện tại.
-  - `false`: tạm thời trả về thông báo model hiện tại cần acoustic features (chưa có raw-waveform frontend).
 - `vad.silenceDurationMs`, `vad.speechDurationMs`: ngưỡng VAD.
 - `inference.*`: giữ nguyên ý nghĩa như `RecognizerConfig.InferenceConfig`.
+
+## Lưu ý pipeline
+
+- Log-mel frontend luôn được bật trong `StreamingInferenceEngine`.
+- Biến cấu hình pipeline hiện chỉ còn `enableVad`.
 
 ## Ví dụ đầy đủ
 
 ```json
 {
   "pipeline": {
-    "enableVad": false,
-    "enableLogMel": true
+    "enableVad": false
   },
   "vad": {
     "silenceDurationMs": 500,
