@@ -37,6 +37,7 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
     implementation("com.github.gkonovalov.android-vad:webrtc:2.0.10")
     implementation("com.google.android.material:material:1.10.0")
+    implementation("be.tarsos.dsp:core:2.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:4.11.0")
     testImplementation("org.mockito:mockito-inline:4.11.0")
