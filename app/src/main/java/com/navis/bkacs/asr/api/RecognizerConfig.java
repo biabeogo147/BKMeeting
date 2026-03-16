@@ -50,20 +50,17 @@ public class RecognizerConfig {
 
         public static class ModelConfig {
             public final String modelName;
-            public final String source;
             public final String localPath;
 
             public ModelConfig() {
                 this(
                         "dragonSwing/vibert-capu",
-                        "https://huggingface.co/dragonSwing/vibert-capu",
                         "assets://postprocess/vibert-capu"
                 );
             }
 
-            public ModelConfig(String modelName, String source, String localPath) {
+            public ModelConfig(String modelName, String localPath) {
                 this.modelName = modelName;
-                this.source = source;
                 this.localPath = localPath;
             }
         }

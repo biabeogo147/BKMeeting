@@ -16,7 +16,6 @@ public final class PunctuationModelCatalog {
                         "dragonSwing/vibert-capu",
                         new RecognizerConfig.PostProcessConfig.ModelConfig(
                                 "dragonSwing/vibert-capu",
-                                "https://huggingface.co/dragonSwing/vibert-capu",
                                 "assets://postprocess/vibert-capu"
                         )
                 ),
@@ -24,7 +23,6 @@ public final class PunctuationModelCatalog {
                         "tourmii/vietnamese-punc-cap-denorm-v1",
                         new RecognizerConfig.PostProcessConfig.ModelConfig(
                                 "tourmii/vietnamese-punc-cap-denorm-v1",
-                                "https://huggingface.co/tourmii/vietnamese-punc-cap-denorm-v1",
                                 "assets://postprocess/vietnamese-punc-cap-denorm-v1"
                         )
                 )
