@@ -65,12 +65,12 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             ModelPathResolver.ResolvedModelPaths paths = modelPathResolver.resolveModelPaths();
             sessionManager.load(paths, config.inference);
             Log.i(TAG, "ONNX loaded from: " + config.model.modelName);
-            this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, sessionManager.isLoaded(), sessionManager);
+            this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, config.postProcess, sessionManager.isLoaded(), sessionManager);
         } catch (Exception e) {
             emit(new RecognitionEvent.Error("MODEL_LOAD_FAILED", e.getMessage(), e));
             Log.w(TAG, "Model load failed", e);
             try {
-                this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, false, sessionManager);
+                this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, config.postProcess, false, sessionManager);
             } catch (Exception e2) {
                 this.inference = null;
                 Log.e(TAG, "Failed to create inference engine", e2);
@@ -138,6 +138,13 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
         flushFinalSegment();
         emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
+    }
+
+
+    public void updatePostProcessModel(RecognizerConfig.PostProcessConfig.ModelConfig modelConfig) {
+        if (inference != null) {
+            inference.updatePostProcessModel(modelConfig);
+        }
     }
 
     private void startPipelineWorker() {

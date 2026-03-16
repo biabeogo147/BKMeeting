@@ -8,6 +8,7 @@ import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.LogMelFeatureExtractor;
 import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
+import com.navis.bkacs.asr.postprocess.TextPostProcessor;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
 
 import android.content.Context;
@@ -25,12 +26,14 @@ public class StreamingInferenceEngine {
     private static final int FEATURE_CHUNK_FRAMES = 16;
     
     private final RecognizerConfig.InferenceConfig config;
+    private final RecognizerConfig.PostProcessConfig postProcessConfig;
     private final String modelName;
     private final boolean modelReady;
     
     private final LogMelFeatureExtractor featureExtractor;
     private final BeamSearchTransducerDecoder decoder;
     private final BpeTokenizer tokenizer;
+    private volatile TextPostProcessor textPostProcessor;
     
     private long segmentStartMs = -1L;
     private long segmentEndMs = -1L;
@@ -42,11 +45,13 @@ public class StreamingInferenceEngine {
             Context context,
             RecognizerConfig.InferenceConfig config,
             RecognizerConfig.ModelConfig modelConfig,
+            RecognizerConfig.PostProcessConfig postProcessConfig,
             boolean modelReady,
             OnnxSessionManager sessionManager) throws OrtException, IOException {
         
         this.config = config;
         this.modelName = modelConfig.modelName;
+        this.postProcessConfig = postProcessConfig == null ? new RecognizerConfig.PostProcessConfig() : postProcessConfig;
         this.modelReady = modelReady;
 
         this.featureExtractor = new LogMelFeatureExtractor();
@@ -70,9 +75,11 @@ public class StreamingInferenceEngine {
             
             String tokensPath = modelConfig.assetsModelDir + "/tokens.txt";
             this.tokenizer = BpeTokenizer.loadFromAssets(context, tokensPath);
+            this.textPostProcessor = new TextPostProcessor(this.postProcessConfig, this.tokenizer);
         } else {
             this.decoder = null;
             this.tokenizer = null;
+            this.textPostProcessor = null;
         }
         
         resetSegment();
@@ -166,7 +173,7 @@ public class StreamingInferenceEngine {
             }
             
             lastPartialResult = decoder.getPartialResult();
-            String text = tokenizer.decode(lastPartialResult.tokenIds);
+            String text = textPostProcessor.process(lastPartialResult.tokenIds);
 
             List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? lastPartialResult.tokenTimeSteps : null;
             List<TokenTimestamp> timestamps = computeTokenTimestamps(lastPartialResult.tokenIds, tokenTimeSteps, lastPartialResult.timeSteps, segmentStartMs, segmentEndMs);
@@ -202,7 +209,7 @@ public class StreamingInferenceEngine {
             }
             
             BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
-            String text = tokenizer.decode(finalResult.tokenIds);
+            String text = textPostProcessor.process(finalResult.tokenIds);
 
             List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? finalResult.tokenTimeSteps : null;
             List<TokenTimestamp> timestamps = computeTokenTimestamps(finalResult.tokenIds, tokenTimeSteps, finalResult.timeSteps, segmentStartMs, segmentEndMs);
@@ -215,6 +222,21 @@ public class StreamingInferenceEngine {
         }
     }
     
+
+    public void updatePostProcessModel(RecognizerConfig.PostProcessConfig.ModelConfig modelConfig) {
+        if (tokenizer == null) {
+            return;
+        }
+        RecognizerConfig.PostProcessConfig.ModelConfig nextModel =
+                modelConfig == null ? postProcessConfig.model : modelConfig;
+        RecognizerConfig.PostProcessConfig next = new RecognizerConfig.PostProcessConfig(
+                postProcessConfig.enabled,
+                postProcessConfig.windowTokenCount,
+                nextModel
+        );
+        textPostProcessor = new TextPostProcessor(next, tokenizer);
+    }
+
     public void resetSegment() {
         segmentStartMs = -1L;
         segmentEndMs = -1L;

@@ -9,9 +9,10 @@ public class RecognizerConfig {
     public final VadConfig vad;
     public final InferenceConfig inference;
     public final ModelConfig model;
+    public final PostProcessConfig postProcess;
 
     public RecognizerConfig() {
-        this(new AudioConfig(), new PreprocessConfig(), new PipelineConfig(), new VadConfig(), new InferenceConfig(), new ModelConfig());
+        this(new AudioConfig(), new PreprocessConfig(), new PipelineConfig(), new VadConfig(), new InferenceConfig(), new ModelConfig(), new PostProcessConfig());
     }
 
     public RecognizerConfig(
@@ -20,7 +21,8 @@ public class RecognizerConfig {
             PipelineConfig pipeline,
             VadConfig vad,
             InferenceConfig inference,
-            ModelConfig model
+            ModelConfig model,
+            PostProcessConfig postProcess
     ) {
         this.audio = audio;
         this.preprocess = preprocess;
@@ -28,6 +30,43 @@ public class RecognizerConfig {
         this.vad = vad;
         this.inference = inference;
         this.model = model;
+        this.postProcess = postProcess;
+    }
+
+    public static class PostProcessConfig {
+        public final boolean enabled;
+        public final int windowTokenCount;
+        public final ModelConfig model;
+
+        public PostProcessConfig() {
+            this(true, 24, new ModelConfig());
+        }
+
+        public PostProcessConfig(boolean enabled, int windowTokenCount, ModelConfig model) {
+            this.enabled = enabled;
+            this.windowTokenCount = windowTokenCount;
+            this.model = model == null ? new ModelConfig() : model;
+        }
+
+        public static class ModelConfig {
+            public final String modelName;
+            public final String source;
+            public final String localPath;
+
+            public ModelConfig() {
+                this(
+                        "dragonSwing/vibert-capu",
+                        "https://huggingface.co/dragonSwing/vibert-capu",
+                        "assets://postprocess/vibert-capu"
+                );
+            }
+
+            public ModelConfig(String modelName, String source, String localPath) {
+                this.modelName = modelName;
+                this.source = source;
+                this.localPath = localPath;
+            }
+        }
     }
 
     public static class PipelineConfig {

@@ -19,11 +19,14 @@
   - `false`: bỏ qua VAD, mọi frame đi thẳng vào inference cho tới khi người dùng bấm stop.
 - `vad.silenceDurationMs`, `vad.speechDurationMs`: ngưỡng VAD.
 - `inference.*`: giữ nguyên ý nghĩa như `RecognizerConfig.InferenceConfig`.
+- `postProcess.enabled`: bật/tắt punctuation + casing sau decoder.
+- `postProcess.windowTokenCount`: số token gần nhất (X) đưa qua post-process model.
 
 ## Lưu ý pipeline
 
 - Log-mel frontend luôn được bật trong `StreamingInferenceEngine`.
 - Biến cấu hình pipeline hiện chỉ còn `enableVad`.
+- Model punctuation/casing được chọn từ dropdown UI (không lấy từ `asr_config.json`).
 
 ## Ví dụ đầy đủ
 
@@ -42,6 +45,10 @@
     "maxBufferedChunks": 120,
     "intraOpThreads": 2,
     "interOpThreads": 1
+  },
+  "postProcess": {
+    "enabled": true,
+    "windowTokenCount": 24
   }
 }
 ```

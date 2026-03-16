@@ -22,6 +22,7 @@ import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.api.AsrConfigLoader;
 import com.navis.bkacs.asr.audio.SampleAudioFrameExtractor;
 import com.navis.bkacs.asr.model.ModelCatalog;
+import com.navis.bkacs.asr.postprocess.PunctuationModelCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
 import com.navis.bkacs.asr.pipeline.StreamingAsrOrchestrator;
 
@@ -42,9 +43,12 @@ public class MainActivity extends AppCompatActivity {
     private Button btnStop;
     private Button btnTestSample;
     private Spinner spinnerModel;
+    private Spinner spinnerPunctuationModel;
 
     private List<ModelCatalog.ModelOption> modelOptions = new ArrayList<>();
     private ModelCatalog.ModelOption selectedModel;
+    private List<PunctuationModelCatalog.ModelOption> punctuationModelOptions = new ArrayList<>();
+    private PunctuationModelCatalog.ModelOption selectedPunctuationModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,6 +57,7 @@ public class MainActivity extends AppCompatActivity {
 
         initViews();
         setupModelSelector();
+        setupPunctuationModelSelector();
         setupButtons();
     }
 
@@ -66,6 +71,7 @@ public class MainActivity extends AppCompatActivity {
         btnStop = findViewById(R.id.btn_stop);
         btnTestSample = findViewById(R.id.btn_test_sample);
         spinnerModel = findViewById(R.id.spinner_model);
+        spinnerPunctuationModel = findViewById(R.id.spinner_punctuation_model);
     }
 
     private void setupModelSelector() {
@@ -93,6 +99,42 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+
+    private void setupPunctuationModelSelector() {
+        punctuationModelOptions = PunctuationModelCatalog.all();
+        ArrayAdapter<PunctuationModelCatalog.ModelOption> adapter = new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_item,
+                punctuationModelOptions
+        );
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerPunctuationModel.setAdapter(adapter);
+        selectedPunctuationModel = punctuationModelOptions.isEmpty() ? null : punctuationModelOptions.get(0);
+        spinnerPunctuationModel.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (position >= 0 && position < punctuationModelOptions.size()) {
+                    selectedPunctuationModel = punctuationModelOptions.get(position);
+                    applySelectedPostProcessModelRuntime();
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                // no-op
+            }
+        });
+    }
+
+
+    private void applySelectedPostProcessModelRuntime() {
+        if (!(engine instanceof StreamingAsrOrchestrator) || selectedPunctuationModel == null) {
+            return;
+        }
+        ((StreamingAsrOrchestrator) engine).updatePostProcessModel(selectedPunctuationModel.config);
+        showToast("Switched punctuation model: " + selectedPunctuationModel.displayName);
+    }
+
     private void setupButtons() {
         btnInit.setOnClickListener(v -> initializeEngine());
         btnStart.setOnClickListener(v -> checkPermissionAndStart());
@@ -113,18 +155,29 @@ public class MainActivity extends AppCompatActivity {
 
         RecognizerConfig defaults = new RecognizerConfig();
         RecognizerConfig baseConfig = AsrConfigLoader.loadFromAssets(this, "asr_config.json", defaults);
+        RecognizerConfig.PostProcessConfig.ModelConfig postModelConfig =
+                selectedPunctuationModel != null ? selectedPunctuationModel.config : baseConfig.postProcess.model;
+
+        RecognizerConfig.PostProcessConfig postProcessConfig = new RecognizerConfig.PostProcessConfig(
+                baseConfig.postProcess.enabled,
+                baseConfig.postProcess.windowTokenCount,
+                postModelConfig
+        );
+
         RecognizerConfig config = new RecognizerConfig(
                 baseConfig.audio,
                 baseConfig.preprocess,
                 baseConfig.pipeline,
                 baseConfig.vad,
                 baseConfig.inference,
-                selectedModel.config
+                selectedModel.config,
+                postProcessConfig
         );
         engine.initialize(config);
 
-        showToast("Engine initialized: " + selectedModel.name);
-        tvState.setText("Initialized - " + selectedModel.name);
+        String punctuationName = selectedPunctuationModel == null ? "default" : selectedPunctuationModel.displayName;
+        showToast("Engine initialized: " + selectedModel.name + " + " + punctuationName);
+        tvState.setText("Initialized - " + selectedModel.name + " | punc: " + punctuationName);
     }
 
     private void checkPermissionAndStart() {

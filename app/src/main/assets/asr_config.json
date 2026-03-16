@@ -12,5 +12,9 @@
     "maxBufferedChunks": 80,
     "intraOpThreads": 2,
     "interOpThreads": 1
+  },
+  "postProcess": {
+    "enabled": true,
+    "windowTokenCount": 24
   }
 }

@@ -53,13 +53,24 @@ public final class AsrConfigLoader {
                 );
             }
 
+            JSONObject postNode = root.optJSONObject("postProcess");
+            RecognizerConfig.PostProcessConfig postProcess = fallback.postProcess;
+            if (postNode != null) {
+                postProcess = new RecognizerConfig.PostProcessConfig(
+                        postNode.optBoolean("enabled", postProcess.enabled),
+                        postNode.optInt("windowTokenCount", postProcess.windowTokenCount),
+                        postProcess.model
+                );
+            }
+
             return new RecognizerConfig(
                     fallback.audio,
                     fallback.preprocess,
                     pipeline,
                     vad,
                     inference,
-                    fallback.model
+                    fallback.model,
+                    postProcess
             );
         } catch (Exception e) {
             Log.w(TAG, "Cannot load config from asset: " + assetPath, e);

@@ -40,6 +40,19 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp" />
 
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Punctuation/Casing model"
+        android:textStyle="bold" />
+
+    <Spinner
+        android:id="@+id/spinner_punctuation_model"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" />
+
     <Button
         android:id="@+id/btn_test_sample"
         android:layout_width="match_parent"
