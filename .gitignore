@@ -1,8 +1,9 @@
+*.onnx
+local.properties
+
 .idea
 build
 .gradle
-local.properties
 vietasr-finetune
 zipformer
-vibert-capu
 vietnamese-punc-cap-denorm-v1

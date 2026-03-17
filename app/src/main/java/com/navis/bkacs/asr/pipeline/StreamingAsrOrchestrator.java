@@ -245,7 +245,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             return;
         }
         DecodedTokensResult partialTokens = inference.decodePartial();
-        DecodeResult partial = postProcessDecode(partialTokens);
+        DecodeResult partial = postProcessDecode(partialTokens, shouldPostProcessPartial());
         if (!partial.text.isEmpty()) {
             emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
             lastPartialEmitAt = nowMs;
@@ -259,17 +259,28 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             }
             return;
         }
-        DecodeResult result = postProcessDecode(inference.finalizeSegment());
+        DecodeResult result = postProcessDecode(inference.finalizeSegment(), true);
         emit(new RecognitionEvent.FinalResult(result.text, result.tokens));
         segmentAssembler.clear();
     }
 
-    private DecodeResult postProcessDecode(DecodedTokensResult decodedTokens) {
+    private DecodeResult postProcessDecode(DecodedTokensResult decodedTokens, boolean shouldPostProcess) {
         if (decodedTokens == null) {
             return new DecodeResult("", null);
         }
-        String text = punctuationRuntime == null ? decodedTokens.rawText : punctuationRuntime.process(decodedTokens);
+        String text = !shouldPostProcess || punctuationRuntime == null
+                ? decodedTokens.rawText
+                : punctuationRuntime.process(decodedTokens);
         return new DecodeResult(text, decodedTokens.tokens);
+    }
+
+    private boolean shouldPostProcessPartial() {
+        PostProcessConfig postProcessConfig = config == null ? null : config.postProcess;
+        PostProcessConfig.ModelConfig modelConfig = postProcessConfig == null ? null : postProcessConfig.model;
+        return postProcessConfig != null
+                && postProcessConfig.enabled
+                && modelConfig != null
+                && modelConfig.isRealtime;
     }
 
     private void releasePipelineOnly() {

@@ -113,6 +113,11 @@ public class PunctuationInferenceEngine {
             return "";
         }
 
+        PostProcessConfig.ModelConfig modelConfig = config == null ? null : config.model;
+        if (modelConfig == null || !modelConfig.isRealtime) {
+            return trimmed;
+        }
+
         int windowTokenCount = Math.max(1, config.windowTokenCount);
         String[] tokens = trimmed.split("\\s+");
         if (tokens.length <= windowTokenCount) {

@@ -26,6 +26,7 @@ public class PostProcessConfig {
         public final String specialTokensMapFileName;
         public final String generationConfigFileName;
         public final String localModelSubdir;
+        public final boolean isRealtime;
 
         public ModelConfig() {
             this(
@@ -38,7 +39,8 @@ public class PostProcessConfig {
                     "tokenizer_config.json",
                     "special_tokens_map.json",
                     "generation_config.json",
-                    "models/punctuation/vietnamese-punc-cap-denorm-v1"
+                    "models/punctuation/vietnamese-punc-cap-denorm-v1",
+                    false
             );
         }
 
@@ -52,7 +54,8 @@ public class PostProcessConfig {
                 String tokenizerConfigFileName,
                 String specialTokensMapFileName,
                 String generationConfigFileName,
-                String localModelSubdir
+                String localModelSubdir,
+                boolean isRealtime
         ) {
             this.modelName = modelName;
             this.assetsModelDir = assetsModelDir;
@@ -64,6 +67,7 @@ public class PostProcessConfig {
             this.specialTokensMapFileName = specialTokensMapFileName;
             this.generationConfigFileName = generationConfigFileName;
             this.localModelSubdir = localModelSubdir;
+            this.isRealtime = isRealtime;
         }
 
         public ModelConfig(
@@ -84,7 +88,35 @@ public class PostProcessConfig {
                     "tokenizer_config.json",
                     "special_tokens_map.json",
                     "generation_config.json",
-                    localModelSubdir
+                    localModelSubdir,
+                    false
+            );
+        }
+
+        public ModelConfig(
+                String modelName,
+                String assetsModelDir,
+                String modelFileName,
+                String tokenizerFileName,
+                String dictionaryFileName,
+                String configFileName,
+                String tokenizerConfigFileName,
+                String specialTokensMapFileName,
+                String generationConfigFileName,
+                String localModelSubdir
+        ) {
+            this(
+                    modelName,
+                    assetsModelDir,
+                    modelFileName,
+                    tokenizerFileName,
+                    dictionaryFileName,
+                    configFileName,
+                    tokenizerConfigFileName,
+                    specialTokensMapFileName,
+                    generationConfigFileName,
+                    localModelSubdir,
+                    false
             );
         }
     }
