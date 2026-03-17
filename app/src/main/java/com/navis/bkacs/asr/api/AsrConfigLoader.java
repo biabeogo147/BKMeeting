@@ -80,10 +80,6 @@ public final class AsrConfigLoader {
         }
     }
 
-    public static RecognizerConfig loadLegacyFromAssets(Context context, String assetPath, RecognizerConfig fallback) {
-        return loadFromAssets(context, assetPath, RecognitionSessionConfig.fromLegacyConfig(fallback)).toLegacyConfig();
-    }
-
     private static String readAll(InputStream input) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         byte[] buffer = new byte[2048];

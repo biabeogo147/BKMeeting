@@ -1,6 +1,6 @@
 package com.navis.bkacs.asr.audio;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -17,7 +17,7 @@ public class AudioPreprocessorTest {
 
     @Before
     public void setUp() {
-        RecognizerConfig.PreprocessConfig config = new RecognizerConfig.PreprocessConfig();
+        AsrConfig.PreprocessConfig config = new AsrConfig.PreprocessConfig();
         preprocessor = new AudioPreprocessor(config);
     }
 
@@ -45,7 +45,7 @@ public class AudioPreprocessorTest {
     @Test
     public void release_safeWhenNeverAttached() {
         // Should not throw when release() called before attach()
-        RecognizerConfig.PreprocessConfig config = new RecognizerConfig.PreprocessConfig();
+        AsrConfig.PreprocessConfig config = new AsrConfig.PreprocessConfig();
         AudioPreprocessor prep = new AudioPreprocessor(config);
 
         try {
@@ -59,7 +59,7 @@ public class AudioPreprocessorTest {
     @Test
     public void release_idempotent() {
         // Multiple release calls should be safe
-        RecognizerConfig.PreprocessConfig config = new RecognizerConfig.PreprocessConfig();
+        AsrConfig.PreprocessConfig config = new AsrConfig.PreprocessConfig();
         AudioPreprocessor prep = new AudioPreprocessor(config);
 
         try {
@@ -74,9 +74,9 @@ public class AudioPreprocessorTest {
     @Test
     public void constructor_acceptsAllEffectConfigs() {
         // Test with various combinations of AEC/NS/AGC flags
-        RecognizerConfig.PreprocessConfig configAllOn = new RecognizerConfig.PreprocessConfig(true, true, true);
-        RecognizerConfig.PreprocessConfig configAllOff = new RecognizerConfig.PreprocessConfig(false, false, false);
-        RecognizerConfig.PreprocessConfig configMixed = new RecognizerConfig.PreprocessConfig(true, false, true);
+        AsrConfig.PreprocessConfig configAllOn = new AsrConfig.PreprocessConfig(true, true, true);
+        AsrConfig.PreprocessConfig configAllOff = new AsrConfig.PreprocessConfig(false, false, false);
+        AsrConfig.PreprocessConfig configMixed = new AsrConfig.PreprocessConfig(true, false, true);
 
         AudioPreprocessor prepAllOn = new AudioPreprocessor(configAllOn);
         AudioPreprocessor prepAllOff = new AudioPreprocessor(configAllOff);

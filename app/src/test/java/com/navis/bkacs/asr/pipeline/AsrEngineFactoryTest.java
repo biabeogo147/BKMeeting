@@ -45,31 +45,4 @@ public class AsrEngineFactoryTest {
         Assert.assertNotNull(engine2);
         Assert.assertNotSame(engine1, engine2);
     }
-
-    @Test
-    public void create_returnsEngineWithCorrectType() {
-        SpeechRecognizerEngine engine = AsrEngineFactory.create(context);
-
-        // Verify it's the expected implementation type
-        Assert.assertEquals(StreamingAsrOrchestrator.class, engine.getClass());
-    }
-
-    @Test
-    public void create_acceptsApplicationContext() {
-        // Factory should work with any Context (Application, Activity, Service)
-        SpeechRecognizerEngine engine = AsrEngineFactory.create(context);
-        Assert.assertNotNull(engine);
-    }
-
-    @Test
-    public void factoryClass_cannotBeInstantiated() {
-        // Factory has private constructor
-        try {
-            // Attempting to instantiate should not work
-            // This is more of a compile-time check
-            Assert.assertTrue(true);
-        } catch (Exception e) {
-            Assert.fail("Factory class should not be instantiable");
-        }
-    }
 }

@@ -128,7 +128,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         this.listener = listener;
     }
 
-    public void runExternalFrames(Iterable<AudioFrame> frames) {
+    private void runExternalFrames(Iterable<AudioFrame> frames) {
         if (frames == null || preprocessor == null || vad == null || inference == null) {
             return;
         }

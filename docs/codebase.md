@@ -6,7 +6,7 @@ Tai lieu nay tong hop cau truc codebase BKMeeting sau refactor MVVM va boundary 
 
 Codebase hien tai duoc chia thanh 4 tang chinh:
 - UI layer: `MainActivity`
-- UI state/orchestration layer: `AsrViewModel`, `AsrUiState`
+- UI state/orchestration layer: `AsrViewModel`, `AsrUiState`, `AsrUiEffect`
 - API boundary: `SpeechRecognizerEngine`, `RecognitionSessionConfig`, `AsrConfig`, `PostProcessConfig`
 - Runtime/domain layers: `asr.*`, `postprocess.*`
 
@@ -25,7 +25,8 @@ Muc tieu hien tai:
 ### `com.navis.bkacs.asr.ui`
 - `AsrViewModel`
 - `AsrUiState`
-- Quan ly engine lifecycle, model switching, sample test, va mapping event -> UI state
+- `AsrUiEffect`
+- Quan ly engine lifecycle, model switching, sample test, mapping event -> UI state, va one-shot UI effects
 
 ### `com.navis.bkacs.asr.api`
 - `SpeechRecognizerEngine`
@@ -106,7 +107,6 @@ Muc tieu hien tai:
 ### Session
 - `RecognitionSessionConfig` hop nhat `AsrConfig` va `PostProcessConfig`
 - `AsrConfigLoader` doc `asr_config.json` thanh `RecognitionSessionConfig`
-- `RecognitionSessionConfig` giu adapter sang `RecognizerConfig` cu cho giai doan chuyen tiep
 
 ## 5) Luong ASR runtime
 

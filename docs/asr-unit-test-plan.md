@@ -6,14 +6,12 @@ Tai lieu nay cap nhat lai ke hoach test theo codebase hien tai sau refactor pack
 
 Dang co:
 - `app/src/test/java/com/navis/bkacs/asr/model/StreamingInferenceEngineJavaTest.java`
-- `app/src/test/java/com/navis/bkacs/model/runtime/ModelPathResolverJavaTest.java`
+- `app/src/test/java/com/navis/bkacs/asr/model/ModelPathResolverJavaTest.java`
 - `app/src/test/java/com/navis/bkacs/asr/vad/SegmentAssemblerJavaTest.java`
-- `app/src/test/java/com/navis/bkacs/ExampleUnitTest.java`
-- `app/src/androidTest/java/com/navis/bkacs/ExampleInstrumentedTest.java`
 
 ## 2) Diem can luu y sau refactor
 
-- `ModelPathResolver` da chuyen sang package `com.navis.bkacs.model.runtime`.
+- `ModelPathResolver` da chuyen sang package `com.navis.bkacs.asr.storage`.
 - `ModelCatalog` da doi thanh `AsrModelCatalog`.
 - `PunctuationModelCatalog` da chuyen sang `com.navis.bkacs.postprocess.catalog`.
 - `TextPostProcessor` da bi loai bo. Punctuation runtime hien tai di qua:
@@ -26,7 +24,7 @@ Dang co:
 
 ### A. ASR runtime
 - `ModelPathResolverJavaTest`: giu lai va cap nhat import/package moi.
-- `StreamingInferenceEngineJavaTest`: cap nhat theo luong goi `PunctuationRuntime`.
+- `StreamingInferenceEngineJavaTest`: cap nhat theo luong tra `DecodedTokensResult`.
 - `OnnxSessionManagerTest`: tiep tuc test load 3 session encoder/decoder/joiner.
 
 ### B. Post-process runtime
@@ -38,11 +36,11 @@ Dang co:
   - `isAssetModel_trueForAssetsPrefix`
   - `getModelPath_returnsConfiguredPath`
 - `PassthroughPunctuationProcessorTest`
-  - `processTokens_decodesRawText`
+  - `process_rawText_passthrough`
 
 ### C. UI flow
-- Khi doi ASR model trong spinner, `MainActivity` phai recreate engine.
-- Khi doi punctuation model trong spinner, `MainActivity` chi push runtime moi vao engine.
+- Khi doi ASR model trong spinner, `AsrViewModel` phai reconfigure engine.
+- Khi doi punctuation model trong spinner, `AsrViewModel` chi push runtime moi vao engine.
 
 ## 4) Ghi chu
 

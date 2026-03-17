@@ -17,7 +17,6 @@ public class AsrUiState {
     public final boolean isSwitchingModel;
     public final boolean isRunningSampleTest;
     public final String lastError;
-    public final String userMessage;
 
     public AsrUiState() {
         this(
@@ -30,7 +29,6 @@ public class AsrUiState {
                 false,
                 false,
                 false,
-                null,
                 null
         );
     }
@@ -45,8 +43,7 @@ public class AsrUiState {
             boolean isInitializing,
             boolean isSwitchingModel,
             boolean isRunningSampleTest,
-            String lastError,
-            String userMessage
+            String lastError
     ) {
         this.state = state;
         this.realtimeText = realtimeText;
@@ -58,6 +55,5 @@ public class AsrUiState {
         this.isSwitchingModel = isSwitchingModel;
         this.isRunningSampleTest = isRunningSampleTest;
         this.lastError = lastError;
-        this.userMessage = userMessage;
     }
 }

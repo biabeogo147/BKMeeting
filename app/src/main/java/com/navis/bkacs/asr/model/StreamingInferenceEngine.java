@@ -25,7 +25,6 @@ public class StreamingInferenceEngine {
     private static final int FEATURE_CHUNK_FRAMES = 16;
     
     private final AsrConfig.InferenceConfig config;
-    private final String modelName;
     private final boolean modelReady;
     
     private final LogMelFeatureExtractor featureExtractor;
@@ -46,7 +45,6 @@ public class StreamingInferenceEngine {
             OnnxSessionManager sessionManager) throws OrtException, IOException {
         
         this.config = config;
-        this.modelName = modelConfig.modelName;
         this.modelReady = modelReady;
 
         this.featureExtractor = new LogMelFeatureExtractor();

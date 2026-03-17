@@ -8,7 +8,9 @@
 - `StreamingAsrOrchestrator.start()` bat microphone va nhan `AudioFrame` lien tuc.
 
 ### B. Input file mau
-- `MainActivity.runSampleTest()` doc asset audio va day frame vao `StreamingAsrOrchestrator.runExternalFrames(...)`.
+- `MainActivity` goi `AsrViewModel.runSampleTest()`.
+- `AsrViewModel` goi `SpeechRecognizerEngine.runSample(...)`.
+- `StreamingAsrOrchestrator` doc asset audio va xu ly noi bo.
 
 ## 2) Pipeline truoc khi vao ASR model
 
@@ -36,7 +38,7 @@
 - Vong lap decoder/joiner sinh `tokenIds`.
 
 ### B. Vong doi load model
-- `com.navis.bkacs.model.runtime.ModelPathResolver.resolveModelPaths()` copy ASR model tu assets sang internal storage.
+- `com.navis.bkacs.asr.storage.ModelPathResolver.resolveModelPaths()` copy ASR model tu assets sang internal storage.
 - `OnnxSessionManager.load(...)` tao session encoder, decoder, joiner.
 - `StreamingAsrOrchestrator.initialize(...)` tao `StreamingInferenceEngine`.
 
@@ -47,7 +49,7 @@
 
 ### Buoc 2: Post-process runtime
 - `StreamingInferenceEngine` khong goi heuristic truc tiep nua.
-- No goi `PunctuationRuntime.processTokens(...)`.
+- `StreamingAsrOrchestrator` goi `PunctuationRuntime.process(...)` sau khi nhan `DecodedTokensResult`.
 - `PunctuationRuntime` chon processor theo `PostProcessConfig.ModelConfig`:
   - `assets://...` -> `AssetBackedPunctuationRuntime`
   - cac truong hop khac -> `PassthroughPunctuationProcessor`
@@ -55,18 +57,19 @@
 ### Buoc 3: Emit event ve UI
 - Partial -> `RecognitionEvent.PartialResult`
 - Final -> `RecognitionEvent.FinalResult`
-- `MainActivity.handleEvent(...)` cap nhat `tvRealtime`, `tvFinal`, `tvTokens`
+- `AsrViewModel` reduce event thanh `AsrUiState`
+- `MainActivity` observe va render `AsrUiState`
 
 ## 5) Luong chon model trong UI
 
 ### A. ASR model
 - UI dung `AsrModelCatalog`.
-- Khi doi spinner ASR, `MainActivity` se recreate engine va initialize lai ngay.
+- Khi doi spinner ASR, `AsrViewModel` se reconfigure engine.
 - Khong con nut `Init`.
 
 ### B. Punctuation model
 - UI dung `PunctuationModelCatalog`.
-- Khi doi spinner punctuation, `MainActivity` goi `updatePostProcessModel(...)` tren engine.
+- Khi doi spinner punctuation, `AsrViewModel` goi `updatePostProcessModel(...)` tren engine.
 - Hien tai punctuation asset-backed moi la placeholder runtime, chua chay model that.
 
 ## 6) Tom tat luong end-to-end

@@ -17,7 +17,7 @@ Khong con buoc bam `Init` thu cong trong UI. Engine ASR duoc tao san va se duoc 
 
 - `pipeline.enableVad`: bat/tat VAD trong orchestrator.
 - `vad.silenceDurationMs`, `vad.speechDurationMs`: nguong VAD.
-- `inference.*`: giu nguyen y nghia nhu `RecognizerConfig.InferenceConfig`.
+- `inference.*`: giu nguyen y nghia nhu `AsrConfig.InferenceConfig`.
 - `postProcess.enabled`: bat/tat tang post-process sau decoder.
 - `postProcess.windowTokenCount`: so token duoi duoc dua vao post-process runtime.
 

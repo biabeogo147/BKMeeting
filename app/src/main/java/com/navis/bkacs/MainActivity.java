@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.catalog.AsrModelCatalog;
+import com.navis.bkacs.asr.ui.AsrUiEffect;
 import com.navis.bkacs.asr.ui.AsrUiState;
 import com.navis.bkacs.asr.ui.AsrViewModel;
 import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
@@ -113,6 +114,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void observeUiState() {
         viewModel.getUiState().observe(this, this::renderUiState);
+        viewModel.getUiEffect().observe(this, this::handleUiEffect);
     }
 
     private void renderUiState(AsrUiState state) {
@@ -130,11 +132,14 @@ public class MainActivity extends AppCompatActivity {
         btnStart.setEnabled(!state.isInitializing && !state.isSwitchingModel);
         btnStop.setEnabled(true);
         btnTestSample.setEnabled(!state.isInitializing && !state.isSwitchingModel);
+    }
 
-        if (state.userMessage != null && !state.userMessage.isEmpty()) {
-            showToast(state.userMessage);
-            viewModel.consumeUserMessage();
+    private void handleUiEffect(AsrUiEffect effect) {
+        if (effect == null || effect.message.isEmpty()) {
+            return;
         }
+        showToast(effect.message);
+        viewModel.consumeUiEffect();
     }
 
     private void checkPermissionAndStart() {

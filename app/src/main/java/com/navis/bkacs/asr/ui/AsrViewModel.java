@@ -15,8 +15,8 @@ import com.navis.bkacs.asr.api.RecognizerState;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 import com.navis.bkacs.asr.catalog.AsrModelCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
-import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
+import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -28,6 +28,7 @@ public class AsrViewModel extends AndroidViewModel {
     private final SpeechRecognizerEngine engine;
     private final ExecutorService engineExecutor = Executors.newSingleThreadExecutor();
     private final MutableLiveData<AsrUiState> uiState = new MutableLiveData<>(new AsrUiState());
+    private final MutableLiveData<AsrUiEffect> uiEffect = new MutableLiveData<>();
 
     private final RecognitionSessionConfig baseConfig;
     private final List<AsrModelCatalog.ModelOption> asrModelOptions;
@@ -45,12 +46,16 @@ public class AsrViewModel extends AndroidViewModel {
         this.punctuationModelOptions = PunctuationModelCatalog.all();
         this.selectedAsrModel = asrModelOptions.isEmpty() ? null : asrModelOptions.get(0);
         this.selectedPunctuationModel = punctuationModelOptions.isEmpty() ? null : punctuationModelOptions.get(0);
-        publishSelectionState(false, false, false, null, null);
+        publishSelectionState(false, false, false, null);
         initializeEngine(false);
     }
 
     public LiveData<AsrUiState> getUiState() {
         return uiState;
+    }
+
+    public LiveData<AsrUiEffect> getUiEffect() {
+        return uiEffect;
     }
 
     public List<AsrModelCatalog.ModelOption> getAsrModelOptions() {
@@ -70,7 +75,7 @@ public class AsrViewModel extends AndroidViewModel {
             return;
         }
         selectedAsrModel = next;
-        publishSelectionState(false, true, false, null, null);
+        publishSelectionState(false, true, false, null);
         initializeEngine(true);
     }
 
@@ -83,7 +88,8 @@ public class AsrViewModel extends AndroidViewModel {
             return;
         }
         selectedPunctuationModel = next;
-        publishSelectionState(false, false, false, null, "Switched punctuation model: " + next.displayName);
+        publishSelectionState(false, false, false, null);
+        emitEffect("Switched punctuation model: " + next.displayName);
         engineExecutor.execute(() -> engine.updatePostProcessModel(next.config));
     }
 
@@ -106,26 +112,13 @@ public class AsrViewModel extends AndroidViewModel {
                 current.isInitializing,
                 current.isSwitchingModel,
                 true,
-                null,
                 null
         ));
         engineExecutor.execute(() -> engine.runSample(SAMPLE_ASSET_PATH));
     }
 
-    public void consumeUserMessage() {
-        updateState(current -> new AsrUiState(
-                current.state,
-                current.realtimeText,
-                current.finalText,
-                current.tokens,
-                current.selectedAsrModelName,
-                current.selectedPunctuationModelName,
-                current.isInitializing,
-                current.isSwitchingModel,
-                current.isRunningSampleTest,
-                current.lastError,
-                null
-        ));
+    public void consumeUiEffect() {
+        uiEffect.postValue(null);
     }
 
     @Override
@@ -146,7 +139,6 @@ public class AsrViewModel extends AndroidViewModel {
                 true,
                 isSwitchingModel,
                 current.isRunningSampleTest,
-                null,
                 null
         ));
         RecognitionSessionConfig sessionConfig = buildSessionConfig();
@@ -156,7 +148,7 @@ public class AsrViewModel extends AndroidViewModel {
             } else {
                 engine.initialize(sessionConfig);
             }
-            postUserMessage("Active ASR model: " + getSelectedAsrModelName() + " | punc: " + getSelectedPunctuationModelName());
+            emitEffect("Active ASR model: " + getSelectedAsrModelName() + " | punc: " + getSelectedPunctuationModelName());
         });
     }
 
@@ -198,7 +190,6 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     current.isRunningSampleTest,
-                    null,
                     null
             ));
             return;
@@ -216,7 +207,6 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     false,
-                    null,
                     null
             ));
             return;
@@ -234,8 +224,7 @@ public class AsrViewModel extends AndroidViewModel {
                     state == RecognizerState.INITIALIZED ? false : current.isInitializing,
                     state == RecognizerState.INITIALIZED ? false : current.isSwitchingModel,
                     state == RecognizerState.STOPPED ? false : current.isRunningSampleTest,
-                    current.lastError,
-                    current.userMessage
+                    current.lastError
             ));
             return;
         }
@@ -253,13 +242,13 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     false,
-                    message,
                     message
             ));
+            emitEffect(message);
         }
     }
 
-    private void publishSelectionState(boolean isInitializing, boolean isSwitchingModel, boolean isRunningSampleTest, String lastError, String userMessage) {
+    private void publishSelectionState(boolean isInitializing, boolean isSwitchingModel, boolean isRunningSampleTest, String lastError) {
         updateState(current -> new AsrUiState(
                 current.state,
                 current.realtimeText,
@@ -270,25 +259,12 @@ public class AsrViewModel extends AndroidViewModel {
                 isInitializing,
                 isSwitchingModel,
                 isRunningSampleTest,
-                lastError,
-                userMessage
+                lastError
         ));
     }
 
-    private void postUserMessage(String message) {
-        updateState(current -> new AsrUiState(
-                current.state,
-                current.realtimeText,
-                current.finalText,
-                current.tokens,
-                current.selectedAsrModelName,
-                current.selectedPunctuationModelName,
-                current.isInitializing,
-                current.isSwitchingModel,
-                current.isRunningSampleTest,
-                current.lastError,
-                message
-        ));
+    private void emitEffect(String message) {
+        uiEffect.postValue(new AsrUiEffect(message));
     }
 
     private void updateState(StateTransformer transformer) {
