@@ -1,8 +1,8 @@
-package com.navis.bkacs.model.runtime;
+package com.navis.bkacs.asr.storage;
 
 import android.content.Context;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
 
 import java.io.File;
 import java.io.IOException;
@@ -11,9 +11,9 @@ import java.io.OutputStream;
 
 public class ModelPathResolver {
     private final Context context;
-    private final RecognizerConfig.ModelConfig modelConfig;
+    private final AsrConfig.ModelConfig modelConfig;
 
-    public ModelPathResolver(Context context, RecognizerConfig.ModelConfig modelConfig) {
+    public ModelPathResolver(Context context, AsrConfig.ModelConfig modelConfig) {
         this.context = context.getApplicationContext();
         this.modelConfig = modelConfig;
     }

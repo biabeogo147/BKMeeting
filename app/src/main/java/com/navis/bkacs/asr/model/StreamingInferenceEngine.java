@@ -3,13 +3,12 @@ package com.navis.bkacs.asr.model;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
 import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.LogMelFeatureExtractor;
 import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
-import com.navis.bkacs.postprocess.runtime.PunctuationRuntime;
 
 import android.content.Context;
 
@@ -25,15 +24,13 @@ public class StreamingInferenceEngine {
     private static final int BEAM_SIZE = 5;
     private static final int FEATURE_CHUNK_FRAMES = 16;
     
-    private final RecognizerConfig.InferenceConfig config;
-    private final RecognizerConfig.PostProcessConfig postProcessConfig;
+    private final AsrConfig.InferenceConfig config;
     private final String modelName;
     private final boolean modelReady;
     
     private final LogMelFeatureExtractor featureExtractor;
     private final BeamSearchTransducerDecoder decoder;
     private final BpeTokenizer tokenizer;
-    private volatile PunctuationRuntime punctuationRuntime;
     
     private long segmentStartMs = -1L;
     private long segmentEndMs = -1L;
@@ -43,15 +40,13 @@ public class StreamingInferenceEngine {
     
     public StreamingInferenceEngine(
             Context context,
-            RecognizerConfig.InferenceConfig config,
-            RecognizerConfig.ModelConfig modelConfig,
-            RecognizerConfig.PostProcessConfig postProcessConfig,
+            AsrConfig.InferenceConfig config,
+            AsrConfig.ModelConfig modelConfig,
             boolean modelReady,
             OnnxSessionManager sessionManager) throws OrtException, IOException {
         
         this.config = config;
         this.modelName = modelConfig.modelName;
-        this.postProcessConfig = postProcessConfig == null ? new RecognizerConfig.PostProcessConfig() : postProcessConfig;
         this.modelReady = modelReady;
 
         this.featureExtractor = new LogMelFeatureExtractor();
@@ -75,11 +70,9 @@ public class StreamingInferenceEngine {
             
             String tokensPath = modelConfig.assetsModelDir + "/tokens.txt";
             this.tokenizer = BpeTokenizer.loadFromAssets(context, tokensPath);
-            this.punctuationRuntime = new PunctuationRuntime(this.postProcessConfig, this.tokenizer);
         } else {
             this.decoder = null;
             this.tokenizer = null;
-            this.punctuationRuntime = null;
         }
         
         resetSegment();
@@ -154,14 +147,14 @@ public class StreamingInferenceEngine {
         return result;
     }
 
-    public DecodeResult decodePartial() {
+    public DecodedTokensResult decodePartial() {
         if (!modelReady || decoder == null) {
-            return new DecodeResult("Model not ready", Collections.emptyList());
+            return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
         }
 
         
         if (featureBuffer.isEmpty()) {
-            return new DecodeResult("", Collections.emptyList());
+            return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
         }
         
         try {
@@ -173,21 +166,21 @@ public class StreamingInferenceEngine {
             }
             
             lastPartialResult = decoder.getPartialResult();
-            String text = punctuationRuntime.processTokens(lastPartialResult.tokenIds);
+            String rawText = tokenizer.decode(lastPartialResult.tokenIds);
 
             List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? lastPartialResult.tokenTimeSteps : null;
             List<TokenTimestamp> timestamps = computeTokenTimestamps(lastPartialResult.tokenIds, tokenTimeSteps, lastPartialResult.timeSteps, segmentStartMs, segmentEndMs);
 
-            return new DecodeResult(text, timestamps);
+            return new DecodedTokensResult(lastPartialResult.tokenIds, rawText, timestamps);
             
         } catch (OrtException e) {
-            return new DecodeResult("Decode error: " + e.getMessage(), Collections.emptyList());
+            return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
         }
     }
     
-    public DecodeResult finalizeSegment() {
+    public DecodedTokensResult finalizeSegment() {
         if (!modelReady || decoder == null) {
-            return new DecodeResult("Model not ready", Collections.emptyList());
+            return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
         }
 
 
@@ -209,34 +202,16 @@ public class StreamingInferenceEngine {
             }
             
             BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
-            String text = punctuationRuntime.processTokens(finalResult.tokenIds);
+            String rawText = tokenizer.decode(finalResult.tokenIds);
 
             List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? finalResult.tokenTimeSteps : null;
             List<TokenTimestamp> timestamps = computeTokenTimestamps(finalResult.tokenIds, tokenTimeSteps, finalResult.timeSteps, segmentStartMs, segmentEndMs);
 
             resetSegment();
-            return new DecodeResult(text, timestamps);
+            return new DecodedTokensResult(finalResult.tokenIds, rawText, timestamps);
             
         } catch (OrtException e) {
-            return new DecodeResult("Decode error: " + e.getMessage(), Collections.emptyList());
-        }
-    }
-    
-
-    public void updatePostProcessModel(RecognizerConfig.PostProcessConfig.ModelConfig modelConfig) {
-        if (tokenizer == null) {
-            return;
-        }
-        RecognizerConfig.PostProcessConfig.ModelConfig nextModel =
-                modelConfig == null ? postProcessConfig.model : modelConfig;
-        RecognizerConfig.PostProcessConfig next = new RecognizerConfig.PostProcessConfig(
-                postProcessConfig.enabled,
-                postProcessConfig.windowTokenCount,
-                nextModel
-        );
-        PunctuationRuntime runtime = punctuationRuntime;
-        if (runtime != null) {
-            runtime.updateModel(next.model);
+            return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
         }
     }
 

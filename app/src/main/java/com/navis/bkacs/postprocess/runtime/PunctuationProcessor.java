@@ -1,7 +1,7 @@
 package com.navis.bkacs.postprocess.runtime;
 
-import java.util.List;
+import com.navis.bkacs.asr.model.DecodedTokensResult;
 
 public interface PunctuationProcessor {
-    String processTokens(List<Integer> tokenIds);
+    String process(DecodedTokensResult decodedTokens);
 }

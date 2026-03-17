@@ -4,8 +4,8 @@ import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
-import com.navis.bkacs.model.runtime.ModelPathResolver;
+import com.navis.bkacs.asr.api.AsrConfig;
+import com.navis.bkacs.asr.storage.ModelPathResolver;
 
 public class OnnxSessionManager {
     private OrtEnvironment environment;
@@ -13,7 +13,7 @@ public class OnnxSessionManager {
     private OrtSession decoderSession;
     private OrtSession joinerSession;
 
-    public synchronized void load(ModelPathResolver.ResolvedModelPaths paths, RecognizerConfig.InferenceConfig config) throws OrtException {
+    public synchronized void load(ModelPathResolver.ResolvedModelPaths paths, AsrConfig.InferenceConfig config) throws OrtException {
         if (encoderSession != null && decoderSession != null && joinerSession != null) {
             return;
         }

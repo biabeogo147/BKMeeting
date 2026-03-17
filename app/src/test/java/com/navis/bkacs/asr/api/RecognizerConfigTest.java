@@ -62,7 +62,13 @@ public class RecognizerConfigTest {
         );
 
         RecognizerConfig config = new RecognizerConfig(
-                audioConfig, preprocessConfig, pipelineConfig, vadConfig, inferenceConfig, modelConfig
+                audioConfig,
+                preprocessConfig,
+                pipelineConfig,
+                vadConfig,
+                inferenceConfig,
+                modelConfig,
+                new RecognizerConfig.PostProcessConfig()
         );
 
         Assert.assertEquals(8000, config.audio.sampleRate);

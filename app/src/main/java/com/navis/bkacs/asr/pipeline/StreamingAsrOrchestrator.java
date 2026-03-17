@@ -4,21 +4,26 @@ import android.content.Context;
 import android.util.Log;
 
 import com.navis.bkacs.asr.api.RecognitionEvent;
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.RecognitionSessionConfig;
 import com.navis.bkacs.asr.api.RecognizerState;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.AudioPreprocessor;
 import com.navis.bkacs.asr.audio.MicrophoneCapturer;
+import com.navis.bkacs.asr.audio.SampleAudioFrameExtractor;
+import com.navis.bkacs.asr.model.DecodedTokensResult;
 import com.navis.bkacs.asr.model.DecodeResult;
 import com.navis.bkacs.asr.model.OnnxSessionManager;
 import com.navis.bkacs.asr.model.StreamingInferenceEngine;
 import com.navis.bkacs.asr.vad.SegmentAssembler;
 import com.navis.bkacs.asr.vad.VadDecision;
 import com.navis.bkacs.asr.vad.WebRtcVadProcessor;
-import com.navis.bkacs.model.runtime.ModelPathResolver;
+import com.navis.bkacs.asr.storage.ModelPathResolver;
+import com.navis.bkacs.postprocess.api.PostProcessConfig;
+import com.navis.bkacs.postprocess.runtime.PunctuationRuntime;
 
 import java.util.ArrayDeque;
+import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -32,13 +37,14 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final Object queueLock = new Object();
 
-    private RecognizerConfig config = new RecognizerConfig();
+    private RecognitionSessionConfig config = new RecognitionSessionConfig();
     private RecognitionListener listener;
     private AudioPreprocessor preprocessor;
     private MicrophoneCapturer microphone;
     private WebRtcVadProcessor vad;
     private SegmentAssembler segmentAssembler;
     private StreamingInferenceEngine inference;
+    private PunctuationRuntime punctuationRuntime;
     private ModelPathResolver modelPathResolver;
     private final OnnxSessionManager sessionManager = new OnnxSessionManager();
 
@@ -52,25 +58,26 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     }
 
     @Override
-    public void initialize(RecognizerConfig config) {
+    public void initialize(RecognitionSessionConfig config) {
         this.config = config;
-        this.preprocessor = new AudioPreprocessor(config.preprocess);
-        this.microphone = new MicrophoneCapturer(config.audio, this::enqueueFrame);
-        this.vad = new WebRtcVadProcessor(config.vad);
+        this.preprocessor = new AudioPreprocessor(config.asr.preprocess);
+        this.microphone = new MicrophoneCapturer(config.asr.audio, this::enqueueFrame);
+        this.vad = new WebRtcVadProcessor(config.asr.vad);
         this.segmentAssembler = new SegmentAssembler();
-        this.modelPathResolver = new ModelPathResolver(appContext, config.model);
-        this.queue = new ArrayDeque<>(config.inference.maxBufferedChunks);
+        this.modelPathResolver = new ModelPathResolver(appContext, config.asr.model);
+        this.punctuationRuntime = new PunctuationRuntime(config.postProcess);
+        this.queue = new ArrayDeque<>(config.asr.inference.maxBufferedChunks);
 
         try {
             ModelPathResolver.ResolvedModelPaths paths = modelPathResolver.resolveModelPaths();
-            sessionManager.load(paths, config.inference);
-            Log.i(TAG, "ONNX loaded from: " + config.model.modelName);
-            this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, config.postProcess, sessionManager.isLoaded(), sessionManager);
+            sessionManager.load(paths, config.asr.inference);
+            Log.i(TAG, "ONNX loaded from: " + config.asr.model.modelName);
+            this.inference = new StreamingInferenceEngine(appContext, config.asr.inference, config.asr.model, sessionManager.isLoaded(), sessionManager);
         } catch (Exception e) {
             emit(new RecognitionEvent.Error("MODEL_LOAD_FAILED", e.getMessage(), e));
             Log.w(TAG, "Model load failed", e);
             try {
-                this.inference = new StreamingInferenceEngine(appContext, config.inference, config.model, config.postProcess, false, sessionManager);
+                this.inference = new StreamingInferenceEngine(appContext, config.asr.inference, config.asr.model, false, sessionManager);
             } catch (Exception e2) {
                 this.inference = null;
                 Log.e(TAG, "Failed to create inference engine", e2);
@@ -79,6 +86,13 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
 
         startPipelineWorker();
         emit(new RecognitionEvent.StateChanged(RecognizerState.INITIALIZED));
+    }
+
+    @Override
+    public void reconfigure(RecognitionSessionConfig config) {
+        stop();
+        releasePipelineOnly();
+        initialize(config);
     }
 
     @Override
@@ -105,19 +119,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     @Override
     public void release() {
         stop();
-        if (pipelineExecutor != null) {
-            pipelineExecutor.shutdownNow();
-            pipelineExecutor = null;
-        }
-        if (vad != null) {
-            vad.close();
-            vad = null;
-        }
-        if (preprocessor != null) {
-            preprocessor.release();
-            preprocessor = null;
-        }
-        sessionManager.close();
+        releasePipelineOnly();
         emit(new RecognitionEvent.StateChanged(RecognizerState.RELEASED));
     }
 
@@ -140,10 +142,30 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
     }
 
+    @Override
+    public void updatePostProcessModel(PostProcessConfig.ModelConfig modelConfig) {
+        if (punctuationRuntime != null) {
+            punctuationRuntime.updateModel(modelConfig);
+        }
+    }
 
-    public void updatePostProcessModel(RecognizerConfig.PostProcessConfig.ModelConfig modelConfig) {
-        if (inference != null) {
-            inference.updatePostProcessModel(modelConfig);
+    @Override
+    public void runSample(String assetPath) {
+        if (inference == null) {
+            emit(new RecognitionEvent.Error("ENGINE_NOT_READY", "Engine is unavailable", null));
+            return;
+        }
+        String sampleAssetPath = assetPath == null || assetPath.isEmpty() ? "speech/sample-2.wav" : assetPath;
+        try {
+            List<AudioFrame> frames = SampleAudioFrameExtractor.extractFramesFromAsset(
+                    appContext,
+                    sampleAssetPath,
+                    config.asr.audio.sampleRate,
+                    config.asr.audio.chunkMs
+            );
+            runExternalFrames(frames);
+        } catch (Exception e) {
+            emit(new RecognitionEvent.Error("SAMPLE_DECODE_FAILED", e.getMessage(), e));
         }
     }
 
@@ -171,7 +193,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private void processFrame(AudioFrame frame) {
         AudioFrame processed = preprocessor.process(frame);
 
-        if (!config.pipeline.enableVad) {
+        if (!config.asr.pipeline.enableVad) {
             segmentAssembler.append(processed);
             inference.acceptAudioChunk(processed);
             maybeEmitPartial(processed.captureTimeMs);
@@ -190,7 +212,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
 
     private void enqueueFrame(AudioFrame frame) {
         synchronized (queueLock) {
-            if (queue.size() >= config.inference.maxBufferedChunks) {
+            if (queue == null) {
+                return;
+            }
+            if (queue.size() >= config.asr.inference.maxBufferedChunks) {
                 if (backpressurePolicy == BackpressurePolicy.DROP_OLDEST) {
                     queue.poll();
                 } else {
@@ -217,10 +242,11 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     }
 
     private void maybeEmitPartial(long nowMs) {
-        if (nowMs - lastPartialEmitAt < config.inference.emitPartialIntervalMs) {
+        if (inference == null || nowMs - lastPartialEmitAt < config.asr.inference.emitPartialIntervalMs) {
             return;
         }
-        DecodeResult partial = inference.decodePartial();
+        DecodedTokensResult partialTokens = inference.decodePartial();
+        DecodeResult partial = postProcessDecode(partialTokens);
         if (!partial.text.isEmpty()) {
             emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
             lastPartialEmitAt = nowMs;
@@ -234,9 +260,40 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             }
             return;
         }
-        DecodeResult result = inference.finalizeSegment();
+        DecodeResult result = postProcessDecode(inference.finalizeSegment());
         emit(new RecognitionEvent.FinalResult(result.text, result.tokens));
         segmentAssembler.clear();
+    }
+
+    private DecodeResult postProcessDecode(DecodedTokensResult decodedTokens) {
+        if (decodedTokens == null) {
+            return new DecodeResult("", null);
+        }
+        String text = punctuationRuntime == null ? decodedTokens.rawText : punctuationRuntime.process(decodedTokens);
+        return new DecodeResult(text, decodedTokens.tokens);
+    }
+
+    private void releasePipelineOnly() {
+        if (pipelineExecutor != null) {
+            pipelineExecutor.shutdownNow();
+            pipelineExecutor = null;
+        }
+        if (vad != null) {
+            vad.close();
+            vad = null;
+        }
+        if (preprocessor != null) {
+            preprocessor.release();
+            preprocessor = null;
+        }
+        microphone = null;
+        segmentAssembler = null;
+        inference = null;
+        modelPathResolver = null;
+        queue = null;
+        lastPartialEmitAt = 0L;
+        punctuationRuntime = null;
+        sessionManager.close();
     }
 
     private void emit(RecognitionEvent event) {

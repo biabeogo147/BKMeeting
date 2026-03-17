@@ -4,14 +4,14 @@ import com.konovalov.vad.webrtc.VadWebRTC;
 import com.konovalov.vad.webrtc.config.FrameSize;
 import com.konovalov.vad.webrtc.config.Mode;
 import com.konovalov.vad.webrtc.config.SampleRate;
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
 import com.navis.bkacs.asr.audio.AudioFrame;
 
 public class WebRtcVadProcessor implements AutoCloseable {
     private final VadWebRTC vad;
     private boolean inSpeech;
 
-    public WebRtcVadProcessor(RecognizerConfig.VadConfig config) {
+    public WebRtcVadProcessor(AsrConfig.VadConfig config) {
         this.vad = new VadWebRTC(
                 SampleRate.SAMPLE_RATE_16K,
                 FrameSize.FRAME_SIZE_320,

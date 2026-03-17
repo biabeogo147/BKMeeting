@@ -4,7 +4,7 @@ import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
 import com.navis.bkacs.asr.audio.AudioFrame;
 
 import org.junit.Assert;
@@ -29,15 +29,15 @@ public class StreamingInferenceEngineJavaTest {
     private Context context;
     private OnnxSessionManager sessionManager;
 
-    private RecognizerConfig.InferenceConfig inferenceConfig;
-    private RecognizerConfig.ModelConfig modelConfig;
+    private AsrConfig.InferenceConfig inferenceConfig;
+    private AsrConfig.ModelConfig modelConfig;
 
     @Before
     public void setUp() {
         context = ApplicationProvider.getApplicationContext();
         sessionManager = new OnnxSessionManager();
-        inferenceConfig = new RecognizerConfig.InferenceConfig(true, 200, 80, 2, 1);
-        modelConfig = new RecognizerConfig.ModelConfig();
+        inferenceConfig = new AsrConfig.InferenceConfig(true, 200, 80, 2, 1);
+        modelConfig = new AsrConfig.ModelConfig();
     }
 
     @Test
@@ -51,9 +51,9 @@ public class StreamingInferenceEngineJavaTest {
         );
 
         engine.acceptAudioChunk(new AudioFrame(new short[320], 16000, 1, 1000L));
-        DecodeResult result = engine.decodePartial();
+        DecodedTokensResult result = engine.decodePartial();
 
-        Assert.assertEquals("Model not ready", result.text);
+        Assert.assertEquals("Model not ready", result.rawText);
         Assert.assertTrue(result.tokens.isEmpty());
     }
 
@@ -68,9 +68,9 @@ public class StreamingInferenceEngineJavaTest {
         );
 
         engine.acceptAudioChunk(new AudioFrame(new short[320], 16000, 1, 1000L));
-        DecodeResult result = engine.finalizeSegment();
+        DecodedTokensResult result = engine.finalizeSegment();
 
-        Assert.assertEquals("Model not ready", result.text);
+        Assert.assertEquals("Model not ready", result.rawText);
         Assert.assertTrue(result.tokens.isEmpty());
     }
 
@@ -114,8 +114,8 @@ public class StreamingInferenceEngineJavaTest {
         engine.resetSegment();
 
         // After reset, partial decode should work without error
-        DecodeResult result = engine.decodePartial();
-        Assert.assertEquals("Model not ready", result.text);
+        DecodedTokensResult result = engine.decodePartial();
+        Assert.assertEquals("Model not ready", result.rawText);
     }
 
     @Test
@@ -128,9 +128,9 @@ public class StreamingInferenceEngineJavaTest {
                 sessionManager
         );
 
-        DecodeResult result = engine.decodePartial();
+        DecodedTokensResult result = engine.decodePartial();
 
-        Assert.assertEquals("Model not ready", result.text);
+        Assert.assertEquals("Model not ready", result.rawText);
         Assert.assertTrue(result.tokens.isEmpty());
     }
 }

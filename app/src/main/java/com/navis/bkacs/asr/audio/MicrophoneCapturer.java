@@ -4,7 +4,7 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.os.Process;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -17,13 +17,13 @@ public class MicrophoneCapturer {
         void onAudioSession(int sessionId);
     }
 
-    private final RecognizerConfig.AudioConfig config;
+    private final AsrConfig.AudioConfig config;
     private final FrameListener frameListener;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private AudioRecord audioRecord;
     private Thread captureThread;
 
-    public MicrophoneCapturer(RecognizerConfig.AudioConfig config, FrameListener frameListener) {
+    public MicrophoneCapturer(AsrConfig.AudioConfig config, FrameListener frameListener) {
         this.config = config;
         this.frameListener = frameListener;
     }

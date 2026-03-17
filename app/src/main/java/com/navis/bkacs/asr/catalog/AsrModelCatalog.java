@@ -1,6 +1,6 @@
 package com.navis.bkacs.asr.catalog;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,7 +14,7 @@ public final class AsrModelCatalog {
         return Collections.unmodifiableList(Arrays.asList(
                 new ModelOption(
                         "zipformer/fp32",
-                        new RecognizerConfig.ModelConfig(
+                        new AsrConfig.ModelConfig(
                                 "zipformer/fp32",
                                 "zipformer",
                                 "encoder-epoch-20-avg-10.onnx",
@@ -26,7 +26,7 @@ public final class AsrModelCatalog {
                 ),
                 new ModelOption(
                         "zipformer/int8",
-                        new RecognizerConfig.ModelConfig(
+                        new AsrConfig.ModelConfig(
                                 "zipformer/int8",
                                 "zipformer",
                                 "encoder-epoch-20-avg-10.int8.onnx",
@@ -38,7 +38,7 @@ public final class AsrModelCatalog {
                 ),
                 new ModelOption(
                         "vietasr-finetune/fp32",
-                        new RecognizerConfig.ModelConfig(
+                        new AsrConfig.ModelConfig(
                                 "vietasr-finetune/fp32",
                                 "vietasr-finetune",
                                 "encoder-epoch-20-avg-1.onnx",
@@ -50,7 +50,7 @@ public final class AsrModelCatalog {
                 ),
                 new ModelOption(
                         "vietasr-finetune/int8",
-                        new RecognizerConfig.ModelConfig(
+                        new AsrConfig.ModelConfig(
                                 "vietasr-finetune/int8",
                                 "vietasr-finetune",
                                 "encoder-epoch-20-avg-1.int8.onnx",
@@ -65,9 +65,9 @@ public final class AsrModelCatalog {
 
     public static final class ModelOption {
         public final String name;
-        public final RecognizerConfig.ModelConfig config;
+        public final AsrConfig.ModelConfig config;
 
-        public ModelOption(String name, RecognizerConfig.ModelConfig config) {
+        public ModelOption(String name, AsrConfig.ModelConfig config) {
             this.name = name;
             this.config = config;
         }

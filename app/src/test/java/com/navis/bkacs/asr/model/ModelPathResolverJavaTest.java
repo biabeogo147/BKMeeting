@@ -1,6 +1,7 @@
 package com.navis.bkacs.asr.model;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
+import com.navis.bkacs.asr.storage.ModelPathResolver;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -8,7 +9,7 @@ import org.junit.Test;
 public class ModelPathResolverJavaTest {
     @Test
     public void buildAssetPathFollowsConfig() {
-        RecognizerConfig.ModelConfig config = new RecognizerConfig.ModelConfig(
+        AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
                 "zipformer/fp32",
                 "zipformer",
                 "encoder.onnx",

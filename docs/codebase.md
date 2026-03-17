@@ -1,149 +1,149 @@
 # Codebase Overview
 
-Tai lieu nay tong hop cau truc codebase BKMeeting sau khi refactor ASR va punctuation runtime.
+Tai lieu nay tong hop cau truc codebase BKMeeting sau refactor MVVM va boundary API.
 
-## 1) Muc tieu cua codebase
+## 1) Kien truc tong quan
 
-Ung dung hien tai cung cap:
-- Streaming ASR tren Android
-- Chon ASR model tu UI
-- Chon punctuation model tu UI
-- Post-process runtime duoc tach rieng de san sang cho model asset-backed sau nay
+Codebase hien tai duoc chia thanh 4 tang chinh:
+- UI layer: `MainActivity`
+- UI state/orchestration layer: `AsrViewModel`, `AsrUiState`
+- API boundary: `SpeechRecognizerEngine`, `RecognitionSessionConfig`, `AsrConfig`, `PostProcessConfig`
+- Runtime/domain layers: `asr.*`, `postprocess.*`
+
+Muc tieu hien tai:
+- `MainActivity` chi la view layer
+- `AsrViewModel` lam diem vao duy nhat cho UI intents
+- UI khong biet class concrete trong `asr.pipeline`
+- punctuation la stage rieng sau ASR decode, khong nam trong `StreamingInferenceEngine`
 
 ## 2) Package chinh
 
 ### `com.navis.bkacs`
 - `MainActivity`
-- Dieu phoi UI, spinner model, start/stop, sample test
+- Chi con binding view, permission, observe va render state
+
+### `com.navis.bkacs.asr.ui`
+- `AsrViewModel`
+- `AsrUiState`
+- Quan ly engine lifecycle, model switching, sample test, va mapping event -> UI state
 
 ### `com.navis.bkacs.asr.api`
-- `RecognizerConfig`
-- `RecognitionEvent`
 - `SpeechRecognizerEngine`
+- `RecognitionEvent`
 - `RecognizerState`
+- `AsrConfig`
+- `RecognitionSessionConfig`
 - `AsrConfigLoader`
-- Dinh nghia config va contract giao tiep giua UI va engine
+- Boundary API cho UI va session config
 
-### `com.navis.bkacs.asr.audio`
-- `AudioFrame`
-- `AudioPreprocessor`
-- `LogMelFeatureExtractor`
-- `MicrophoneCapturer`
-- `SampleAudioFrameExtractor`
-- Xu ly input audio va feature extraction
+### `com.navis.bkacs.postprocess.api`
+- `PostProcessConfig`
+- Config domain rieng cho postprocess
 
-### `com.navis.bkacs.asr.vad`
-- `WebRtcVadProcessor`
-- `SegmentAssembler`
-- `VadDecision`
-- Cat segment speech truoc khi dua vao inference
+### `com.navis.bkacs.asr.catalog`
+- `AsrModelCatalog`
 
-### `com.navis.bkacs.asr.decoder`
-- `BeamSearchTransducerDecoder`
-- Chua logic decoder/joiner cho transducer model
+### `com.navis.bkacs.postprocess.catalog`
+- `PunctuationModelCatalog`
+
+### `com.navis.bkacs.asr.pipeline`
+- `AsrEngineFactory`
+- `StreamingAsrOrchestrator`
+- `BackpressurePolicy`
+- Tang orchestration ASR + postprocess stage
 
 ### `com.navis.bkacs.asr.model`
 - `StreamingInferenceEngine`
 - `OnnxSessionManager`
 - `OnnxModelInspector`
 - `DecodeResult`
-- Runtime inference ASR su dung ONNX
+- `DecodedTokensResult`
+- Tang inference/decode cho ASR
 
-### `com.navis.bkacs.asr.pipeline`
-- `StreamingAsrOrchestrator`
-- `AsrEngineFactory`
-- `BackpressurePolicy`
-- Dieu phoi end-to-end pipeline ASR
-
-### `com.navis.bkacs.asr.catalog`
-- `AsrModelCatalog`
-- Danh sach ASR model hien co cho UI
-
-### `com.navis.bkacs.asr.tokenizer`
-- `BpeTokenizer`
-- Decode token ids thanh text
-
-### `com.navis.bkacs.postprocess.catalog`
-- `PunctuationModelCatalog`
-- Danh sach punctuation model cho UI
+### `com.navis.bkacs.asr.storage`
+- `ModelPathResolver`
+- ASR-specific storage/runtime helper de copy model tu assets sang internal storage
 
 ### `com.navis.bkacs.postprocess.runtime`
 - `PunctuationRuntime`
 - `PunctuationProcessor`
-- `AssetBackedPunctuationRuntime`
 - `PassthroughPunctuationProcessor`
-- Tang runtime cho punctuation model
+- `AssetBackedPunctuationRuntime`
+- Tang postprocess stage
 
-### `com.navis.bkacs.model.runtime`
-- `ModelPathResolver`
-- Ha tang chung de copy va resolve ASR model tu assets sang internal storage
+## 3) Luong UI -> ViewModel -> Engine
 
-## 3) Luong khoi tao app
+1. `MainActivity` tao `AsrViewModel` qua `ViewModelProvider`
+2. `MainActivity` setup spinner tu data ViewModel cung cap
+3. User actions di vao ViewModel:
+   - `selectAsrModel`
+   - `selectPunctuationModel`
+   - `startRecognition`
+   - `stopRecognition`
+   - `runSampleTest`
+4. `AsrViewModel` goi `SpeechRecognizerEngine`
+5. Engine phat `RecognitionEvent`
+6. `AsrViewModel` reduce event thanh `AsrUiState`
+7. `MainActivity` observe `AsrUiState` va render
 
-1. `MainActivity.onCreate()` nap `asr_config.json` bang `AsrConfigLoader`
-2. UI khoi tao spinner ASR model va punctuation model
-3. App tu `initializeEngine()` ngay sau khi setup xong UI
-4. Engine duoc tao qua `AsrEngineFactory.create(...)`
-5. `StreamingAsrOrchestrator.initialize(...)` tao toan bo pipeline runtime
+## 4) Luong config
 
-## 4) Luong ASR runtime
+### ASR
+- `AsrConfig` chua:
+  - audio
+  - preprocess
+  - pipeline
+  - vad
+  - inference
+  - model
 
-1. `MainActivity.startRecognition()` goi `engine.start()`
-2. `StreamingAsrOrchestrator` nhan `AudioFrame` tu microphone
-3. Audio di qua preprocess, queue, VAD
-4. `StreamingInferenceEngine.acceptAudioChunk(...)` trich xuat feature log-mel
-5. `BeamSearchTransducerDecoder` chay encoder/decoder/joiner ONNX
-6. `tokenIds` duoc dua qua `PunctuationRuntime`
-7. Ket qua duoc emit thanh `RecognitionEvent.PartialResult` hoac `RecognitionEvent.FinalResult`
+### Postprocess
+- `PostProcessConfig` chua:
+  - enabled
+  - windowTokenCount
+  - model
 
-## 5) Luong chon model trong UI
+### Session
+- `RecognitionSessionConfig` hop nhat `AsrConfig` va `PostProcessConfig`
+- `AsrConfigLoader` doc `asr_config.json` thanh `RecognitionSessionConfig`
+- `RecognitionSessionConfig` giu adapter sang `RecognizerConfig` cu cho giai doan chuyen tiep
 
-### ASR model
-- Nguon du lieu: `AsrModelCatalog`
-- Khi user doi spinner ASR:
-  - `MainActivity` cap nhat `selectedModel`
-  - app recreate engine va initialize lai
-- Day la hot-swap o muc UX, nhung duoc thuc hien bang recreate engine de an toan
+## 5) Luong ASR runtime
 
-### Punctuation model
-- Nguon du lieu: `PunctuationModelCatalog`
-- Khi user doi spinner punctuation:
-  - `MainActivity` goi `StreamingAsrOrchestrator.updatePostProcessModel(...)`
-  - `StreamingInferenceEngine` cap nhat `PunctuationRuntime`
-- Khong can recreate ASR engine
+1. `StreamingAsrOrchestrator.initialize(sessionConfig)`
+2. `ModelPathResolver` copy model ONNX tu assets
+3. `OnnxSessionManager` tao encoder/decoder/joiner sessions
+4. `StreamingInferenceEngine` nhan audio chunk, tao feature, decode token ids
+5. `DecodedTokensResult` duoc tra ve cho orchestrator
+6. `PunctuationRuntime` xu ly `DecodedTokensResult`
+7. Orchestrator emit `RecognitionEvent.PartialResult` / `FinalResult`
 
 ## 6) Trang thai punctuation hien tai
 
-- Punctuation da co domain va runtime rieng
-- `assets://vietnamese-punc-cap-denorm-v1` da duoc nhan dien boi `AssetBackedPunctuationRuntime`
-- Runtime nay hien la placeholder
-- Chua co:
-  - copy ca folder asset ra local
-  - inference runtime cho `model.safetensors`
-  - ONNX runtime cho punctuation
+- Punctuation la stage rieng ngoai `StreamingInferenceEngine`
+- `AssetBackedPunctuationRuntime` da nhan dien duoc model `assets://...`
+- Hien tai van la placeholder, chua co inference that cho `model.safetensors`
+- `PassthroughPunctuationProcessor` tra ve `rawText` tu ASR decode
 
-## 7) Tai san model
+## 7) Ghi chu quan trong
 
-### ASR model
-- Nam trong `app/src/main/assets/...`
-- Duoc copy ra internal storage qua `ModelPathResolver`
-- ONNX session duoc tao boi `OnnxSessionManager`
+- `MainActivity` khong con:
+  - giu engine
+  - tu map `RecognitionEvent`
+  - downcast sang `StreamingAsrOrchestrator`
+- `SpeechRecognizerEngine` da mo rong de bao phu use cases UI:
+  - initialize
+  - reconfigure
+  - update punctuation model
+  - run sample
+  - start/stop/release
+- `StreamingInferenceEngine` khong con giu `PunctuationRuntime`
 
-### Punctuation model
-- Hien co asset `app/src/main/assets/vietnamese-punc-cap-denorm-v1`
-- Chua co buoc prepare local folder
-- Chua co runtime inference that
-
-## 8) Cac file docs lien quan
-
-- `docs/asr-config.md`
-- `docs/asr-input-output-pipeline.md`
-- `docs/asr-postprocess-design.md`
-- `docs/asr-unit-test-plan.md`
-
-## 9) Huong phat trien tiep theo
+## 8) Huong tiep theo
 
 - Them asset-folder preparer cho punctuation model
-- Tao descriptor rieng cho punctuation model neu can metadata ro hon
-- Quy hoach test cho `PunctuationRuntime` va `AssetBackedPunctuationRuntime`
-- Bo sung Gradle wrapper de build/test nhat quan hon trong moi truong local va CI
+- Bo sung unit test cho:
+  - `AsrViewModel`
+  - `PunctuationRuntime`
+  - `StreamingInferenceEngine` voi `DecodedTokensResult`
+- Khi san sang backend moi, dat abstraction runtime theo provider rieng ma khong dong vao UI layer

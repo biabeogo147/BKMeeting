@@ -1,28 +1,24 @@
 package com.navis.bkacs.postprocess.runtime;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
-import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
-
-import java.util.List;
+import com.navis.bkacs.asr.model.DecodedTokensResult;
+import com.navis.bkacs.postprocess.api.PostProcessConfig;
 
 public class PunctuationRuntime {
-    private final BpeTokenizer tokenizer;
-    private volatile RecognizerConfig.PostProcessConfig config;
+    private volatile PostProcessConfig config;
     private volatile PunctuationProcessor processor;
 
-    public PunctuationRuntime(RecognizerConfig.PostProcessConfig config, BpeTokenizer tokenizer) {
-        this.tokenizer = tokenizer;
+    public PunctuationRuntime(PostProcessConfig config) {
         updateConfig(config);
     }
 
-    public String processTokens(List<Integer> tokenIds) {
+    public String process(DecodedTokensResult decodedTokens) {
         PunctuationProcessor activeProcessor = processor;
-        return activeProcessor == null ? "" : activeProcessor.processTokens(tokenIds);
+        return activeProcessor == null ? "" : activeProcessor.process(decodedTokens);
     }
 
-    public void updateModel(RecognizerConfig.PostProcessConfig.ModelConfig modelConfig) {
-        RecognizerConfig.PostProcessConfig current = config == null ? new RecognizerConfig.PostProcessConfig() : config;
-        RecognizerConfig.PostProcessConfig next = new RecognizerConfig.PostProcessConfig(
+    public void updateModel(PostProcessConfig.ModelConfig modelConfig) {
+        PostProcessConfig current = config == null ? new PostProcessConfig() : config;
+        PostProcessConfig next = new PostProcessConfig(
                 current.enabled,
                 current.windowTokenCount,
                 modelConfig == null ? current.model : modelConfig
@@ -30,19 +26,16 @@ public class PunctuationRuntime {
         updateConfig(next);
     }
 
-    private void updateConfig(RecognizerConfig.PostProcessConfig nextConfig) {
-        config = nextConfig == null ? new RecognizerConfig.PostProcessConfig() : nextConfig;
+    private void updateConfig(PostProcessConfig nextConfig) {
+        config = nextConfig == null ? new PostProcessConfig() : nextConfig;
         processor = createProcessor(config);
     }
 
-    private PunctuationProcessor createProcessor(RecognizerConfig.PostProcessConfig nextConfig) {
-        if (tokenizer == null) {
-            return null;
-        }
-        RecognizerConfig.PostProcessConfig.ModelConfig modelConfig = nextConfig == null ? null : nextConfig.model;
+    private PunctuationProcessor createProcessor(PostProcessConfig nextConfig) {
+        PostProcessConfig.ModelConfig modelConfig = nextConfig == null ? null : nextConfig.model;
         if (modelConfig != null && modelConfig.localPath != null && modelConfig.localPath.startsWith("assets://")) {
-            return new AssetBackedPunctuationRuntime(modelConfig, tokenizer);
+            return new AssetBackedPunctuationRuntime(modelConfig);
         }
-        return new PassthroughPunctuationProcessor(tokenizer);
+        return new PassthroughPunctuationProcessor();
     }
 }

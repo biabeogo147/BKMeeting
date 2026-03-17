@@ -4,15 +4,15 @@ import android.media.audiofx.AcousticEchoCanceler;
 import android.media.audiofx.AutomaticGainControl;
 import android.media.audiofx.NoiseSuppressor;
 
-import com.navis.bkacs.asr.api.RecognizerConfig;
+import com.navis.bkacs.asr.api.AsrConfig;
 
 public class AudioPreprocessor {
-    private final RecognizerConfig.PreprocessConfig config;
+    private final AsrConfig.PreprocessConfig config;
     private AcousticEchoCanceler aec;
     private NoiseSuppressor ns;
     private AutomaticGainControl agc;
 
-    public AudioPreprocessor(RecognizerConfig.PreprocessConfig config) {
+    public AudioPreprocessor(AsrConfig.PreprocessConfig config) {
         this.config = config;
     }
 
