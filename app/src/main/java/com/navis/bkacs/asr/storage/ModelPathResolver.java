@@ -1,15 +1,26 @@
 package com.navis.bkacs.asr.storage;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 
 import com.navis.bkacs.asr.api.AsrConfig;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 
 public class ModelPathResolver {
+    private static final String STAMP_FILE_NAME = ".asset_stamp";
+
     private final Context context;
     private final AsrConfig.ModelConfig modelConfig;
 
@@ -24,6 +35,8 @@ public class ModelPathResolver {
             //noinspection ResultOfMethodCallIgnored
             localDir.mkdirs();
         }
+
+        synchronizeAssetCache(localDir);
 
         File encoder = new File(localDir, modelConfig.encoderFileName);
         File decoder = new File(localDir, modelConfig.decoderFileName);
@@ -48,6 +61,18 @@ public class ModelPathResolver {
         );
     }
 
+    private void synchronizeAssetCache(File localDir) throws IOException {
+        String expectedStamp = buildInstallStamp(resolvePackageLastUpdateTime(context), modelConfig);
+        File stampFile = new File(localDir, STAMP_FILE_NAME);
+        String cachedStamp = readStamp(stampFile);
+        if (expectedStamp.equals(cachedStamp)) {
+            return;
+        }
+
+        clearDirectory(localDir);
+        writeStamp(stampFile, expectedStamp);
+    }
+
     private void ensureCopied(String assetPath, File localPath) throws IOException {
         if (localPath.exists()) {
             return;
@@ -64,6 +89,72 @@ public class ModelPathResolver {
 
     public static String buildAssetPath(String assetsModelDir, String fileName) {
         return assetsModelDir + "/" + fileName;
+    }
+
+    public static String buildInstallStamp(long packageLastUpdateTime, AsrConfig.ModelConfig modelConfig) {
+        return packageLastUpdateTime
+                + "|"
+                + modelConfig.modelName
+                + "|"
+                + modelConfig.assetsModelDir
+                + "|"
+                + modelConfig.encoderFileName
+                + "|"
+                + modelConfig.decoderFileName
+                + "|"
+                + modelConfig.joinerFileName
+                + "|"
+                + modelConfig.bpeFileName;
+    }
+
+    private static long resolvePackageLastUpdateTime(Context context) {
+        try {
+            PackageManager packageManager = context.getPackageManager();
+            PackageInfo packageInfo = packageManager.getPackageInfo(context.getPackageName(), 0);
+            return packageInfo.lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException e) {
+            return 0L;
+        }
+    }
+
+    private static void clearDirectory(File directory) {
+        File[] children = directory.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (File child : children) {
+            deleteRecursively(child);
+        }
+    }
+
+    private static void deleteRecursively(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursively(child);
+                }
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+    }
+
+    private static String readStamp(File stampFile) throws IOException {
+        if (!stampFile.exists()) {
+            return null;
+        }
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(stampFile), StandardCharsets.UTF_8))) {
+            return reader.readLine();
+        }
+    }
+
+    private static void writeStamp(File stampFile, String stamp) throws IOException {
+        try (BufferedWriter writer = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(stampFile), StandardCharsets.UTF_8))) {
+            writer.write(stamp);
+        }
     }
 
     public static final class ResolvedModelPaths {

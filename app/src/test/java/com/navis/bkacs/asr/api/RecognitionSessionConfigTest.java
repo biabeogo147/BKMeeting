@@ -19,7 +19,14 @@ public class RecognitionSessionConfigTest {
         PostProcessConfig postProcessConfig = new PostProcessConfig(
                 false,
                 12,
-                new PostProcessConfig.ModelConfig("test/punc", "assets://test")
+                new PostProcessConfig.ModelConfig(
+                        "test/punc",
+                        "punctuation/test",
+                        "model.onnx",
+                        "tokenizer.json",
+                        "config.json",
+                        "models/punctuation/test"
+                )
         );
 
         RecognitionSessionConfig session = new RecognitionSessionConfig(asrConfig, postProcessConfig);

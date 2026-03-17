@@ -1,19 +1,39 @@
 package com.navis.bkacs.postprocess.runtime;
 
+import android.content.Context;
+import android.util.Log;
+
 import com.navis.bkacs.asr.model.DecodedTokensResult;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 
 public class PunctuationRuntime {
+    private static final String TAG = "PunctuationRuntime";
+
+    private final Context appContext;
+    private final ProcessorFactory processorFactory;
     private volatile PostProcessConfig config;
     private volatile PunctuationProcessor processor;
 
-    public PunctuationRuntime(PostProcessConfig config) {
+    public PunctuationRuntime(Context context, PostProcessConfig config) {
+        this(context, config, null);
+    }
+
+    PunctuationRuntime(Context context, PostProcessConfig config, ProcessorFactory processorFactory) {
+        this.appContext = context == null ? null : context.getApplicationContext();
+        this.processorFactory = processorFactory == null ? this::createDefaultProcessor : processorFactory;
         updateConfig(config);
     }
 
     public String process(DecodedTokensResult decodedTokens) {
+        if (decodedTokens == null) {
+            return "";
+        }
+        PostProcessConfig activeConfig = config;
+        if (activeConfig == null || !activeConfig.enabled) {
+            return decodedTokens.rawText;
+        }
         PunctuationProcessor activeProcessor = processor;
-        return activeProcessor == null ? "" : activeProcessor.process(decodedTokens);
+        return activeProcessor == null ? decodedTokens.rawText : activeProcessor.process(decodedTokens);
     }
 
     public void updateModel(PostProcessConfig.ModelConfig modelConfig) {
@@ -26,16 +46,38 @@ public class PunctuationRuntime {
         updateConfig(next);
     }
 
-    private void updateConfig(PostProcessConfig nextConfig) {
-        config = nextConfig == null ? new PostProcessConfig() : nextConfig;
-        processor = createProcessor(config);
+    public void release() {
+        releaseProcessor(processor);
+        processor = null;
     }
 
-    private PunctuationProcessor createProcessor(PostProcessConfig nextConfig) {
+    private void updateConfig(PostProcessConfig nextConfig) {
+        releaseProcessor(processor);
+        config = nextConfig == null ? new PostProcessConfig() : nextConfig;
+        processor = processorFactory.create(config);
+    }
+
+    private PunctuationProcessor createDefaultProcessor(PostProcessConfig nextConfig) {
         PostProcessConfig.ModelConfig modelConfig = nextConfig == null ? null : nextConfig.model;
-        if (modelConfig != null && modelConfig.localPath != null && modelConfig.localPath.startsWith("assets://")) {
-            return new AssetBackedPunctuationRuntime(modelConfig);
+        if (appContext == null || modelConfig == null) {
+            return new PassthroughPunctuationProcessor();
         }
-        return new PassthroughPunctuationProcessor();
+        try {
+            return new AssetBackedPunctuationRuntime(appContext, nextConfig);
+        } catch (Throwable t) {
+            Log.w(TAG, "Falling back to passthrough punctuation for model: " + modelConfig.modelName, t);
+            return new PassthroughPunctuationProcessor();
+        }
+    }
+
+    private static void releaseProcessor(PunctuationProcessor punctuationProcessor) {
+        if (punctuationProcessor == null) {
+            return;
+        }
+        punctuationProcessor.release();
+    }
+
+    interface ProcessorFactory {
+        PunctuationProcessor create(PostProcessConfig config);
     }
 }

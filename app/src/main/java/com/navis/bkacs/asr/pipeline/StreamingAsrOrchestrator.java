@@ -65,7 +65,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         this.vad = new WebRtcVadProcessor(config.asr.vad);
         this.segmentAssembler = new SegmentAssembler();
         this.modelPathResolver = new ModelPathResolver(appContext, config.asr.model);
-        this.punctuationRuntime = new PunctuationRuntime(config.postProcess);
+        this.punctuationRuntime = new PunctuationRuntime(appContext, config.postProcess);
         this.queue = new ArrayDeque<>(config.asr.inference.maxBufferedChunks);
 
         try {
@@ -155,11 +155,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             emit(new RecognitionEvent.Error("ENGINE_NOT_READY", "Engine is unavailable", null));
             return;
         }
-        String sampleAssetPath = assetPath == null || assetPath.isEmpty() ? "speech/sample-2.wav" : assetPath;
         try {
             List<AudioFrame> frames = SampleAudioFrameExtractor.extractFramesFromAsset(
                     appContext,
-                    sampleAssetPath,
+                    assetPath,
                     config.asr.audio.sampleRate,
                     config.asr.audio.chunkMs
             );
@@ -292,7 +291,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         modelPathResolver = null;
         queue = null;
         lastPartialEmitAt = 0L;
-        punctuationRuntime = null;
+        if (punctuationRuntime != null) {
+            punctuationRuntime.release();
+            punctuationRuntime = null;
+        }
         sessionManager.close();
     }
 

@@ -23,7 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class AsrViewModel extends AndroidViewModel {
-    private static final String SAMPLE_ASSET_PATH = "speech/sample-2.wav";
+    private static final String SAMPLE_ASSET_PATH = "speech/sample-1.mp3";
 
     private final SpeechRecognizerEngine engine;
     private final ExecutorService engineExecutor = Executors.newSingleThreadExecutor();
