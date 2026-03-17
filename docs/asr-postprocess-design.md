@@ -1,36 +1,47 @@
-# ASR Post-processing Design (Punctuation + Casing)
+# ASR Post-processing Design
 
-## Mục tiêu
-- Bổ sung bước hậu xử lý sau `Zipformer + Beam Search` để cải thiện dấu câu và viết hoa đầu câu.
-- Chạy trên **X token gần nhất** lấy từ output token ids của decoder.
-- X được cấu hình trong `app/src/main/assets/asr_config.json` (`postProcess.windowTokenCount`).
+## Muc tieu hien tai
+- Tach punctuation thanh domain rieng, khong de logic placeholder nam lan trong ASR runtime.
+- Chuan bi san cho model asset-backed `assets/vietnamese-punc-cap-denorm-v1`.
+- Chua rang buoc vao ONNX hay heuristic cu.
 
-## Luồng đề xuất
-1. Audio pipeline không đổi: `WebRTC VAD -> LogMelFeatureExtractor -> Zipformer + Beam Search`.
-2. Decoder trả `tokenIds` + `tokenTimeSteps`.
-3. Post-processor lấy cửa sổ đuôi `X` token và áp dụng punctuation/casing model.
-4. Ghép `head` (phần không sửa) + `tail` (đã được punctuate/case).
+## Kien truc hien tai
 
-## Đặt code ở đâu trong module `asr`
-- Tạo package mới: `com.navis.bkacs.asr.postprocess`.
-- Thành phần chính:
-  - `TextPostProcessor`: API xử lý text hậu kỳ (windowing, chuẩn hóa).
-  - `PunctuationModelCatalog`: danh mục model để UI chọn.
+### Package
+- `com.navis.bkacs.postprocess.catalog`
+  - `PunctuationModelCatalog`
+- `com.navis.bkacs.postprocess.runtime`
+  - `PunctuationRuntime`
+  - `PunctuationProcessor`
+  - `AssetBackedPunctuationRuntime`
+  - `PassthroughPunctuationProcessor`
 
-## Cấu hình
-Thêm node `postProcess` vào `asr_config.json`:
-- `enabled`: bật/tắt hậu xử lý.
-- `windowTokenCount`: số token đuôi dùng cho model punctuation/casing.
-- Model được chọn từ dropdown UI, có thể đổi trong lúc app đang chạy.
+### Luong runtime
+1. `StreamingInferenceEngine` nhan `tokenIds` tu ASR decoder.
+2. Engine goi `PunctuationRuntime.processTokens(...)`.
+3. `PunctuationRuntime` chon processor theo `PostProcessConfig.ModelConfig.localPath`.
+4. Neu model co dang `assets://...`, runtime se tao `AssetBackedPunctuationRuntime`.
+5. Placeholder hien tai chua chay inference punctuation that; no tam thoi tra ve text goc qua `PassthroughPunctuationProcessor`.
 
-## Tích hợp UI
-- `activity_main.xml`: thêm spinner `spinner_punctuation_model` tương tự `spinner_model`.
-- `MainActivity`: nạp danh sách model punctuation, lưu lựa chọn và push runtime vào engine khi người dùng đổi model.
+## Tich hop UI
+- `MainActivity` nap model tu `PunctuationModelCatalog`.
+- Khi user doi punctuation model trong spinner, app goi `StreamingAsrOrchestrator.updatePostProcessModel(...)`.
+- Vi day la post-process runtime, khong can recreate ASR engine.
 
-## Model được cấu hình sẵn
-- `dragonSwing/vibert-capu`
-- `tourmii/vietnamese-punc-cap-denorm-v1`
+## Tich hop ASR
+- `StreamingInferenceEngine` van la noi goi post-process.
+- ASR model runtime va punctuation runtime da duoc tach ro:
+  - ASR dung `AsrModelCatalog`
+  - punctuation dung `PunctuationModelCatalog`
+  - ha tang copy path ASR dung `com.navis.bkacs.model.runtime.ModelPathResolver`
 
-## Ghi chú triển khai script/model
-- Script convert/export model ONNX (nếu cần) nên đặt tại thư mục mới `scripts/postprocess/`.
-- Artifact model runtime nên đặt theo `assets://postprocess/<model-name>` để đồng nhất với cấu hình.
+## Trang thai `vietnamese-punc-cap-denorm-v1`
+- Asset da co trong `app/src/main/assets/vietnamese-punc-cap-denorm-v1`.
+- Runtime hien tai moi nhan dien duoc `assets://vietnamese-punc-cap-denorm-v1`.
+- Chua co buoc copy ca folder asset ra local.
+- Chua co inference runner cho `model.safetensors`.
+
+## Huong tiep theo
+- Them mot lop chuan bi asset folder cho punctuation model.
+- Dinh nghia metadata/descriptor rieng cho punctuation model neu can them file tokenizer, config, weight.
+- Khi chon duoc runtime Android phu hop, noi `AssetBackedPunctuationRuntime` vao inference that.

@@ -21,10 +21,10 @@ import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.api.AsrConfigLoader;
 import com.navis.bkacs.asr.audio.SampleAudioFrameExtractor;
-import com.navis.bkacs.asr.model.ModelCatalog;
-import com.navis.bkacs.asr.postprocess.PunctuationModelCatalog;
+import com.navis.bkacs.asr.catalog.AsrModelCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
 import com.navis.bkacs.asr.pipeline.StreamingAsrOrchestrator;
+import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -46,8 +46,8 @@ public class MainActivity extends AppCompatActivity {
     private Spinner spinnerModel;
     private Spinner spinnerPunctuationModel;
 
-    private List<ModelCatalog.ModelOption> modelOptions = new ArrayList<>();
-    private ModelCatalog.ModelOption selectedModel;
+    private List<AsrModelCatalog.ModelOption> modelOptions = new ArrayList<>();
+    private AsrModelCatalog.ModelOption selectedModel;
     private List<PunctuationModelCatalog.ModelOption> punctuationModelOptions = new ArrayList<>();
     private PunctuationModelCatalog.ModelOption selectedPunctuationModel;
 
@@ -78,8 +78,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupModelSelector() {
-        modelOptions = ModelCatalog.all();
-        ArrayAdapter<ModelCatalog.ModelOption> adapter = new ArrayAdapter<>(
+        modelOptions = AsrModelCatalog.all();
+        ArrayAdapter<AsrModelCatalog.ModelOption> adapter = new ArrayAdapter<>(
                 this,
                 android.R.layout.simple_spinner_item,
                 modelOptions
@@ -240,7 +240,7 @@ public class MainActivity extends AppCompatActivity {
                 RecognizerConfig defaults = new RecognizerConfig();
                 List<com.navis.bkacs.asr.audio.AudioFrame> frames = SampleAudioFrameExtractor.extractFramesFromAsset(
                         this,
-                        "speech/sample-2.wav",
+                        "speech/sample-1.mp3",
                         defaults.audio.sampleRate,
                         defaults.audio.chunkMs
                 );

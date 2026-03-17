@@ -1,4 +1,4 @@
-package com.navis.bkacs.asr.model;
+package com.navis.bkacs.model.runtime;
 
 import android.content.Context;
 
@@ -32,8 +32,7 @@ public class ModelPathResolver {
         ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.encoderFileName), encoder);
         ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.decoderFileName), decoder);
         ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.joinerFileName), joiner);
-        
-        // Copy BPE tokenizer tokens file if specified
+
         String bpePath = null;
         if (modelConfig.bpeFileName != null && !modelConfig.bpeFileName.isEmpty()) {
             File bpe = new File(localDir, modelConfig.bpeFileName);
@@ -41,7 +40,12 @@ public class ModelPathResolver {
             bpePath = bpe.getAbsolutePath();
         }
 
-        return new ResolvedModelPaths(encoder.getAbsolutePath(), decoder.getAbsolutePath(), joiner.getAbsolutePath(), bpePath);
+        return new ResolvedModelPaths(
+                encoder.getAbsolutePath(),
+                decoder.getAbsolutePath(),
+                joiner.getAbsolutePath(),
+                bpePath
+        );
     }
 
     private void ensureCopied(String assetPath, File localPath) throws IOException {

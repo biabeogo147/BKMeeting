@@ -11,12 +11,12 @@ import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.AudioPreprocessor;
 import com.navis.bkacs.asr.audio.MicrophoneCapturer;
 import com.navis.bkacs.asr.model.DecodeResult;
-import com.navis.bkacs.asr.model.ModelPathResolver;
 import com.navis.bkacs.asr.model.OnnxSessionManager;
 import com.navis.bkacs.asr.model.StreamingInferenceEngine;
 import com.navis.bkacs.asr.vad.SegmentAssembler;
 import com.navis.bkacs.asr.vad.VadDecision;
 import com.navis.bkacs.asr.vad.WebRtcVadProcessor;
+import com.navis.bkacs.model.runtime.ModelPathResolver;
 
 import java.util.ArrayDeque;
 import java.util.Queue;

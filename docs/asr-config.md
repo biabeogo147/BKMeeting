@@ -1,6 +1,7 @@
 # ASR config file
 
-Ứng dụng hỗ trợ đọc file `app/src/main/assets/asr_config.json` khi nhấn **Init** trong UI.
+Ung dung doc file `app/src/main/assets/asr_config.json` ngay khi khoi dong `MainActivity`.
+Khong con buoc bam `Init` thu cong trong UI. Engine ASR duoc tao san va se duoc tao lai khi nguoi dung doi ASR model trong spinner.
 
 ## Cấu trúc tối thiểu
 
@@ -14,19 +15,22 @@
 
 ## Các key đang hỗ trợ
 
-- `pipeline.enableVad`: bật/tắt VAD trong orchestrator.
-  - `true`: chạy VAD, chỉ đẩy speech vào model, tự động chốt câu khi gặp `END_OF_SEGMENT`.
-  - `false`: bỏ qua VAD, mọi frame đi thẳng vào inference cho tới khi người dùng bấm stop.
-- `vad.silenceDurationMs`, `vad.speechDurationMs`: ngưỡng VAD.
-- `inference.*`: giữ nguyên ý nghĩa như `RecognizerConfig.InferenceConfig`.
-- `postProcess.enabled`: bật/tắt punctuation + casing sau decoder.
-- `postProcess.windowTokenCount`: số token gần nhất (X) đưa qua post-process model.
+- `pipeline.enableVad`: bat/tat VAD trong orchestrator.
+- `vad.silenceDurationMs`, `vad.speechDurationMs`: nguong VAD.
+- `inference.*`: giu nguyen y nghia nhu `RecognizerConfig.InferenceConfig`.
+- `postProcess.enabled`: bat/tat tang post-process sau decoder.
+- `postProcess.windowTokenCount`: so token duoi duoc dua vao post-process runtime.
 
-## Lưu ý pipeline
+## Luu y theo codebase hien tai
 
-- Log-mel frontend luôn được bật trong `StreamingInferenceEngine`.
-- Biến cấu hình pipeline hiện chỉ còn `enableVad`.
-- Model punctuation/casing được chọn từ dropdown UI (không lấy từ `asr_config.json`).
+- ASR model duoc chon tu `com.navis.bkacs.asr.catalog.AsrModelCatalog`.
+- Punctuation model duoc chon tu `com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog`.
+- `postProcess.model` khong doc tu `asr_config.json`. Model punctuation duoc chon tu dropdown UI.
+- `postProcess.enabled` va `postProcess.windowTokenCount` van duoc nap tu `asr_config.json`.
+- Punctuation runtime hien tai la placeholder:
+  - `assets://...` se di qua `AssetBackedPunctuationRuntime`
+  - neu khong phai asset-backed thi se di qua `PassthroughPunctuationProcessor`
+  - chua co inference model that cho punctuation
 
 ## Ví dụ đầy đủ
 

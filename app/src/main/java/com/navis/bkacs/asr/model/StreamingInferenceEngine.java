@@ -8,8 +8,8 @@ import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.LogMelFeatureExtractor;
 import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
-import com.navis.bkacs.asr.postprocess.TextPostProcessor;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
+import com.navis.bkacs.postprocess.runtime.PunctuationRuntime;
 
 import android.content.Context;
 
@@ -33,7 +33,7 @@ public class StreamingInferenceEngine {
     private final LogMelFeatureExtractor featureExtractor;
     private final BeamSearchTransducerDecoder decoder;
     private final BpeTokenizer tokenizer;
-    private volatile TextPostProcessor textPostProcessor;
+    private volatile PunctuationRuntime punctuationRuntime;
     
     private long segmentStartMs = -1L;
     private long segmentEndMs = -1L;
@@ -75,11 +75,11 @@ public class StreamingInferenceEngine {
             
             String tokensPath = modelConfig.assetsModelDir + "/tokens.txt";
             this.tokenizer = BpeTokenizer.loadFromAssets(context, tokensPath);
-            this.textPostProcessor = new TextPostProcessor(this.postProcessConfig, this.tokenizer);
+            this.punctuationRuntime = new PunctuationRuntime(this.postProcessConfig, this.tokenizer);
         } else {
             this.decoder = null;
             this.tokenizer = null;
-            this.textPostProcessor = null;
+            this.punctuationRuntime = null;
         }
         
         resetSegment();
@@ -173,7 +173,7 @@ public class StreamingInferenceEngine {
             }
             
             lastPartialResult = decoder.getPartialResult();
-            String text = textPostProcessor.process(lastPartialResult.tokenIds);
+            String text = punctuationRuntime.processTokens(lastPartialResult.tokenIds);
 
             List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? lastPartialResult.tokenTimeSteps : null;
             List<TokenTimestamp> timestamps = computeTokenTimestamps(lastPartialResult.tokenIds, tokenTimeSteps, lastPartialResult.timeSteps, segmentStartMs, segmentEndMs);
@@ -209,7 +209,7 @@ public class StreamingInferenceEngine {
             }
             
             BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
-            String text = textPostProcessor.process(finalResult.tokenIds);
+            String text = punctuationRuntime.processTokens(finalResult.tokenIds);
 
             List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? finalResult.tokenTimeSteps : null;
             List<TokenTimestamp> timestamps = computeTokenTimestamps(finalResult.tokenIds, tokenTimeSteps, finalResult.timeSteps, segmentStartMs, segmentEndMs);
@@ -234,7 +234,10 @@ public class StreamingInferenceEngine {
                 postProcessConfig.windowTokenCount,
                 nextModel
         );
-        textPostProcessor = new TextPostProcessor(next, tokenizer);
+        PunctuationRuntime runtime = punctuationRuntime;
+        if (runtime != null) {
+            runtime.updateModel(next.model);
+        }
     }
 
     public void resetSegment() {

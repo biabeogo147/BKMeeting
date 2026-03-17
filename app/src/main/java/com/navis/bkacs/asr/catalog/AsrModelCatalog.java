@@ -1,4 +1,4 @@
-package com.navis.bkacs.asr.model;
+package com.navis.bkacs.asr.catalog;
 
 import com.navis.bkacs.asr.api.RecognizerConfig;
 
@@ -6,8 +6,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-public final class ModelCatalog {
-    private ModelCatalog() {
+public final class AsrModelCatalog {
+    private AsrModelCatalog() {
     }
 
     public static List<ModelOption> all() {

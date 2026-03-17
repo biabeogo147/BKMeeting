@@ -1,4 +1,4 @@
-package com.navis.bkacs.asr.postprocess;
+package com.navis.bkacs.postprocess.catalog;
 
 import com.navis.bkacs.asr.api.RecognizerConfig;
 
