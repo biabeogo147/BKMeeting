@@ -13,17 +13,10 @@ public final class PunctuationModelCatalog {
     public static List<ModelOption> all() {
         return Collections.unmodifiableList(Arrays.asList(
                 new ModelOption(
-                        "dragonSwing/vibert-capu",
-                        new RecognizerConfig.PostProcessConfig.ModelConfig(
-                                "dragonSwing/vibert-capu",
-                                "assets://postprocess/vibert-capu"
-                        )
-                ),
-                new ModelOption(
                         "tourmii/vietnamese-punc-cap-denorm-v1",
                         new RecognizerConfig.PostProcessConfig.ModelConfig(
                                 "tourmii/vietnamese-punc-cap-denorm-v1",
-                                "assets://postprocess/vietnamese-punc-cap-denorm-v1"
+                                "assets://vietnamese-punc-cap-denorm-v1"
                         )
                 )
         ));

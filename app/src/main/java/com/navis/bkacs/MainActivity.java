@@ -34,11 +34,12 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_RECORD_AUDIO = 1001;
 
     private SpeechRecognizerEngine engine;
+    private RecognizerConfig baseConfig;
+    private String activeAsrModelName;
     private TextView tvState;
     private TextView tvRealtime;
     private TextView tvFinal;
     private TextView tvTokens;
-    private Button btnInit;
     private Button btnStart;
     private Button btnStop;
     private Button btnTestSample;
@@ -55,10 +56,13 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        RecognizerConfig defaults = new RecognizerConfig();
+        baseConfig = AsrConfigLoader.loadFromAssets(this, "asr_config.json", defaults);
         initViews();
         setupModelSelector();
         setupPunctuationModelSelector();
         setupButtons();
+        initializeEngine();
     }
 
     private void initViews() {
@@ -66,7 +70,6 @@ public class MainActivity extends AppCompatActivity {
         tvRealtime = findViewById(R.id.tv_realtime);
         tvFinal = findViewById(R.id.tv_final);
         tvTokens = findViewById(R.id.tv_tokens);
-        btnInit = findViewById(R.id.btn_init);
         btnStart = findViewById(R.id.btn_start);
         btnStop = findViewById(R.id.btn_stop);
         btnTestSample = findViewById(R.id.btn_test_sample);
@@ -89,6 +92,7 @@ public class MainActivity extends AppCompatActivity {
             public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
                 if (position >= 0 && position < modelOptions.size()) {
                     selectedModel = modelOptions.get(position);
+                    applySelectedAsrModelRuntime();
                 }
             }
 
@@ -135,8 +139,17 @@ public class MainActivity extends AppCompatActivity {
         showToast("Switched punctuation model: " + selectedPunctuationModel.displayName);
     }
 
+    private void applySelectedAsrModelRuntime() {
+        if (selectedModel == null) {
+            return;
+        }
+        if (engine != null && selectedModel.name.equals(activeAsrModelName)) {
+            return;
+        }
+        initializeEngine();
+    }
+
     private void setupButtons() {
-        btnInit.setOnClickListener(v -> initializeEngine());
         btnStart.setOnClickListener(v -> checkPermissionAndStart());
         btnStop.setOnClickListener(v -> stopRecognition());
         btnTestSample.setOnClickListener(v -> runSampleTest());
@@ -152,9 +165,15 @@ public class MainActivity extends AppCompatActivity {
         }
         engine = AsrEngineFactory.create(this);
         engine.setListener(this::handleEvent);
+        engine.initialize(buildRecognizerConfig());
+        activeAsrModelName = selectedModel.name;
 
-        RecognizerConfig defaults = new RecognizerConfig();
-        RecognizerConfig baseConfig = AsrConfigLoader.loadFromAssets(this, "asr_config.json", defaults);
+        String punctuationName = selectedPunctuationModel == null ? "default" : selectedPunctuationModel.displayName;
+        showToast("Active ASR model: " + selectedModel.name + " | punc: " + punctuationName);
+        tvState.setText("Initialized - " + selectedModel.name + " | punc: " + punctuationName);
+    }
+
+    private RecognizerConfig buildRecognizerConfig() {
         RecognizerConfig.PostProcessConfig.ModelConfig postModelConfig =
                 selectedPunctuationModel != null ? selectedPunctuationModel.config : baseConfig.postProcess.model;
 
@@ -164,7 +183,7 @@ public class MainActivity extends AppCompatActivity {
                 postModelConfig
         );
 
-        RecognizerConfig config = new RecognizerConfig(
+        return new RecognizerConfig(
                 baseConfig.audio,
                 baseConfig.preprocess,
                 baseConfig.pipeline,
@@ -173,11 +192,6 @@ public class MainActivity extends AppCompatActivity {
                 selectedModel.config,
                 postProcessConfig
         );
-        engine.initialize(config);
-
-        String punctuationName = selectedPunctuationModel == null ? "default" : selectedPunctuationModel.displayName;
-        showToast("Engine initialized: " + selectedModel.name + " + " + punctuationName);
-        tvState.setText("Initialized - " + selectedModel.name + " | punc: " + punctuationName);
     }
 
     private void checkPermissionAndStart() {
@@ -193,7 +207,10 @@ public class MainActivity extends AppCompatActivity {
 
     private void startRecognition() {
         if (engine == null) {
-            showToast("Please initialize engine first");
+            initializeEngine();
+        }
+        if (engine == null) {
+            showToast("Engine is unavailable");
             return;
         }
         engine.start();
@@ -295,6 +312,7 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         if (engine != null) {
             engine.release();
+            activeAsrModelName = null;
         }
     }
 }

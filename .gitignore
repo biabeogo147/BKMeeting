@@ -4,3 +4,5 @@ build
 local.properties
 vietasr-finetune
 zipformer
+vibert-capu
+vietnamese-punc-cap-denorm-v1

@@ -55,7 +55,7 @@ public class RecognizerConfig {
             public ModelConfig() {
                 this(
                         "dragonSwing/vibert-capu",
-                        "assets://postprocess/vibert-capu"
+                        "assets://vibert-capu"
                 );
             }
 
