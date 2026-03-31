@@ -82,11 +82,12 @@ public class PunctuationRuntimeTest {
         Assert.assertEquals("second", text);
     }
 
-    private static final class TrackingProcessor implements PunctuationProcessor {
+    private static final class TrackingProcessor extends PunctuationProcessor {
         private final String value;
         private boolean released;
 
         private TrackingProcessor(String value) {
+            super();
             this.value = value;
         }
 

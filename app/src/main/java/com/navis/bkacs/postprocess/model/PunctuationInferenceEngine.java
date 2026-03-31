@@ -2,7 +2,6 @@ package com.navis.bkacs.postprocess.model;
 
 import ai.onnxruntime.NodeInfo;
 import ai.onnxruntime.OnnxTensor;
-import ai.onnxruntime.OnnxValue;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 
@@ -12,7 +11,6 @@ import com.navis.bkacs.postprocess.tokenizer.PunctuationTokenizer;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,11 +28,6 @@ public class PunctuationInferenceEngine {
     private final SessionBinding sessionBinding;
     private final int maxSourceLength;
     private final int maxDecodeLength;
-
-    public PunctuationInferenceEngine(PostProcessConfig config,
-                                      PunctuationOnnxSessionManager sessionManager) throws Exception {
-        this(config, sessionManager, new FallbackTokenizer());
-    }
 
     public PunctuationInferenceEngine(PostProcessConfig config,
                                       PunctuationOnnxSessionManager sessionManager,
@@ -284,61 +277,6 @@ public class PunctuationInferenceEngine {
                 return false;
             }
             return nodeInfo.getInfo() instanceof TensorInfo;
-        }
-    }
-
-    static boolean supportsDirectTextInput(Map<String, NodeInfo> inputInfo) {
-        return false;
-    }
-
-    String extractText(OnnxValue value) throws Exception {
-        if (value == null) {
-            return null;
-        }
-        Object raw = value.getValue();
-        if (raw instanceof String) {
-            return (String) raw;
-        }
-        if (raw instanceof String[]) {
-            String[] array = (String[]) raw;
-            return array.length == 0 ? null : array[0];
-        }
-        if (raw instanceof String[][]) {
-            String[][] array = (String[][]) raw;
-            return array.length == 0 || array[0].length == 0 ? null : array[0][0];
-        }
-        return raw == null ? null : raw.toString();
-    }
-
-    private static final class FallbackTokenizer implements PunctuationTokenizer {
-        @Override
-        public long[] encode(String text, int maxLength) {
-            return new long[0];
-        }
-
-        @Override
-        public String decode(List<Integer> tokenIds) {
-            return "";
-        }
-
-        @Override
-        public int getPadTokenId() {
-            return 1;
-        }
-
-        @Override
-        public int getEosTokenId() {
-            return 2;
-        }
-
-        @Override
-        public int getDecoderStartTokenId() {
-            return 2;
-        }
-
-        @Override
-        public int getMaxSourceLength() {
-            return 512;
         }
     }
 }

@@ -60,13 +60,13 @@ public class PunctuationRuntime {
     private PunctuationProcessor createDefaultProcessor(PostProcessConfig nextConfig) {
         PostProcessConfig.ModelConfig modelConfig = nextConfig == null ? null : nextConfig.model;
         if (appContext == null || modelConfig == null) {
-            return new PassthroughPunctuationProcessor();
+            return null;
         }
         try {
-            return new AssetBackedPunctuationRuntime(appContext, nextConfig);
+            return new PunctuationProcessor(appContext, nextConfig);
         } catch (Throwable t) {
-            Log.w(TAG, "Falling back to passthrough punctuation for model: " + modelConfig.modelName, t);
-            return new PassthroughPunctuationProcessor();
+            Log.w(TAG, "Falling back to raw punctuation output for model: " + modelConfig.modelName, t);
+            return null;
         }
     }
 

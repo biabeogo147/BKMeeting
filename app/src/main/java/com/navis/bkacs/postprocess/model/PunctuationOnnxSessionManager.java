@@ -29,10 +29,6 @@ public class PunctuationOnnxSessionManager {
         Log.i(TAG, "Punctuation outputs: " + session.getOutputInfo().keySet());
     }
 
-    public synchronized boolean isLoaded() {
-        return session != null;
-    }
-
     public synchronized OrtSession getSession() {
         if (session == null) {
             throw new IllegalStateException("Punctuation ONNX session is not loaded");

@@ -1,10 +1,54 @@
 package com.navis.bkacs.postprocess.runtime;
 
+import android.content.Context;
+
 import com.navis.bkacs.asr.model.DecodedTokensResult;
+import com.navis.bkacs.postprocess.api.PostProcessConfig;
+import com.navis.bkacs.postprocess.model.PunctuationInferenceEngine;
+import com.navis.bkacs.postprocess.model.PunctuationOnnxSessionManager;
+import com.navis.bkacs.postprocess.storage.PunctuationModelPathResolver;
+import com.navis.bkacs.postprocess.tokenizer.DictionaryPunctuationTokenizer;
 
-public interface PunctuationProcessor {
-    String process(DecodedTokensResult decodedTokens);
+public class PunctuationProcessor {
+    private final PunctuationInferenceEngine inferenceEngine;
+    private final PunctuationOnnxSessionManager sessionManager;
 
-    default void release() {
+    public PunctuationProcessor(Context context, PostProcessConfig config) throws Exception {
+        this.sessionManager = new PunctuationOnnxSessionManager();
+        PunctuationModelPathResolver pathResolver = new PunctuationModelPathResolver(
+                context,
+                config == null ? null : config.model
+        );
+        PunctuationModelPathResolver.ResolvedModelPaths paths = pathResolver.resolveModelPaths();
+        sessionManager.load(paths);
+        this.inferenceEngine = new PunctuationInferenceEngine(
+                config,
+                sessionManager,
+                DictionaryPunctuationTokenizer.loadFromPaths(
+                        paths.dictionaryPath,
+                        paths.tokenizerConfigPath,
+                        paths.configPath,
+                        paths.generationConfigPath,
+                        paths.specialTokensMapPath
+                )
+        );
+    }
+
+    protected PunctuationProcessor() {
+        this.inferenceEngine = null;
+        this.sessionManager = null;
+    }
+
+    public String process(DecodedTokensResult decodedTokens) {
+        if (decodedTokens == null) {
+            return "";
+        }
+        return inferenceEngine == null ? decodedTokens.rawText : inferenceEngine.process(decodedTokens);
+    }
+
+    public void release() {
+        if (sessionManager != null) {
+            sessionManager.close();
+        }
     }
 }
