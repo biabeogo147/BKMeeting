@@ -123,18 +123,18 @@ public class AsrConfig {
         public final String encoderFileName;
         public final String decoderFileName;
         public final String joinerFileName;
-        public final String bpeFileName;
+        public final String tokensFileName;
         public final String localModelSubdir;
 
         public ModelConfig() {
             this(
                     "zipformer/fp32",
-                    "zipformer",
+                    "models/asr/zipformer/fp32",
                     "encoder-epoch-20-avg-10.onnx",
                     "decoder-epoch-20-avg-10.onnx",
                     "joiner-epoch-20-avg-10.onnx",
                     "tokens.txt",
-                    "models"
+                    "models/asr/zipformer/fp32"
             );
         }
 
@@ -144,7 +144,7 @@ public class AsrConfig {
                 String encoderFileName,
                 String decoderFileName,
                 String joinerFileName,
-                String bpeFileName,
+                String tokensFileName,
                 String localModelSubdir
         ) {
             this.modelName = modelName;
@@ -152,7 +152,7 @@ public class AsrConfig {
             this.encoderFileName = encoderFileName;
             this.decoderFileName = decoderFileName;
             this.joinerFileName = joinerFileName;
-            this.bpeFileName = bpeFileName;
+            this.tokensFileName = tokensFileName;
             this.localModelSubdir = localModelSubdir;
         }
     }

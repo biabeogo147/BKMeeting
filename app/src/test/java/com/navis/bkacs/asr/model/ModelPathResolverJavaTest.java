@@ -11,29 +11,29 @@ public class ModelPathResolverJavaTest {
     public void buildAssetPathFollowsConfig() {
         AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
                 "zipformer/fp32",
-                "zipformer",
+                "models/asr/zipformer/fp32",
                 "encoder.onnx",
                 "decoder.onnx",
                 "joiner.onnx",
-                "bpe.model",
-                "models"
+                "tokens.txt",
+                "models/asr/zipformer/fp32"
         );
 
         String path = ModelPathResolver.buildAssetPath(config.assetsModelDir, config.encoderFileName);
 
-        Assert.assertEquals("zipformer/encoder.onnx", path);
+        Assert.assertEquals("models/asr/zipformer/fp32/encoder.onnx", path);
     }
 
     @Test
     public void installStampChangesWhenModelIdentityChanges() {
         AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
                 "zipformer/fp32",
-                "zipformer",
+                "models/asr/zipformer/fp32",
                 "encoder.onnx",
                 "decoder.onnx",
                 "joiner.onnx",
                 "tokens.txt",
-                "models/zipformer/fp32"
+                "models/asr/zipformer/fp32"
         );
 
         String initial = ModelPathResolver.buildInstallStamp(100L, config);
@@ -42,12 +42,12 @@ public class ModelPathResolverJavaTest {
                 100L,
                 new AsrConfig.ModelConfig(
                         "zipformer/int8",
-                        "zipformer",
+                        "models/asr/zipformer/int8",
                         "encoder.int8.onnx",
                         "decoder.int8.onnx",
                         "joiner.int8.onnx",
                         "tokens.txt",
-                        "models/zipformer/int8"
+                        "models/asr/zipformer/int8"
                 )
         );
 

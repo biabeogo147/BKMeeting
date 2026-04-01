@@ -2,6 +2,17 @@ plugins {
     id("com.android.application")
 }
 
+// Local debug tasks need modelassets inside the base APK so the app can run from IDE/emulator
+// without bundletool. Bundle tasks must keep those assets only inside the install-time asset pack.
+val requestedTaskNames = gradle.startParameter.taskNames.map { it.lowercase() }
+val includeModelAssetsInBaseDebugApk = !requestedTaskNames.any { it.contains("bundle") } && requestedTaskNames.any { taskName ->
+    val normalized = taskName.lowercase()
+    normalized.contains("assembledebug")
+            || normalized.contains("installdebug")
+            || normalized.contains("connecteddebugandroidtest")
+            || normalized.contains("debugandroidtest")
+}
+
 android {
     namespace = "com.navis.bkacs"
     compileSdk = 36
@@ -25,8 +36,15 @@ android {
         }
     }
 
-    androidResources {
-        ignoreAssetsPatterns += "<dir>vietnamese-punc-cap-denorm-v1"
+    sourceSets {
+        getByName("main") {
+            assets.setSrcDirs(listOf("src/main/baseassets"))
+        }
+        getByName("debug") {
+            if (includeModelAssetsInBaseDebugApk) {
+                assets.srcDir("../modelassets/src/main/assets")
+            }
+        }
     }
 
     compileOptions {

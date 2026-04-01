@@ -8,7 +8,8 @@ This document describes the current Android punctuation runtime after the `vietn
 - The runtime loads tokenizer graphs and ID bridge files exported from Python.
 - `PunctuationRuntime` resolves a local cache directory under `filesDir/models/punctuation/vpcd`.
 - Bundle assets are read from the install-time asset pack namespace `models/punctuation/vpcd`.
-- The old punctuation base-app asset directory is no longer part of the packaged app output.
+- Local debug tasks can mirror `modelassets` into the base debug APK so punctuation and ASR can run directly from IDE/emulator without bundletool.
+- The release-style AAB still reads punctuation from the install-time asset pack.
 
 ## Dead code removed in this cleanup step
 
@@ -138,14 +139,18 @@ java -jar <path-to-bundletool.jar> install-apks `
 
 Use `bundletool` for local device testing because install-time asset packs are delivered from the app bundle, not from a plain standalone APK.
 
+For local debug development, `assembleDebug`, `installDebug`, `assembleDebugAndroidTest`, and `connectedDebugAndroidTest` mirror `modelassets/src/main/assets` into the base debug APK automatically. That keeps the runtime path `models/...` identical between local debug runs and the asset-pack-backed AAB.
+
 ## What I verified for this step
 
 - `:app:testDebugUnitTest`: PASS after the dead-code cleanup.
 - `:app:compileDebugAndroidTestJavaWithJavac`: PASS with `OrtPunctuationTokenizerParityTest`.
 - `:app:assembleDebugAndroidTest`: PASS and the test APK now contains the tokenizer fixtures under `assets/postprocess/punctuation/vpcd/...`.
+- `:app:assembleDebug`: PASS and the debug APK contains `assets/models/punctuation/vpcd/...` plus `assets/models/asr/...` for local development.
+- `:app:bundleDebug`: PASS and the AAB keeps those same model files inside `modelassets/...` without base-module duplication.
 - The punctuation runtime still compiles and the tokenizer/inference tests still pass.
 - Temporary helper files used during patching were removed from the workspace root.
 
 ## Current caveat
 
-This sandbox still cannot use `adb` because it cannot create `C:\Users\CodexSandboxOnline\.android`, so the repo verifies unit tests plus instrumentation build artifacts locally, but not `connectedDebugAndroidTest` execution. The documented instrumentation command and `bundletool` commands are the intended next step on a real machine/device.
+This sandbox still cannot use `adb` because it cannot create `C:\Users\CodexSandboxOnline\.android`, so the repo verifies unit tests plus instrumentation build artifacts locally, but not device execution. On your machine, `connectedDebugAndroidTest` and IDE debug runs should use the mirrored debug APK path, while `bundletool` remains the right choice when you want to validate real install-time asset-pack delivery.

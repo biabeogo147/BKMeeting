@@ -66,7 +66,7 @@ public class StreamingInferenceEngine {
                     BEAM_SIZE
             );
             
-            String tokensPath = modelConfig.assetsModelDir + "/tokens.txt";
+            String tokensPath = modelConfig.assetsModelDir + "/" + modelConfig.tokensFileName;
             this.tokenizer = BpeTokenizer.loadFromAssets(context, tokensPath);
         } else {
             this.decoder = null;

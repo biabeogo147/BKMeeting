@@ -15,17 +15,17 @@ import java.util.Map;
 
 /**
  * BPE tokenizer for transducer ASR models.
- * Loads BPE model from assets and provides token ID ↔ text conversion.
+ * Loads tokens.txt from assets and provides token ID <-> text conversion.
  */
 public class BpeTokenizer {
     private static final int BLANK_TOKEN_ID = 0;
     private static final int UNK_TOKEN_ID = 1;
-    
+
     private final Map<String, Integer> tokenToId;
     private final Map<Integer, String> idToToken;
     private final Map<String, String> merges;
     private final List<String> vocab;
-    
+
     public BpeTokenizer(Map<String, Integer> tokenToId, Map<String, String> merges) {
         this.tokenToId = tokenToId;
         this.merges = merges;
@@ -38,38 +38,40 @@ public class BpeTokenizer {
             idToToken.put(i, vocab.get(i));
         }
     }
-    
+
     /**
-     * Load BPE tokenizer from tokens.txt.
+     * Load tokenizer vocabulary from tokens.txt.
      * Format: one token per line, ID = line index (0-based)
      * @param context Android context
-     * @param assetPath Path to tokens.txt in assets (e.g., "zipformer/tokens.txt")
+     * @param assetPath Path to tokens.txt in assets (e.g., "models/asr/zipformer/fp32/tokens.txt")
      * @return Initialized BpeTokenizer
      * @throws IOException if loading fails
      */
     public static BpeTokenizer loadFromAssets(Context context, String assetPath) throws IOException {
         try (InputStream is = context.getAssets().open(assetPath);
              BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-            
+
             Map<String, Integer> tokenToId = new HashMap<>();
             Map<String, String> merges = new HashMap<>();
-            
+
             String line;
             int id = 0;
-            
+
             while ((line = reader.readLine()) != null) {
                 line = line.trim();
-                if (line.isEmpty()) continue;
-                
+                if (line.isEmpty()) {
+                    continue;
+                }
+
                 // Format: token_string (ID is implicit by line order)
                 tokenToId.put(line, id);
                 id++;
             }
-            
+
             return new BpeTokenizer(tokenToId, merges);
         }
     }
-    
+
     /**
      * Decode token IDs to text string.
      */
@@ -100,15 +102,15 @@ public class BpeTokenizer {
         }
         return sb.toString().trim();
     }
-    
+
     public int getBlankTokenId() {
         return BLANK_TOKEN_ID;
     }
-    
+
     public int getVocabSize() {
         return vocab.size();
     }
-    
+
     /**
      * Represents a decoded word with its token index range.
      */
@@ -116,7 +118,7 @@ public class BpeTokenizer {
         public final String word;
         public final int startTokenIndex;
         public final int endTokenIndex;
-        
+
         public WordTokenRange(String word, int startTokenIndex, int endTokenIndex) {
             this.word = word;
             this.startTokenIndex = startTokenIndex;

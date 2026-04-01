@@ -18,6 +18,8 @@ public class AsrConfigTest {
         Assert.assertEquals(200, config.inference.emitPartialIntervalMs);
         Assert.assertEquals(80, config.inference.maxBufferedChunks);
         Assert.assertEquals("zipformer/fp32", config.model.modelName);
+        Assert.assertEquals("models/asr/zipformer/fp32", config.model.assetsModelDir);
+        Assert.assertEquals("models/asr/zipformer/fp32", config.model.localModelSubdir);
         Assert.assertFalse(config.preprocess.enableAec);
         Assert.assertFalse(config.preprocess.enableNs);
         Assert.assertFalse(config.preprocess.enableAgc);
@@ -31,7 +33,7 @@ public class AsrConfigTest {
                 new AsrConfig.PipelineConfig(false),
                 new AsrConfig.VadConfig(500, 100),
                 new AsrConfig.InferenceConfig(false, 500, 100, 4, 2),
-                new AsrConfig.ModelConfig("custom/model", "custom", "enc.onnx", "dec.onnx", "join.onnx", "tok.txt", "models")
+                new AsrConfig.ModelConfig("custom/model", "models/asr/custom/fp32", "enc.onnx", "dec.onnx", "join.onnx", "tok.txt", "models/asr/custom/fp32")
         );
 
         Assert.assertEquals(8000, config.audio.sampleRate);
@@ -39,6 +41,8 @@ public class AsrConfigTest {
         Assert.assertEquals(500, config.vad.silenceDurationMs);
         Assert.assertFalse(config.inference.enableTokenTimestamps);
         Assert.assertEquals("custom/model", config.model.modelName);
+        Assert.assertEquals("models/asr/custom/fp32", config.model.assetsModelDir);
+        Assert.assertEquals("models/asr/custom/fp32", config.model.localModelSubdir);
         Assert.assertTrue(config.preprocess.enableAec);
         Assert.assertTrue(config.preprocess.enableNs);
         Assert.assertTrue(config.preprocess.enableAgc);

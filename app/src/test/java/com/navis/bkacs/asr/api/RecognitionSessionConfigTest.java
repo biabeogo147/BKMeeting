@@ -14,7 +14,7 @@ public class RecognitionSessionConfigTest {
                 new AsrConfig.PipelineConfig(false),
                 new AsrConfig.VadConfig(700, 120),
                 new AsrConfig.InferenceConfig(false, 300, 90, 4, 2),
-                new AsrConfig.ModelConfig("test/asr", "test", "enc.onnx", "dec.onnx", "join.onnx", "tokens.txt", "models/test")
+                new AsrConfig.ModelConfig("test/asr", "models/asr/test/fp32", "enc.onnx", "dec.onnx", "join.onnx", "tokens.txt", "models/asr/test/fp32")
         );
         PostProcessConfig postProcessConfig = new PostProcessConfig(
                 false,
@@ -33,6 +33,7 @@ public class RecognitionSessionConfigTest {
         Assert.assertEquals(8000, session.asr.audio.sampleRate);
         Assert.assertFalse(session.asr.pipeline.enableVad);
         Assert.assertEquals("test/asr", session.asr.model.modelName);
+        Assert.assertEquals("models/asr/test/fp32", session.asr.model.assetsModelDir);
         Assert.assertFalse(session.postProcess.enabled);
         Assert.assertEquals(12, session.postProcess.windowTokenCount);
         Assert.assertEquals("test/punc", session.postProcess.model.modelName);
@@ -43,6 +44,7 @@ public class RecognitionSessionConfigTest {
         RecognitionSessionConfig session = new RecognitionSessionConfig(null, null);
 
         Assert.assertEquals("zipformer/fp32", session.asr.model.modelName);
+        Assert.assertEquals("models/asr/zipformer/fp32", session.asr.model.assetsModelDir);
         Assert.assertTrue(session.postProcess.enabled);
         Assert.assertEquals(24, session.postProcess.windowTokenCount);
     }

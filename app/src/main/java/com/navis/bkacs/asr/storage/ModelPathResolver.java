@@ -46,18 +46,10 @@ public class ModelPathResolver {
         ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.decoderFileName), decoder);
         ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.joinerFileName), joiner);
 
-        String bpePath = null;
-        if (modelConfig.bpeFileName != null && !modelConfig.bpeFileName.isEmpty()) {
-            File bpe = new File(localDir, modelConfig.bpeFileName);
-            ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.bpeFileName), bpe);
-            bpePath = bpe.getAbsolutePath();
-        }
-
         return new ResolvedModelPaths(
                 encoder.getAbsolutePath(),
                 decoder.getAbsolutePath(),
-                joiner.getAbsolutePath(),
-                bpePath
+                joiner.getAbsolutePath()
         );
     }
 
@@ -104,7 +96,7 @@ public class ModelPathResolver {
                 + "|"
                 + modelConfig.joinerFileName
                 + "|"
-                + modelConfig.bpeFileName;
+                + modelConfig.tokensFileName;
     }
 
     private static long resolvePackageLastUpdateTime(Context context) {
@@ -161,13 +153,11 @@ public class ModelPathResolver {
         public final String encoderPath;
         public final String decoderPath;
         public final String joinerPath;
-        public final String bpePath;
 
-        public ResolvedModelPaths(String encoderPath, String decoderPath, String joinerPath, String bpePath) {
+        public ResolvedModelPaths(String encoderPath, String decoderPath, String joinerPath) {
             this.encoderPath = encoderPath;
             this.decoderPath = decoderPath;
             this.joinerPath = joinerPath;
-            this.bpePath = bpePath;
         }
     }
 }
