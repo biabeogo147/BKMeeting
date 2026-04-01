@@ -21,11 +21,10 @@ public class RecognitionSessionConfigTest {
                 12,
                 new PostProcessConfig.ModelConfig(
                         "test/punc",
-                        "punctuation/test",
-                        "model.onnx",
-                        "tokenizer.json",
-                        "config.json",
-                        "models/punctuation/test"
+                        "models/punctuation/test",
+                        "bundle_manifest.json",
+                        "models/punctuation/test",
+                        false
                 )
         );
 

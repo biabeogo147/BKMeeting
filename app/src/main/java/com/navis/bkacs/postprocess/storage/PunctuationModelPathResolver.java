@@ -3,9 +3,9 @@ package com.navis.bkacs.postprocess.storage;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.util.Log;
 
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
+import com.navis.bkacs.postprocess.bundle.PunctuationBundleAssetResolver;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -13,15 +13,12 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 
 public class PunctuationModelPathResolver {
     private static final String STAMP_FILE_NAME = ".asset_stamp";
-    private static final String TAG = "PuncModelResolver";
 
     private final Context context;
     private final PostProcessConfig.ModelConfig modelConfig;
@@ -31,52 +28,29 @@ public class PunctuationModelPathResolver {
         this.modelConfig = modelConfig;
     }
 
-    public ResolvedModelPaths resolveModelPaths() throws IOException {
+    public ResolvedModelPaths resolveModelPaths() throws Exception {
         if (modelConfig == null) {
             throw new IOException("Punctuation model config is missing");
         }
 
         File localDir = new File(context.getFilesDir(), modelConfig.localModelSubdir);
-        if (!localDir.exists()) {
-            //noinspection ResultOfMethodCallIgnored
-            localDir.mkdirs();
+        if (!localDir.exists() && !localDir.mkdirs()) {
+            throw new IOException("Cannot create punctuation local dir: " + localDir.getAbsolutePath());
         }
 
         synchronizeAssetCache(localDir);
 
-        File modelFile = new File(localDir, modelConfig.modelFileName);
-        ensureCopied(buildAssetPath(modelConfig.assetsModelDir, modelConfig.modelFileName), modelFile);
-
-        String tokenizerPath = copyOptionalFile(localDir, modelConfig.tokenizerFileName);
-        String dictionaryPath = copyOptionalFile(localDir, modelConfig.dictionaryFileName);
-        String configPath = copyOptionalFile(localDir, modelConfig.configFileName);
-        String tokenizerConfigPath = copyOptionalFile(localDir, modelConfig.tokenizerConfigFileName);
-        String specialTokensMapPath = copyOptionalFile(localDir, modelConfig.specialTokensMapFileName);
-        String generationConfigPath = copyOptionalFile(localDir, modelConfig.generationConfigFileName);
+        PunctuationBundleAssetResolver.ResolvedBundlePaths bundlePaths =
+                new PunctuationBundleAssetResolver(context, modelConfig).resolveBundlePaths(localDir);
 
         return new ResolvedModelPaths(
-                modelFile.getAbsolutePath(),
-                tokenizerPath,
-                dictionaryPath,
-                configPath,
-                tokenizerConfigPath,
-                specialTokensMapPath,
-                generationConfigPath
+                bundlePaths.manifestPath,
+                bundlePaths.modelPath,
+                bundlePaths.tokenizerEncodePath,
+                bundlePaths.tokenizerDecodePath,
+                bundlePaths.tokenizerToModelIdMapPath,
+                bundlePaths.modelToTokenizerIdMapPath
         );
-    }
-
-    private String copyOptionalFile(File localDir, String fileName) throws IOException {
-        if (fileName == null || fileName.isEmpty()) {
-            return null;
-        }
-        File file = new File(localDir, fileName);
-        try {
-            ensureCopied(buildAssetPath(modelConfig.assetsModelDir, fileName), file);
-            return file.getAbsolutePath();
-        } catch (IOException e) {
-            Log.w(TAG, "Optional punctuation asset missing: " + fileName, e);
-            return null;
-        }
     }
 
     private void synchronizeAssetCache(File localDir) throws IOException {
@@ -91,49 +65,16 @@ public class PunctuationModelPathResolver {
         writeStamp(stampFile, expectedStamp);
     }
 
-    private void ensureCopied(String assetPath, File localPath) throws IOException {
-        File parent = localPath.getParentFile();
-        if (parent != null && !parent.exists()) {
-            //noinspection ResultOfMethodCallIgnored
-            parent.mkdirs();
-        }
-        if (localPath.exists()) {
-            return;
-        }
-        Log.i(TAG, "Copying asset " + assetPath + " to " + localPath.getAbsolutePath());
-        try (InputStream input = context.getAssets().open(assetPath);
-             OutputStream output = java.nio.file.Files.newOutputStream(localPath.toPath())) {
-            byte[] buf = new byte[4096];
-            int read;
-            while ((read = input.read(buf)) > 0) {
-                output.write(buf, 0, read);
-            }
-            output.flush();
-        } catch (IOException e) {
-            Log.e(TAG, "Failed copying asset " + assetPath + " to " + localPath.getAbsolutePath(), e);
-            throw e;
-        } catch (Throwable t) {
-            Log.e(TAG, "Unexpected failure copying asset " + assetPath + " to " + localPath.getAbsolutePath(), t);
-            throw new IOException("Unexpected failure copying asset " + assetPath + " to " + localPath.getAbsolutePath(), t);
-        }
-    }
-
-    public static String buildAssetPath(String assetsModelDir, String fileName) {
-        return assetsModelDir + "/" + fileName;
-    }
-
     public static String buildInstallStamp(long packageLastUpdateTime, PostProcessConfig.ModelConfig modelConfig) {
         return packageLastUpdateTime
                 + "|"
                 + modelConfig.modelName
                 + "|"
-                + modelConfig.assetsModelDir
+                + modelConfig.assetsBundleDir
                 + "|"
-                + modelConfig.modelFileName
+                + modelConfig.bundleManifestFileName
                 + "|"
-                + modelConfig.tokenizerFileName
-                + "|"
-                + modelConfig.configFileName;
+                + modelConfig.localModelSubdir;
     }
 
     private static long resolvePackageLastUpdateTime(Context context) {
@@ -187,28 +128,27 @@ public class PunctuationModelPathResolver {
     }
 
     public static final class ResolvedModelPaths {
+        public final String bundleManifestPath;
         public final String modelPath;
-        public final String tokenizerPath;
-        public final String dictionaryPath;
-        public final String configPath;
-        public final String tokenizerConfigPath;
-        public final String specialTokensMapPath;
-        public final String generationConfigPath;
+        public final String tokenizerEncodePath;
+        public final String tokenizerDecodePath;
+        public final String tokenizerToModelIdMapPath;
+        public final String modelToTokenizerIdMapPath;
 
-        public ResolvedModelPaths(String modelPath,
-                                  String tokenizerPath,
-                                  String dictionaryPath,
-                                  String configPath,
-                                  String tokenizerConfigPath,
-                                  String specialTokensMapPath,
-                                  String generationConfigPath) {
+        public ResolvedModelPaths(
+                String bundleManifestPath,
+                String modelPath,
+                String tokenizerEncodePath,
+                String tokenizerDecodePath,
+                String tokenizerToModelIdMapPath,
+                String modelToTokenizerIdMapPath
+        ) {
+            this.bundleManifestPath = bundleManifestPath;
             this.modelPath = modelPath;
-            this.tokenizerPath = tokenizerPath;
-            this.dictionaryPath = dictionaryPath;
-            this.configPath = configPath;
-            this.tokenizerConfigPath = tokenizerConfigPath;
-            this.specialTokensMapPath = specialTokensMapPath;
-            this.generationConfigPath = generationConfigPath;
+            this.tokenizerEncodePath = tokenizerEncodePath;
+            this.tokenizerDecodePath = tokenizerDecodePath;
+            this.tokenizerToModelIdMapPath = tokenizerToModelIdMapPath;
+            this.modelToTokenizerIdMapPath = modelToTokenizerIdMapPath;
         }
     }
 }

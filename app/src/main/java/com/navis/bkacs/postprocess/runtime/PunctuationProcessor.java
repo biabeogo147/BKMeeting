@@ -4,39 +4,42 @@ import android.content.Context;
 
 import com.navis.bkacs.asr.model.DecodedTokensResult;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
+import com.navis.bkacs.postprocess.bundle.PunctuationBundleManifest;
 import com.navis.bkacs.postprocess.model.PunctuationInferenceEngine;
 import com.navis.bkacs.postprocess.model.PunctuationOnnxSessionManager;
 import com.navis.bkacs.postprocess.storage.PunctuationModelPathResolver;
-import com.navis.bkacs.postprocess.tokenizer.DictionaryPunctuationTokenizer;
+import com.navis.bkacs.postprocess.tokenizer.OrtPunctuationTokenizer;
+import com.navis.bkacs.postprocess.tokenizer.OrtTokenizerSessionManager;
 
 public class PunctuationProcessor {
     private final PunctuationInferenceEngine inferenceEngine;
     private final PunctuationOnnxSessionManager sessionManager;
+    private final OrtTokenizerSessionManager tokenizerSessionManager;
 
     public PunctuationProcessor(Context context, PostProcessConfig config) throws Exception {
         this.sessionManager = new PunctuationOnnxSessionManager();
+        this.tokenizerSessionManager = new OrtTokenizerSessionManager();
+
         PunctuationModelPathResolver pathResolver = new PunctuationModelPathResolver(
                 context,
                 config == null ? null : config.model
         );
         PunctuationModelPathResolver.ResolvedModelPaths paths = pathResolver.resolveModelPaths();
+        PunctuationBundleManifest manifest = PunctuationBundleManifest.fromPath(paths.bundleManifestPath);
+
         sessionManager.load(paths);
+        tokenizerSessionManager.load(paths, sessionManager.getEnvironment());
+
         this.inferenceEngine = new PunctuationInferenceEngine(
                 config,
                 sessionManager,
-                DictionaryPunctuationTokenizer.loadFromPaths(
-                        paths.dictionaryPath,
-                        paths.tokenizerConfigPath,
-                        paths.configPath,
-                        paths.generationConfigPath,
-                        paths.specialTokensMapPath
+                new OrtPunctuationTokenizer(
+                        manifest,
+                        tokenizerSessionManager,
+                        paths.tokenizerToModelIdMapPath,
+                        paths.modelToTokenizerIdMapPath
                 )
         );
-    }
-
-    protected PunctuationProcessor() {
-        this.inferenceEngine = null;
-        this.sessionManager = null;
     }
 
     public String process(DecodedTokensResult decodedTokens) {
@@ -47,6 +50,9 @@ public class PunctuationProcessor {
     }
 
     public void release() {
+        if (tokenizerSessionManager != null) {
+            tokenizerSessionManager.close();
+        }
         if (sessionManager != null) {
             sessionManager.close();
         }

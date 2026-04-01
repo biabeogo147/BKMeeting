@@ -19,7 +19,18 @@ import java.util.Map;
 public class PunctuationInferenceEngineTest {
     @Test
     public void normalizeInputText_keepsLastWindowTokens() throws Exception {
-        PunctuationInferenceEngine engine = createEngine(new PostProcessConfig(true, 3, new PostProcessConfig.ModelConfig()));
+        PunctuationInferenceEngine engine = createEngine(
+                new PostProcessConfig(
+                        true,
+                        3,
+                        new PostProcessConfig.ModelConfig(
+                                "tourmii/vietnamese-punc-cap-denorm-v1",
+                                "models/punctuation/vpcd",
+                                "bundle_manifest.json",
+                                "models/punctuation/vpcd",
+                                true
+                        ))
+        );
 
         String result = engine.normalizeInputText("mot hai ba bon nam");
 
@@ -69,7 +80,7 @@ public class PunctuationInferenceEngineTest {
     private static PunctuationInferenceEngine createEngine(PostProcessConfig config,
                                                            PunctuationTokenizer tokenizer,
                                                            Map<String, NodeInfo> inputInfo,
-                                                           PunctuationInferenceEngine.SessionRunner runner) throws Exception {
+                                                           RunDelegate runner) throws Exception {
         return new PunctuationInferenceEngine(
                 config,
                 new FixedInputInfoRunner(inputInfo, runner),
@@ -86,10 +97,10 @@ public class PunctuationInferenceEngineTest {
 
     private static final class FixedInputInfoRunner implements PunctuationInferenceEngine.SessionRunner {
         private final Map<String, NodeInfo> inputInfo;
-        private final PunctuationInferenceEngine.SessionRunner delegate;
+        private final RunDelegate delegate;
 
         private FixedInputInfoRunner(Map<String, NodeInfo> inputInfo,
-                                     PunctuationInferenceEngine.SessionRunner delegate) {
+                                     RunDelegate delegate) {
             this.inputInfo = inputInfo;
             this.delegate = delegate;
         }
@@ -103,6 +114,10 @@ public class PunctuationInferenceEngineTest {
         public Object run(Map<String, long[][]> inputs) throws Exception {
             return delegate.run(inputs);
         }
+    }
+
+    private interface RunDelegate {
+        Object run(Map<String, long[][]> inputs) throws Exception;
     }
 
     private static final class NoopTokenizer implements PunctuationTokenizer {
@@ -142,4 +157,4 @@ public class PunctuationInferenceEngineTest {
         constructor.setAccessible(true);
         return constructor.newInstance(new long[]{1}, new String[]{""}, typeInt);
     }
-}
+}

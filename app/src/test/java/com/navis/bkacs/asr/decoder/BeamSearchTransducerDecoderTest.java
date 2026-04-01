@@ -86,7 +86,7 @@ public class BeamSearchTransducerDecoderTest {
 
     @Test
     public void decodeResult_constructor_nullTokens_becomesEmpty() {
-        BeamSearchTransducerDecoder.DecodeResult result = new BeamSearchTransducerDecoder.DecodeResult(null, 5, -1.0f);
+        BeamSearchTransducerDecoder.DecodeResult result = new BeamSearchTransducerDecoder.DecodeResult(null, null, 5, -1.0f);
 
         Assert.assertTrue(result.tokenIds.isEmpty());
         Assert.assertEquals(5, result.timeSteps);
@@ -96,7 +96,7 @@ public class BeamSearchTransducerDecoderTest {
     @Test
     public void decodeResult_constructor_preservesTokens() {
         List<Integer> tokens = Arrays.asList(1, 2, 3, 4, 5);
-        BeamSearchTransducerDecoder.DecodeResult result = new BeamSearchTransducerDecoder.DecodeResult(tokens, 10, -2.5f);
+        BeamSearchTransducerDecoder.DecodeResult result = new BeamSearchTransducerDecoder.DecodeResult(tokens, Collections.emptyList(), 10, -2.5f);
 
         Assert.assertEquals(tokens, result.tokenIds);
         Assert.assertEquals(10, result.timeSteps);

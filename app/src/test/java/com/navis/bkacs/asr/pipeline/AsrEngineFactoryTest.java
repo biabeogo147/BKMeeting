@@ -2,30 +2,24 @@ package com.navis.bkacs.asr.pipeline;
 
 import android.content.Context;
 
-import androidx.test.core.app.ApplicationProvider;
-
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
+import org.mockito.Mockito;
 
 /**
  * Unit tests for AsrEngineFactory.
- * Uses Robolectric to handle Android Context.
  */
-@RunWith(RobolectricTestRunner.class)
-@Config(sdk = 33)
 public class AsrEngineFactoryTest {
 
     private Context context;
 
     @Before
     public void setUp() {
-        context = ApplicationProvider.getApplicationContext();
+        context = Mockito.mock(Context.class);
+        Mockito.when(context.getApplicationContext()).thenReturn(context);
     }
 
     @Test
@@ -45,4 +39,4 @@ public class AsrEngineFactoryTest {
         Assert.assertNotNull(engine2);
         Assert.assertNotSame(engine1, engine2);
     }
-}
+}

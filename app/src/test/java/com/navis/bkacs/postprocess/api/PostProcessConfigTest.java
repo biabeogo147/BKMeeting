@@ -11,11 +11,10 @@ public class PostProcessConfigTest {
         Assert.assertTrue(config.enabled);
         Assert.assertEquals(24, config.windowTokenCount);
         Assert.assertEquals("tourmii/vietnamese-punc-cap-denorm-v1", config.model.modelName);
-        Assert.assertEquals("vietnamese-punc-cap-denorm-v1", config.model.assetsModelDir);
-        Assert.assertEquals("onnx/model.fp32.onnx", config.model.modelFileName);
-        Assert.assertEquals("sentencepiece.bpe.model", config.model.tokenizerFileName);
-        Assert.assertEquals("config.json", config.model.configFileName);
-        Assert.assertEquals("models/punctuation/vietnamese-punc-cap-denorm-v1", config.model.localModelSubdir);
+        Assert.assertEquals("models/punctuation/vpcd", config.model.assetsBundleDir);
+        Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);
+        Assert.assertEquals("models/punctuation/vpcd", config.model.localModelSubdir);
+        Assert.assertFalse(config.model.isRealtime);
     }
 
     @Test
@@ -25,21 +24,19 @@ public class PostProcessConfigTest {
                 12,
                 new PostProcessConfig.ModelConfig(
                         "punc/model",
-                        "punctuation/punc",
-                        "punc.onnx",
-                        "tok.json",
-                        "cfg.json",
-                        "models/punctuation/punc"
+                        "models/punctuation/punc",
+                        "bundle_manifest.json",
+                        "models/punctuation/punc",
+                        true
                 )
         );
 
         Assert.assertFalse(config.enabled);
         Assert.assertEquals(12, config.windowTokenCount);
         Assert.assertEquals("punc/model", config.model.modelName);
-        Assert.assertEquals("punctuation/punc", config.model.assetsModelDir);
-        Assert.assertEquals("punc.onnx", config.model.modelFileName);
-        Assert.assertEquals("tok.json", config.model.tokenizerFileName);
-        Assert.assertEquals("cfg.json", config.model.configFileName);
+        Assert.assertEquals("models/punctuation/punc", config.model.assetsBundleDir);
+        Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);
         Assert.assertEquals("models/punctuation/punc", config.model.localModelSubdir);
+        Assert.assertTrue(config.model.isRealtime);
     }
 }

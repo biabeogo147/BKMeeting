@@ -6,6 +6,8 @@ android {
     namespace = "com.navis.bkacs"
     compileSdk = 36
 
+    assetPacks += listOf(":modelassets")
+
     defaultConfig {
         applicationId = "com.navis.bkacs"
         minSdk = 33
@@ -22,9 +24,21 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
+    androidResources {
+        ignoreAssetsPatterns += "<dir>vietnamese-punc-cap-denorm-v1"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    testOptions {
+        unitTests.all {
+            it.jvmArgs("-Dnet.bytebuddy.experimental=true")
+        }
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -35,6 +49,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.4")
     implementation("androidx.lifecycle:lifecycle-livedata:2.8.4")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    implementation("com.microsoft.onnxruntime:onnxruntime-extensions-android:0.13.0")
     implementation("com.github.gkonovalov.android-vad:webrtc:2.0.10")
     implementation("com.google.android.material:material:1.10.0")
     implementation("be.tarsos.dsp:core:2.5")

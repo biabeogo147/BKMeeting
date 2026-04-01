@@ -23,3 +23,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "BKMeeting"
 include(":app")
+include(":modelassets")
