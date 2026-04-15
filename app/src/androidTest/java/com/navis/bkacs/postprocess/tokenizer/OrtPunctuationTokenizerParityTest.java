@@ -6,7 +6,7 @@ import android.content.res.AssetManager;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.navis.bkacs.postprocess.bundle.PunctuationBundleManifest;
+import com.navis.bkacs.modelbundle.ModelBundleManifest;
 import com.navis.bkacs.postprocess.storage.PunctuationModelPathResolver;
 
 import org.json.JSONArray;
@@ -42,7 +42,7 @@ public class OrtPunctuationTokenizerParityTest {
     private File runtimeDir;
     private OrtTokenizerSessionManager sessionManager;
     private OrtPunctuationTokenizer tokenizer;
-    private PunctuationBundleManifest manifest;
+    private ModelBundleManifest manifest;
 
     @Before
     public void setUp() throws Exception {
@@ -58,23 +58,24 @@ public class OrtPunctuationTokenizerParityTest {
         copyFixtures(instrumentationContext.getAssets(), runtimeDir);
 
         String manifestPath = filePath("bundle_manifest.json");
-        manifest = PunctuationBundleManifest.fromPath(manifestPath);
+        manifest = ModelBundleManifest.fromPath(manifestPath);
 
         sessionManager = new OrtTokenizerSessionManager();
         sessionManager.load(new PunctuationModelPathResolver.ResolvedModelPaths(
                 manifestPath,
-                filePath(manifest.modelFile),
-                filePath(manifest.tokenizerEncodeFile),
-                filePath(manifest.tokenizerDecodeFile),
-                filePath(manifest.tokenizerToModelIdMapFile),
-                filePath(manifest.modelToTokenizerIdMapFile)
+                manifest,
+                filePath(manifest.requireArtifact("model")),
+                filePath(manifest.requireArtifact("tokenizer_encode")),
+                filePath(manifest.requireArtifact("tokenizer_decode")),
+                filePath(manifest.requireArtifact("tokenizer_to_model_id_map")),
+                filePath(manifest.requireArtifact("model_to_tokenizer_id_map"))
         ), null);
 
         tokenizer = new OrtPunctuationTokenizer(
                 manifest,
                 sessionManager,
-                filePath(manifest.tokenizerToModelIdMapFile),
-                filePath(manifest.modelToTokenizerIdMapFile)
+                filePath(manifest.requireArtifact("tokenizer_to_model_id_map")),
+                filePath(manifest.requireArtifact("model_to_tokenizer_id_map"))
         );
     }
 
@@ -93,7 +94,7 @@ public class OrtPunctuationTokenizerParityTest {
         Assert.assertFalse("golden sample set must not be empty", samples.isEmpty());
 
         for (GoldenSample sample : samples) {
-            long[] actual = tokenizer.encode(sample.rawText, manifest.maxSourceLength);
+            long[] actual = tokenizer.encode(sample.rawText, manifest.metadataInt("max_source_length", 1024));
             Assert.assertArrayEquals("raw_text=" + sample.rawText, sample.inputIds, actual);
         }
     }

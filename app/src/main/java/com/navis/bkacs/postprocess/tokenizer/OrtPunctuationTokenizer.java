@@ -3,7 +3,7 @@ package com.navis.bkacs.postprocess.tokenizer;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtSession;
 
-import com.navis.bkacs.postprocess.bundle.PunctuationBundleManifest;
+import com.navis.bkacs.modelbundle.ModelBundleManifest;
 
 import org.json.JSONArray;
 
@@ -11,6 +11,7 @@ import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 
@@ -20,12 +21,16 @@ public final class OrtPunctuationTokenizer implements PunctuationTokenizer {
         String decode(long[] tokenizerIds) throws Exception;
     }
 
-    private final PunctuationBundleManifest manifest;
+    private final int padTokenId;
+    private final int eosTokenId;
+    private final int decoderStartTokenId;
+    private final int maxSourceLength;
+    private final String inputTextCase;
     private final int[] tokenizerToModelIdMap;
     private final int[] modelToTokenizerIdMap;
     private final SessionRunner sessionRunner;
 
-    public OrtPunctuationTokenizer(PunctuationBundleManifest manifest,
+    public OrtPunctuationTokenizer(ModelBundleManifest manifest,
                                    OrtTokenizerSessionManager sessionManager,
                                    String tokenizerToModelIdMapPath,
                                    String modelToTokenizerIdMapPath) throws Exception {
@@ -37,11 +42,15 @@ public final class OrtPunctuationTokenizer implements PunctuationTokenizer {
         );
     }
 
-    OrtPunctuationTokenizer(PunctuationBundleManifest manifest,
+    OrtPunctuationTokenizer(ModelBundleManifest manifest,
                             int[] tokenizerToModelIdMap,
                             int[] modelToTokenizerIdMap,
                             SessionRunner sessionRunner) {
-        this.manifest = manifest;
+        this.padTokenId = manifest == null ? 1 : manifest.metadataInt("pad_token_id", 1);
+        this.eosTokenId = manifest == null ? 2 : manifest.metadataInt("eos_token_id", 2);
+        this.decoderStartTokenId = manifest == null ? 2 : manifest.metadataInt("decoder_start_token_id", 2);
+        this.maxSourceLength = manifest == null ? 1024 : manifest.metadataInt("max_source_length", 1024);
+        this.inputTextCase = manifest == null ? "" : manifest.metadataString("input_text_case", "");
         this.tokenizerToModelIdMap = tokenizerToModelIdMap;
         this.modelToTokenizerIdMap = modelToTokenizerIdMap;
         this.sessionRunner = sessionRunner;
@@ -49,18 +58,18 @@ public final class OrtPunctuationTokenizer implements PunctuationTokenizer {
 
     @Override
     public long[] encode(String text, int maxLength) {
-        String normalized = text == null ? "" : text.trim();
+        String normalized = normalizeInputText(text);
         if (normalized.isEmpty()) {
-            return new long[]{manifest.eosTokenId};
+            return new long[]{eosTokenId};
         }
 
         try {
             int[] tokenizerIds = sessionRunner.encode(normalized);
             if (tokenizerIds.length == 0) {
-                return new long[]{manifest.eosTokenId};
+                return new long[]{eosTokenId};
             }
 
-            int effectiveMaxLength = Math.max(1, Math.min(maxLength, manifest.maxSourceLength));
+            int effectiveMaxLength = Math.max(1, Math.min(maxLength, maxSourceLength));
             int outputLength = Math.min(tokenizerIds.length, effectiveMaxLength);
             long[] modelIds = new long[outputLength];
             for (int index = 0; index < outputLength; index++) {
@@ -70,11 +79,11 @@ public final class OrtPunctuationTokenizer implements PunctuationTokenizer {
                         : 3;
             }
             if (tokenizerIds.length > outputLength) {
-                modelIds[outputLength - 1] = manifest.eosTokenId;
+                modelIds[outputLength - 1] = eosTokenId;
             }
             return modelIds;
         } catch (Exception e) {
-            return new long[]{manifest.eosTokenId};
+            return new long[]{eosTokenId};
         }
     }
 
@@ -102,22 +111,33 @@ public final class OrtPunctuationTokenizer implements PunctuationTokenizer {
 
     @Override
     public int getPadTokenId() {
-        return manifest.padTokenId;
+        return padTokenId;
     }
 
     @Override
     public int getEosTokenId() {
-        return manifest.eosTokenId;
+        return eosTokenId;
     }
 
     @Override
     public int getDecoderStartTokenId() {
-        return manifest.decoderStartTokenId;
+        return decoderStartTokenId;
     }
 
     @Override
     public int getMaxSourceLength() {
-        return manifest.maxSourceLength;
+        return maxSourceLength;
+    }
+
+    private String normalizeInputText(String text) {
+        String normalized = text == null ? "" : text.trim();
+        if (normalized.isEmpty()) {
+            return "";
+        }
+        if ("lower".equalsIgnoreCase(inputTextCase)) {
+            return normalized.toLowerCase(Locale.ROOT);
+        }
+        return normalized;
     }
 
     private static int[] readIdMapFile(String path) throws Exception {

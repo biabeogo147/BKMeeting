@@ -30,9 +30,9 @@ public class StreamingInferenceEngineJavaTest {
     @Test
     public void decodePartial_returnsModelNotReady_whenModelUnavailable() throws OrtException, IOException {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
-                null,
                 inferenceConfig,
                 modelConfig,
+                null,
                 false,
                 sessionManager
         );
@@ -47,9 +47,9 @@ public class StreamingInferenceEngineJavaTest {
     @Test
     public void finalizeSegment_returnsModelNotReady_whenModelUnavailable() throws OrtException, IOException {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
-                null,
                 inferenceConfig,
                 modelConfig,
+                null,
                 false,
                 sessionManager
         );
@@ -64,9 +64,9 @@ public class StreamingInferenceEngineJavaTest {
     @Test
     public void acceptAudioChunk_buffersSamples() throws OrtException, IOException {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
-                null,
                 inferenceConfig,
                 modelConfig,
+                null,
                 false,
                 sessionManager
         );
@@ -84,9 +84,9 @@ public class StreamingInferenceEngineJavaTest {
     @Test
     public void resetSegment_clearsBuffers() throws OrtException, IOException {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
-                null,
                 inferenceConfig,
                 modelConfig,
+                null,
                 false,
                 sessionManager
         );
@@ -103,9 +103,9 @@ public class StreamingInferenceEngineJavaTest {
     @Test
     public void decodePartial_returnsEmptyWhenNoFeatures() throws OrtException, IOException {
         StreamingInferenceEngine engine = new StreamingInferenceEngine(
-                null,
                 inferenceConfig,
                 modelConfig,
+                null,
                 false,
                 sessionManager
         );
@@ -115,4 +115,4 @@ public class StreamingInferenceEngineJavaTest {
         Assert.assertEquals("Model not ready", result.rawText);
         Assert.assertTrue(result.tokens.isEmpty());
     }
-}
+}

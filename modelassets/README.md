@@ -1,38 +1,34 @@
 # modelassets
 
-`modelassets` is the install-time Play Asset Delivery pack for model files that must ship inside the Android App Bundle.
+`modelassets` is the install-time Play Asset Delivery pack that ships the ONNX models bundled inside the APK/AAB flow used by BKMeeting.
 
-## Current runtime contract
+## Active runtime contract
 
-The Android app currently consumes two different asset styles:
-
-- `models/punctuation/vpcd`
-  - shared Python bundle layout
-  - must include `bundle_manifest.json`
-  - consumed by:
-    - `postprocess.catalog.PunctuationModelCatalog`
-    - `postprocess.storage.PunctuationModelPathResolver`
-    - `postprocess.bundle.PunctuationBundleAssetResolver`
-- `models/asr/<model>/<variant>`
-  - raw ASR component files
-  - no `bundle_manifest.json` yet
-  - consumed by:
-    - `asr.catalog.AsrModelCatalog`
-- `models/asr/zipformer/bundle-fp32`
-  - shared Python bundle layout staged for the future ASR bundle migration
-  - includes `bundle_manifest.json`
-  - not consumed by the checked-in Android runtime yet
-
-## Current namespaces
+The Android app now uses one shared manifest-driven bundle contract for:
 
 - `models/punctuation/vpcd`
-- `models/asr/zipformer/bundle-fp32`
 - `models/asr/zipformer/fp32`
-- `models/asr/zipformer/int8`
+- `models/asr/zipformer/qnn_u16u8`
+
+Each bundle is expected to contain:
+
+- `bundle_manifest.json`
+- runtime artifacts declared under `artifacts`
+- optional test fixtures declared under `fixtures`
+
+The shared Android runtime reads those bundles through `com.navis.bkacs.modelbundle`.
+
+## Canonical namespaces
+
+- `models/punctuation/vpcd`
+- `models/asr/zipformer/fp32`
+- `models/asr/zipformer/qnn_u16u8`
 - `models/asr/vietasr-finetune/fp32`
 - `models/asr/vietasr-finetune/int8`
 
-## What belongs in each folder
+`zipformer/bundle-fp32` and `zipformer/int8` are no longer active namespaces in this repo.
+
+## Folder contents
 
 ### `models/punctuation/vpcd`
 
@@ -46,18 +42,7 @@ Expected files:
 - `tokenizer.from_model_id_map.json`
 - `golden_samples.jsonl`
 
-### `models/asr/zipformer/<variant>`
-
-Expected files:
-
-- `encoder-*.onnx`
-- `decoder-*.onnx`
-- `joiner-*.onnx`
-- `tokens.txt`
-
-The current ASR Java runtime still opens those four files directly. It does not read a Python bundle manifest yet.
-
-### `models/asr/zipformer/bundle-fp32`
+### `models/asr/zipformer/fp32`
 
 Expected files:
 
@@ -69,14 +54,41 @@ Expected files:
 - `sample_manifest.jsonl`
 - `expected_outputs.jsonl`
 
-This folder is a staged Python-exported bundle for future Android migration work. The current Java ASR runtime does not read it yet.
+This is the default Android acoustic model path.
 
-## Canonical punctuation handoff from `python-model-test`
+### `models/asr/zipformer/qnn_u16u8`
 
-From `python-model-test/`, export the bundle:
+Expected files:
+
+- `bundle_manifest.json`
+- `encoder.onnx`
+- `decoder.onnx`
+- `joiner.onnx`
+- `tokens.txt`
+- `sample_manifest.jsonl`
+- `expected_outputs.jsonl`
+
+This is a staged bundle-backed option for future QNN/NPU work. It is packaged and selectable, but it is not the default Android runtime.
+
+### `models/asr/vietasr-finetune/<variant>`
+
+`vietasr-finetune` is still packaged in the legacy raw layout:
+
+- `encoder*.onnx`
+- `decoder*.onnx`
+- `joiner*.onnx`
+- `tokens.txt`
+
+The current Java runtime still supports that raw fallback path for this model family only.
+
+## Export and sync from `python-model-test`
+
+### Punctuation bundle
+
+Export from `python-model-test`:
 
 ```bash
-python -m export.model_bundle \
+python -m src.export.model_bundle \
   --project vpcd \
   --model-dir assets/vietnamese-punc-cap-denorm-v1 \
   --output-dir build/model_bundle/vpcd/vpcd_balanced \
@@ -84,92 +96,83 @@ python -m export.model_bundle \
   --model-variant vpcd_balanced
 ```
 
-Optional but recommended checks before copying:
+Verify:
 
 ```bash
-python -m verify.model_bundle \
+python -m src.verify.model_bundle \
   --project vpcd \
   --model-dir assets/vietnamese-punc-cap-denorm-v1 \
   --bundle-dir build/model_bundle/vpcd/vpcd_balanced
-
-python -m test.test_punctuation_model_onnx \
-  --bundle-manifest build/model_bundle/vpcd/vpcd_balanced/bundle_manifest.json \
-  --text "hom nay la buoi nham chuc cua toi phuoc thanh"
 ```
 
-Then sync the exported bundle into Android:
+Sync into Android:
 
 ```bash
 cp -R ../python-model-test/build/model_bundle/vpcd/vpcd_balanced/. \
   modelassets/src/main/assets/models/punctuation/vpcd/
 ```
 
-After that, the app reads:
+### Zipformer FP32 bundle
 
-- asset manifest path: `models/punctuation/vpcd/bundle_manifest.json`
-- asset bundle dir: `models/punctuation/vpcd`
-- local extracted cache dir: `models/punctuation/vpcd`
-
-## Current ASR handoff
-
-For ASR, the app is not on the shared bundle contract yet.
-
-That means:
-
-- Python `export.model_bundle --project zipformer` is useful for verification and research workflows
-- Android deployment still uses raw component files under `modelassets/src/main/assets/models/asr/...`
-- the current checked-in raw runtime paths remain:
-  - `models/asr/zipformer/fp32`
-  - `models/asr/zipformer/int8`
-- the staged shared bundle path is:
-  - `models/asr/zipformer/bundle-fp32`
-- if you update Zipformer for Android today, copy `encoder`, `decoder`, `joiner`, and `tokens.txt` into the chosen ASR variant folder
-
-### Export and stage a Zipformer bundle
-
-From `python-model-test/`:
+Export from `python-model-test`:
 
 ```bash
-python -m export.model_bundle \
+python -m src.export.model_bundle \
   --project zipformer \
   --model-dir assets/zipformer \
   --output-dir build/model_bundle/zipformer/bundle-fp32 \
-  --asset-namespace models/asr/zipformer/bundle-fp32 \
-  --model-variant bundle-fp32
+  --asset-namespace models/asr/zipformer/fp32 \
+  --model-variant fp32
+```
 
-python -m verify.model_bundle \
+Verify:
+
+```bash
+python -m src.verify.model_bundle \
   --project zipformer \
   --model-dir assets/zipformer \
   --bundle-dir build/model_bundle/zipformer/bundle-fp32
 ```
 
-Then stage the verified bundle into `modelassets`:
+Sync into Android:
 
 ```bash
 cp -R ../python-model-test/build/model_bundle/zipformer/bundle-fp32/. \
-  modelassets/src/main/assets/models/asr/zipformer/bundle-fp32/
+  modelassets/src/main/assets/models/asr/zipformer/fp32/
 ```
 
-## Build and test after syncing assets
+### Zipformer QNN bundle
 
-### Build a local debug APK
+After the Python quantize/export flow produces `build/zipformer`, sync the bundle files into Android:
 
 ```bash
-./gradlew :app:assembleDebug --no-daemon
+mkdir -p modelassets/src/main/assets/models/asr/zipformer/qnn_u16u8
+cp ../python-model-test/build/zipformer/{bundle_manifest.json,encoder.onnx,decoder.onnx,joiner.onnx,tokens.txt,sample_manifest.jsonl,expected_outputs.jsonl} \
+  modelassets/src/main/assets/models/asr/zipformer/qnn_u16u8/
 ```
 
-### Run Android instrumentation tests
+## Build and verification
+
+Run from `bkmeeting`:
+
+```bash
+./gradlew :app:testDebugUnitTest --no-daemon
+```
 
 ```bash
 ./gradlew :app:connectedDebugAndroidTest --no-daemon
 ```
 
-### Build the app bundle
+```bash
+./gradlew :app:assembleDebug --no-daemon
+```
 
 ```bash
 ./gradlew :app:bundleDebug --no-daemon
 ```
 
-## Important note
+## Notes
 
-If a new punctuation bundle is exported with a different `asset_namespace`, update the Android catalog/config before copying the files. Right now the app expects the namespace to stay `models/punctuation/vpcd`.
+- Local debug tasks mirror `modelassets/src/main/assets` into the base debug APK so IDE and emulator runs can load the same `models/...` paths without bundletool.
+- Bundle tasks keep those files in the install-time asset pack only.
+- If a bundle namespace changes in Python, update the Android config/catalog before copying files into `modelassets`.

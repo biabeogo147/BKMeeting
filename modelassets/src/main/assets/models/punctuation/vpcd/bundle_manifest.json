@@ -21,6 +21,7 @@
     "eos_token_id": 2,
     "decoder_start_token_id": 2,
     "max_source_length": 1024,
-    "max_decode_length": 128
+    "max_decode_length": 128,
+    "input_text_case": "lower"
   }
 }

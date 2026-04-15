@@ -18,8 +18,11 @@ public class AsrConfigTest {
         Assert.assertEquals(200, config.inference.emitPartialIntervalMs);
         Assert.assertEquals(80, config.inference.maxBufferedChunks);
         Assert.assertEquals("zipformer/fp32", config.model.modelName);
-        Assert.assertEquals("models/asr/zipformer/fp32", config.model.assetsModelDir);
+        Assert.assertEquals("models/asr/zipformer/fp32", config.model.assetsBundleDir);
+        Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);
         Assert.assertEquals("models/asr/zipformer/fp32", config.model.localModelSubdir);
+        Assert.assertTrue(config.model.isBundleBacked());
+        Assert.assertFalse(config.model.isLegacyAssetBacked());
         Assert.assertFalse(config.preprocess.enableAec);
         Assert.assertFalse(config.preprocess.enableNs);
         Assert.assertFalse(config.preprocess.enableAgc);
@@ -43,6 +46,8 @@ public class AsrConfigTest {
         Assert.assertEquals("custom/model", config.model.modelName);
         Assert.assertEquals("models/asr/custom/fp32", config.model.assetsModelDir);
         Assert.assertEquals("models/asr/custom/fp32", config.model.localModelSubdir);
+        Assert.assertFalse(config.model.isBundleBacked());
+        Assert.assertTrue(config.model.isLegacyAssetBacked());
         Assert.assertTrue(config.preprocess.enableAec);
         Assert.assertTrue(config.preprocess.enableNs);
         Assert.assertTrue(config.preprocess.enableAgc);

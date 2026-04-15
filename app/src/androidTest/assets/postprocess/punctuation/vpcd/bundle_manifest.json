@@ -1,17 +1,27 @@
 {
   "bundle_version": 1,
+  "project": "vpcd",
+  "model_family": "bartpho-seq2seq",
   "model_name": "tourmii/vietnamese-punc-cap-denorm-v1",
   "model_variant": "vpcd_balanced",
   "asset_namespace": "models/punctuation/vpcd",
-  "model_file": "model.mobile.onnx",
-  "tokenizer_encode_file": "tokenizer.encode.onnx",
-  "tokenizer_decode_file": "tokenizer.decode.onnx",
-  "tokenizer_to_model_id_map_file": "tokenizer.to_model_id_map.json",
-  "model_to_tokenizer_id_map_file": "tokenizer.from_model_id_map.json",
-  "golden_samples_file": "golden_samples.jsonl",
-  "pad_token_id": 1,
-  "eos_token_id": 2,
-  "decoder_start_token_id": 2,
-  "max_source_length": 1024,
-  "max_decode_length": 128
+  "runtime_kind": "text_seq2seq",
+  "artifacts": {
+    "model": "model.mobile.onnx",
+    "tokenizer_encode": "tokenizer.encode.onnx",
+    "tokenizer_decode": "tokenizer.decode.onnx",
+    "tokenizer_to_model_id_map": "tokenizer.to_model_id_map.json",
+    "model_to_tokenizer_id_map": "tokenizer.from_model_id_map.json"
+  },
+  "fixtures": {
+    "golden_samples": "golden_samples.jsonl"
+  },
+  "metadata": {
+    "pad_token_id": 1,
+    "eos_token_id": 2,
+    "decoder_start_token_id": 2,
+    "max_source_length": 1024,
+    "max_decode_length": 128,
+    "input_text_case": "lower"
+  }
 }

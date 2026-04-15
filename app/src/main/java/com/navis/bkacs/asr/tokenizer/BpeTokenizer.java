@@ -1,8 +1,7 @@
 package com.navis.bkacs.asr.tokenizer;
 
-import android.content.Context;
-
 import java.io.BufferedReader;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -40,17 +39,17 @@ public class BpeTokenizer {
     }
 
     /**
-     * Load tokenizer vocabulary from tokens.txt.
+     * Load tokenizer vocabulary from a staged tokens.txt file.
      * Format: one token per line, ID = line index (0-based)
-     * @param context Android context
-     * @param assetPath Path to tokens.txt in assets (e.g., "models/asr/zipformer/fp32/tokens.txt")
-     * @return Initialized BpeTokenizer
-     * @throws IOException if loading fails
      */
-    public static BpeTokenizer loadFromAssets(Context context, String assetPath) throws IOException {
-        try (InputStream is = context.getAssets().open(assetPath);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+    public static BpeTokenizer loadFromFile(String filePath) throws IOException {
+        try (InputStream is = new FileInputStream(filePath)) {
+            return loadFromStream(is);
+        }
+    }
 
+    private static BpeTokenizer loadFromStream(InputStream inputStream) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
             Map<String, Integer> tokenToId = new HashMap<>();
             Map<String, String> merges = new HashMap<>();
 
@@ -63,7 +62,6 @@ public class BpeTokenizer {
                     continue;
                 }
 
-                // Format: token_string (ID is implicit by line order)
                 tokenToId.put(line, id);
                 id++;
             }

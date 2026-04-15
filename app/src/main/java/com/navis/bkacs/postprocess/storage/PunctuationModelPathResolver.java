@@ -1,134 +1,59 @@
 package com.navis.bkacs.postprocess.storage;
 
 import android.content.Context;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
 
+import com.navis.bkacs.modelbundle.ModelBundleAssetResolver;
+import com.navis.bkacs.modelbundle.ModelBundleConfig;
+import com.navis.bkacs.modelbundle.ModelBundleManifest;
+import com.navis.bkacs.modelbundle.ModelBundlePaths;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
-import com.navis.bkacs.postprocess.bundle.PunctuationBundleAssetResolver;
-
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.nio.charset.StandardCharsets;
 
 public class PunctuationModelPathResolver {
-    private static final String STAMP_FILE_NAME = ".asset_stamp";
-
-    private final Context context;
     private final PostProcessConfig.ModelConfig modelConfig;
+    private final BundleResolver bundleResolver;
 
     public PunctuationModelPathResolver(Context context, PostProcessConfig.ModelConfig modelConfig) {
-        this.context = context.getApplicationContext();
+        this(
+                modelConfig,
+                createBundleResolver(context, modelConfig)
+        );
+    }
+
+    PunctuationModelPathResolver(PostProcessConfig.ModelConfig modelConfig, BundleResolver bundleResolver) {
         this.modelConfig = modelConfig;
+        this.bundleResolver = bundleResolver;
     }
 
     public ResolvedModelPaths resolveModelPaths() throws Exception {
         if (modelConfig == null) {
             throw new IOException("Punctuation model config is missing");
         }
-
-        File localDir = new File(context.getFilesDir(), modelConfig.localModelSubdir);
-        if (!localDir.exists() && !localDir.mkdirs()) {
-            throw new IOException("Cannot create punctuation local dir: " + localDir.getAbsolutePath());
+        if (bundleResolver == null) {
+            throw new IOException("Punctuation bundle resolver is missing");
         }
-
-        synchronizeAssetCache(localDir);
-
-        PunctuationBundleAssetResolver.ResolvedBundlePaths bundlePaths =
-                new PunctuationBundleAssetResolver(context, modelConfig).resolveBundlePaths(localDir);
-
-        return new ResolvedModelPaths(
-                bundlePaths.manifestPath,
-                bundlePaths.modelPath,
-                bundlePaths.tokenizerEncodePath,
-                bundlePaths.tokenizerDecodePath,
-                bundlePaths.tokenizerToModelIdMapPath,
-                bundlePaths.modelToTokenizerIdMapPath
-        );
+        return ResolvedModelPaths.fromBundlePaths(bundleResolver.resolve());
     }
 
-    private void synchronizeAssetCache(File localDir) throws IOException {
-        String expectedStamp = buildInstallStamp(resolvePackageLastUpdateTime(context), modelConfig);
-        File stampFile = new File(localDir, STAMP_FILE_NAME);
-        String cachedStamp = readStamp(stampFile);
-        if (expectedStamp.equals(cachedStamp)) {
-            return;
-        }
-
-        clearDirectory(localDir);
-        writeStamp(stampFile, expectedStamp);
-    }
-
-    public static String buildInstallStamp(long packageLastUpdateTime, PostProcessConfig.ModelConfig modelConfig) {
-        return packageLastUpdateTime
-                + "|"
-                + modelConfig.modelName
-                + "|"
-                + modelConfig.assetsBundleDir
-                + "|"
-                + modelConfig.bundleManifestFileName
-                + "|"
-                + modelConfig.localModelSubdir;
-    }
-
-    private static long resolvePackageLastUpdateTime(Context context) {
-        try {
-            PackageManager packageManager = context.getPackageManager();
-            PackageInfo packageInfo = packageManager.getPackageInfo(context.getPackageName(), 0);
-            return packageInfo.lastUpdateTime;
-        } catch (PackageManager.NameNotFoundException e) {
-            return 0L;
-        }
-    }
-
-    private static void clearDirectory(File directory) {
-        File[] children = directory.listFiles();
-        if (children == null) {
-            return;
-        }
-        for (File child : children) {
-            deleteRecursively(child);
-        }
-    }
-
-    private static void deleteRecursively(File file) {
-        if (file.isDirectory()) {
-            File[] children = file.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    deleteRecursively(child);
-                }
-            }
-        }
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
-    }
-
-    private static String readStamp(File stampFile) throws IOException {
-        if (!stampFile.exists()) {
+    private static BundleResolver createBundleResolver(Context context, PostProcessConfig.ModelConfig modelConfig) {
+        Context appContext = context == null ? null : context.getApplicationContext();
+        if (appContext == null || modelConfig == null) {
             return null;
         }
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(new FileInputStream(stampFile), StandardCharsets.UTF_8))) {
-            return reader.readLine();
-        }
-    }
 
-    private static void writeStamp(File stampFile, String stamp) throws IOException {
-        try (BufferedWriter writer = new BufferedWriter(
-                new OutputStreamWriter(new FileOutputStream(stampFile), StandardCharsets.UTF_8))) {
-            writer.write(stamp);
-        }
+        ModelBundleConfig bundleConfig = new ModelBundleConfig(
+                modelConfig.modelName,
+                modelConfig.assetsBundleDir,
+                modelConfig.bundleManifestFileName,
+                modelConfig.localModelSubdir
+        );
+        ModelBundleAssetResolver assetResolver = new ModelBundleAssetResolver(appContext, bundleConfig);
+        return assetResolver::resolve;
     }
 
     public static final class ResolvedModelPaths {
         public final String bundleManifestPath;
+        public final ModelBundleManifest bundleManifest;
         public final String modelPath;
         public final String tokenizerEncodePath;
         public final String tokenizerDecodePath;
@@ -137,6 +62,7 @@ public class PunctuationModelPathResolver {
 
         public ResolvedModelPaths(
                 String bundleManifestPath,
+                ModelBundleManifest bundleManifest,
                 String modelPath,
                 String tokenizerEncodePath,
                 String tokenizerDecodePath,
@@ -144,11 +70,32 @@ public class PunctuationModelPathResolver {
                 String modelToTokenizerIdMapPath
         ) {
             this.bundleManifestPath = bundleManifestPath;
+            this.bundleManifest = bundleManifest;
             this.modelPath = modelPath;
             this.tokenizerEncodePath = tokenizerEncodePath;
             this.tokenizerDecodePath = tokenizerDecodePath;
             this.tokenizerToModelIdMapPath = tokenizerToModelIdMapPath;
             this.modelToTokenizerIdMapPath = modelToTokenizerIdMapPath;
         }
+
+        static ResolvedModelPaths fromBundlePaths(ModelBundlePaths bundlePaths) {
+            if (bundlePaths == null) {
+                throw new IllegalArgumentException("Resolved bundle paths are missing");
+            }
+
+            return new ResolvedModelPaths(
+                    bundlePaths.manifestPath,
+                    bundlePaths.manifest,
+                    bundlePaths.requireArtifactPath("model"),
+                    bundlePaths.requireArtifactPath("tokenizer_encode"),
+                    bundlePaths.requireArtifactPath("tokenizer_decode"),
+                    bundlePaths.requireArtifactPath("tokenizer_to_model_id_map"),
+                    bundlePaths.requireArtifactPath("model_to_tokenizer_id_map")
+            );
+        }
+    }
+
+    interface BundleResolver {
+        ModelBundlePaths resolve() throws Exception;
     }
 }

@@ -4,7 +4,6 @@ import android.content.Context;
 
 import com.navis.bkacs.asr.model.DecodedTokensResult;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
-import com.navis.bkacs.postprocess.bundle.PunctuationBundleManifest;
 import com.navis.bkacs.postprocess.model.PunctuationInferenceEngine;
 import com.navis.bkacs.postprocess.model.PunctuationOnnxSessionManager;
 import com.navis.bkacs.postprocess.storage.PunctuationModelPathResolver;
@@ -25,7 +24,6 @@ public class PunctuationProcessor {
                 config == null ? null : config.model
         );
         PunctuationModelPathResolver.ResolvedModelPaths paths = pathResolver.resolveModelPaths();
-        PunctuationBundleManifest manifest = PunctuationBundleManifest.fromPath(paths.bundleManifestPath);
 
         sessionManager.load(paths);
         tokenizerSessionManager.load(paths, sessionManager.getEnvironment());
@@ -34,7 +32,7 @@ public class PunctuationProcessor {
                 config,
                 sessionManager,
                 new OrtPunctuationTokenizer(
-                        manifest,
+                        paths.bundleManifest,
                         tokenizerSessionManager,
                         paths.tokenizerToModelIdMapPath,
                         paths.modelToTokenizerIdMapPath

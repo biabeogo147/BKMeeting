@@ -70,6 +70,7 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-extensions-android:0.13.0")
     implementation("com.github.gkonovalov.android-vad:webrtc:2.0.10")
     implementation("com.google.android.material:material:1.10.0")
+    implementation("com.google.code.gson:gson:2.10.1")
     implementation("be.tarsos.dsp:core:2.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:4.11.0")

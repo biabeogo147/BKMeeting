@@ -34,6 +34,7 @@ public class RecognitionSessionConfigTest {
         Assert.assertFalse(session.asr.pipeline.enableVad);
         Assert.assertEquals("test/asr", session.asr.model.modelName);
         Assert.assertEquals("models/asr/test/fp32", session.asr.model.assetsModelDir);
+        Assert.assertTrue(session.asr.model.isLegacyAssetBacked());
         Assert.assertFalse(session.postProcess.enabled);
         Assert.assertEquals(12, session.postProcess.windowTokenCount);
         Assert.assertEquals("test/punc", session.postProcess.model.modelName);
@@ -44,7 +45,8 @@ public class RecognitionSessionConfigTest {
         RecognitionSessionConfig session = new RecognitionSessionConfig(null, null);
 
         Assert.assertEquals("zipformer/fp32", session.asr.model.modelName);
-        Assert.assertEquals("models/asr/zipformer/fp32", session.asr.model.assetsModelDir);
+        Assert.assertEquals("models/asr/zipformer/fp32", session.asr.model.assetsBundleDir);
+        Assert.assertTrue(session.asr.model.isBundleBacked());
         Assert.assertTrue(session.postProcess.enabled);
         Assert.assertEquals(24, session.postProcess.windowTokenCount);
     }

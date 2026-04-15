@@ -1,12 +1,15 @@
 package com.navis.bkacs.postprocess.tokenizer;
 
-import com.navis.bkacs.postprocess.bundle.PunctuationBundleManifest;
+import com.google.gson.JsonObject;
+import com.navis.bkacs.modelbundle.ModelBundleManifest;
 
 import org.junit.Assert;
 import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class OrtPunctuationTokenizerTest {
     @Test
@@ -52,6 +55,21 @@ public class OrtPunctuationTokenizerTest {
     }
 
     @Test
+    public void encode_lowercasesInputWhenBundleRequestsIt() {
+        FakeSessionRunner runner = new FakeSessionRunner(new int[]{1, 2}, "");
+        OrtPunctuationTokenizer tokenizer = new OrtPunctuationTokenizer(
+                manifest("lower"),
+                new int[]{7, 11, 13},
+                new int[]{0, 1, 2},
+                runner
+        );
+
+        tokenizer.encode("CHAO CAC BAN", 8);
+
+        Assert.assertEquals("chao cac ban", runner.lastEncodeText);
+    }
+
+    @Test
     public void decode_mapsModelIdsBackToTokenizerIds() {
         int[] modelToTokenizer = new int[32];
         Arrays.fill(modelToTokenizer, 3);
@@ -85,17 +103,38 @@ public class OrtPunctuationTokenizerTest {
         Assert.assertEquals("", tokenizer.decode(Collections.emptyList()));
     }
 
-    private static PunctuationBundleManifest manifest() {
-        return new PunctuationBundleManifest(
-                "model.mobile.onnx",
-                "tokenizer.encode.onnx",
-                "tokenizer.decode.onnx",
-                "tokenizer.to_model_id_map.json",
-                "tokenizer.from_model_id_map.json",
+    private static ModelBundleManifest manifest() {
+        return manifest(null);
+    }
+
+    private static ModelBundleManifest manifest(String inputTextCase) {
+        JsonObject metadata = new JsonObject();
+        metadata.addProperty("pad_token_id", 1);
+        metadata.addProperty("eos_token_id", 2);
+        metadata.addProperty("decoder_start_token_id", 2);
+        metadata.addProperty("max_source_length", 4);
+        if (inputTextCase != null) {
+            metadata.addProperty("input_text_case", inputTextCase);
+        }
+
+        Map<String, String> artifacts = new LinkedHashMap<>();
+        artifacts.put("model", "model.mobile.onnx");
+        artifacts.put("tokenizer_encode", "tokenizer.encode.onnx");
+        artifacts.put("tokenizer_decode", "tokenizer.decode.onnx");
+        artifacts.put("tokenizer_to_model_id_map", "tokenizer.to_model_id_map.json");
+        artifacts.put("model_to_tokenizer_id_map", "tokenizer.from_model_id_map.json");
+
+        return new ModelBundleManifest(
                 1,
-                2,
-                2,
-                4
+                "vpcd",
+                "bartpho-seq2seq",
+                "tourmii/vietnamese-punc-cap-denorm-v1",
+                "vpcd_balanced",
+                "models/punctuation/vpcd",
+                "text_seq2seq",
+                artifacts,
+                new LinkedHashMap<>(),
+                metadata
         );
     }
 
@@ -103,6 +142,7 @@ public class OrtPunctuationTokenizerTest {
         private final int[] encodeIds;
         private final String decodeText;
         private long[] lastDecodeIds = new long[0];
+        private String lastEncodeText = "";
 
         private FakeSessionRunner(int[] encodeIds, String decodeText) {
             this.encodeIds = encodeIds;
@@ -111,6 +151,7 @@ public class OrtPunctuationTokenizerTest {
 
         @Override
         public int[] encode(String text) {
+            lastEncodeText = text;
             return encodeIds;
         }
 
@@ -120,4 +161,4 @@ public class OrtPunctuationTokenizerTest {
             return decodeText;
         }
     }
-}
+}

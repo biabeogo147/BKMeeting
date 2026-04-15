@@ -1,28 +1,76 @@
-# ASR Post-process Design
+# ASR And Post-process Design
 
-This file is kept as a short design index for the ASR + punctuation integration.
+This document is the short architecture index for the current Android ASR and punctuation runtime.
 
-## Current state
+## Runtime summary
 
-- ASR still owns the main recognition pipeline through `StreamingAsrOrchestrator`.
-- Acoustic models now live in `modelassets/src/main/assets/models/asr/...` under variant-specific namespaces.
-- The checked-in ASR runtime keeps only `encoder`, `decoder`, `joiner`, and `tokens.txt`; legacy `bpe.model` files are no longer part of the packaged model set.
-- Punctuation is now a separate runtime that loads a manifest-driven ONNX bundle.
-- The punctuation bundle is packaged from `modelassets/models/punctuation/vpcd`.
-- Android no longer relies on the handwritten dictionary tokenizer.
-- `app/src/main/baseassets` is now the only base-app asset source. Debug APK tasks can mirror `modelassets` into the base APK for local development, while `bundleDebug` keeps those assets in the asset pack only.
+- `StreamingAsrOrchestrator` still owns the top-level recognition pipeline.
+- `PunctuationRuntime` still owns punctuation post-processing.
+- Both punctuation and Zipformer now resolve bundle assets through the shared `com.navis.bkacs.modelbundle` layer.
+- `StreamingInferenceEngine` now loads `tokens.txt` from the resolved local model path, not directly from `assets/...`.
 
-## Runtime boundary
+## Shared bundle flow
 
-- ASR decoding produces `DecodedTokensResult`.
-- `ModelPathResolver` caches only the three ONNX graphs locally for ASR; token vocabulary is read from `tokens.txt` in the namespaced asset directory.
-- `PunctuationRuntime` decides whether post-processing is enabled and which bundle is active.
-- `PunctuationProcessor` loads the punctuation model and tokenizer sessions.
-- `PunctuationInferenceEngine` performs greedy generation.
-- The final text flows back into the ASR pipeline as the post-processed transcript.
+1. Python exports a bundle with `bundle_manifest.json`.
+2. `modelassets` packages that bundle under `models/...`.
+3. Android resolves the bundle through `ModelBundleAssetResolver`.
+4. Runtime artifacts are copied into `filesDir/<namespace>`.
+5. The app opens the staged local files from there.
 
-## Source of truth
+That flow is now shared by:
 
-- Python export contract: `python-model-test/android_bundle/README.md`
-- Android asset-pack packaging: `bkmeeting/modelassets/README.md`
-- Android runtime and end-to-end usage: `bkmeeting/docs/postprocess/README.md`
+- punctuation `models/punctuation/vpcd`
+- Zipformer FP32 `models/asr/zipformer/fp32`
+- Zipformer QNN candidate `models/asr/zipformer/qnn_u16u8`
+
+## ASR model split
+
+### Bundle-backed
+
+- `zipformer/fp32`
+- `zipformer/qnn_u16u8`
+
+These models use:
+
+- `bundle_manifest.json`
+- `encoder.onnx`
+- `decoder.onnx`
+- `joiner.onnx`
+- `tokens.txt`
+
+### Legacy raw fallback
+
+- `vietasr-finetune/fp32`
+- `vietasr-finetune/int8`
+
+These models still use the older raw asset layout for now.
+
+## Post-process split
+
+Punctuation uses the same shared bundle staging flow, but its runtime artifacts are:
+
+- `model.mobile.onnx`
+- `tokenizer.encode.onnx`
+- `tokenizer.decode.onnx`
+- `tokenizer.to_model_id_map.json`
+- `tokenizer.from_model_id_map.json`
+
+`OrtPunctuationTokenizer` reads tokenizer metadata such as `pad_token_id`, `eos_token_id`, and `max_source_length` from the shared bundle manifest metadata.
+
+## Debug vs bundle behavior
+
+- `assembleDebug`, `installDebug`, and instrumentation tasks mirror `modelassets` into the base debug APK so local development works directly from the IDE/emulator.
+- `bundleDebug` keeps the same model files in the install-time asset pack path.
+- The runtime paths stay consistent in both modes because the app always resolves through `models/...`.
+
+## Verification coverage
+
+- Unit tests cover the shared `modelbundle` core, punctuation bundle mapping, and ASR bundle mapping.
+- `OrtPunctuationTokenizerParityTest` verifies punctuation tokenizer parity on device.
+- `ZipformerBundleParityTest` verifies the bundle-backed Zipformer runtime on device using the stable Android golden-sample fixture subset.
+
+## Related docs
+
+- `bkmeeting/modelassets/README.md`
+- `bkmeeting/docs/postprocess/README.md`
+- `python-model-test/README.md`

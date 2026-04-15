@@ -1,3 +1,4 @@
+*.txt
 *.onnx
 local.properties
 
@@ -8,5 +9,4 @@ vietasr-finetune
 zipformer
 vietnamese-punc-cap-denorm-v1
 /.gradle-local/
-
-*.txt
+/.android-home/

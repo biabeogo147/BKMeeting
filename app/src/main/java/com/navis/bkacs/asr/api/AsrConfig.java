@@ -119,6 +119,8 @@ public class AsrConfig {
 
     public static class ModelConfig {
         public final String modelName;
+        public final String assetsBundleDir;
+        public final String bundleManifestFileName;
         public final String assetsModelDir;
         public final String encoderFileName;
         public final String decoderFileName;
@@ -130,11 +132,27 @@ public class AsrConfig {
             this(
                     "zipformer/fp32",
                     "models/asr/zipformer/fp32",
-                    "encoder-epoch-20-avg-10.onnx",
-                    "decoder-epoch-20-avg-10.onnx",
-                    "joiner-epoch-20-avg-10.onnx",
-                    "tokens.txt",
+                    "bundle_manifest.json",
                     "models/asr/zipformer/fp32"
+            );
+        }
+
+        public ModelConfig(
+                String modelName,
+                String assetsBundleDir,
+                String bundleManifestFileName,
+                String localModelSubdir
+        ) {
+            this(
+                    modelName,
+                    assetsBundleDir,
+                    bundleManifestFileName,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    localModelSubdir
             );
         }
 
@@ -147,13 +165,55 @@ public class AsrConfig {
                 String tokensFileName,
                 String localModelSubdir
         ) {
+            this(
+                    modelName,
+                    null,
+                    null,
+                    assetsModelDir,
+                    encoderFileName,
+                    decoderFileName,
+                    joinerFileName,
+                    tokensFileName,
+                    localModelSubdir
+            );
+        }
+
+        private ModelConfig(
+                String modelName,
+                String assetsBundleDir,
+                String bundleManifestFileName,
+                String assetsModelDir,
+                String encoderFileName,
+                String decoderFileName,
+                String joinerFileName,
+                String tokensFileName,
+                String localModelSubdir
+        ) {
             this.modelName = modelName;
+            this.assetsBundleDir = assetsBundleDir;
+            this.bundleManifestFileName = bundleManifestFileName;
             this.assetsModelDir = assetsModelDir;
             this.encoderFileName = encoderFileName;
             this.decoderFileName = decoderFileName;
             this.joinerFileName = joinerFileName;
             this.tokensFileName = tokensFileName;
             this.localModelSubdir = localModelSubdir;
+        }
+
+        public boolean isBundleBacked() {
+            return !isBlank(assetsBundleDir) && !isBlank(bundleManifestFileName);
+        }
+
+        public boolean isLegacyAssetBacked() {
+            return !isBlank(assetsModelDir)
+                    && !isBlank(encoderFileName)
+                    && !isBlank(decoderFileName)
+                    && !isBlank(joinerFileName)
+                    && !isBlank(tokensFileName);
+        }
+
+        private static boolean isBlank(String value) {
+            return value == null || value.trim().isEmpty();
         }
     }
 }

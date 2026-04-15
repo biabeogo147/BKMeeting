@@ -8,9 +8,8 @@ import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.LogMelFeatureExtractor;
 import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
+import com.navis.bkacs.asr.storage.ModelPathResolver;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
-
-import android.content.Context;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -38,9 +37,9 @@ public class StreamingInferenceEngine {
     private BeamSearchTransducerDecoder.DecodeResult lastPartialResult;
     
     public StreamingInferenceEngine(
-            Context context,
             AsrConfig.InferenceConfig config,
             AsrConfig.ModelConfig modelConfig,
+            ModelPathResolver.ResolvedModelPaths modelPaths,
             boolean modelReady,
             OnnxSessionManager sessionManager) throws OrtException, IOException {
         
@@ -65,9 +64,11 @@ public class StreamingInferenceEngine {
                     ioSpec,
                     BEAM_SIZE
             );
-            
-            String tokensPath = modelConfig.assetsModelDir + "/" + modelConfig.tokensFileName;
-            this.tokenizer = BpeTokenizer.loadFromAssets(context, tokensPath);
+
+            if (modelPaths == null || modelPaths.tokensPath == null || modelPaths.tokensPath.trim().isEmpty()) {
+                throw new IOException("Resolved tokens path is missing for model: " + modelConfig.modelName);
+            }
+            this.tokenizer = BpeTokenizer.loadFromFile(modelPaths.tokensPath);
         } else {
             this.decoder = null;
             this.tokenizer = null;

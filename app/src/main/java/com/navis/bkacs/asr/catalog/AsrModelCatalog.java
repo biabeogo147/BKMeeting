@@ -17,23 +17,17 @@ public final class AsrModelCatalog {
                         new AsrConfig.ModelConfig(
                                 "zipformer/fp32",
                                 "models/asr/zipformer/fp32",
-                                "encoder-epoch-20-avg-10.onnx",
-                                "decoder-epoch-20-avg-10.onnx",
-                                "joiner-epoch-20-avg-10.onnx",
-                                "tokens.txt",
+                                "bundle_manifest.json",
                                 "models/asr/zipformer/fp32"
                         )
                 ),
                 new ModelOption(
-                        "zipformer/int8",
+                        "zipformer/qnn_u16u8",
                         new AsrConfig.ModelConfig(
-                                "zipformer/int8",
-                                "models/asr/zipformer/int8",
-                                "encoder-epoch-20-avg-10.int8.onnx",
-                                "decoder-epoch-20-avg-10.int8.onnx",
-                                "joiner-epoch-20-avg-10.int8.onnx",
-                                "tokens.txt",
-                                "models/asr/zipformer/int8"
+                                "zipformer/qnn_u16u8",
+                                "models/asr/zipformer/qnn_u16u8",
+                                "bundle_manifest.json",
+                                "models/asr/zipformer/qnn_u16u8"
                         )
                 ),
                 new ModelOption(
