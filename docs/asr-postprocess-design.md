@@ -17,6 +17,8 @@ This document is the short architecture index for the current Android ASR and pu
 4. Runtime artifacts are copied into `filesDir/<namespace>`.
 5. The app opens the staged local files from there.
 
+For fixed-shape ASR bundles such as `zipformer/qnn_u16u8`, Android also treats the manifest as the source of truth for encoder shape metadata. `StreamingInferenceEngine` resolves `fixed_encoder_frames` from the bundle manifest, and `BeamSearchTransducerDecoder` pads encoder features to that frame count while still passing the real frame count through `x_lens`.
+
 That flow is now shared by:
 
 - punctuation `models/punctuation/vpcd`
@@ -37,6 +39,8 @@ These models use:
 - `decoder.onnx`
 - `joiner.onnx`
 - `tokens.txt`
+
+For quantized fixed-shape variants, the runtime must honor `metadata.fixed_encoder_frames` or the equivalent `metadata.fixed_input_shapes.encoder.x[1]` value from the manifest.
 
 ### Legacy raw fallback
 

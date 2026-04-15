@@ -30,6 +30,7 @@ public class BeamSearchTransducerDecoder {
     private final OrtSession joinerSession;
     private final OnnxModelInspector.ModelIoSpec ioSpec;
     private final int beamSize;
+    private final int fixedEncoderFrames;
     
     private float[][] encoderOutput; // [time][encoderDim]
     private int encoderOutputLen;
@@ -42,13 +43,15 @@ public class BeamSearchTransducerDecoder {
             OrtSession decoderSession,
             OrtSession joinerSession,
             OnnxModelInspector.ModelIoSpec ioSpec,
-            int beamSize) throws OrtException {
+            int beamSize,
+            int fixedEncoderFrames) throws OrtException {
         this.environment = environment;
         this.encoderSession = encoderSession;
         this.decoderSession = decoderSession;
         this.joinerSession = joinerSession;
         this.ioSpec = ioSpec;
         this.beamSize = beamSize > 0 ? beamSize : BEAM_SIZE_DEFAULT;
+        this.fixedEncoderFrames = fixedEncoderFrames;
         reset();
     }
     
@@ -62,17 +65,11 @@ public class BeamSearchTransducerDecoder {
             return;
         }
         
-        int numFrames = features.length;
-        int numBins = features[0].length;
-        
-        // Create input tensor [batch=1, time, mel_bins]
-        float[][][] reshapedFeatures = new float[1][numFrames][numBins];
-        reshapedFeatures[0] = features;
-        
-        OnnxTensor xTensor = OnnxTensor.createTensor(environment, reshapedFeatures);
-        
-        long[] xLensData = {numFrames};
-        OnnxTensor xLensTensor = OnnxTensor.createTensor(environment, xLensData);
+        ZipformerEncoderInputPreparer.PreparedEncoderInput preparedInput =
+                ZipformerEncoderInputPreparer.prepare(features, fixedEncoderFrames);
+
+        OnnxTensor xTensor = OnnxTensor.createTensor(environment, preparedInput.encoderInput);
+        OnnxTensor xLensTensor = OnnxTensor.createTensor(environment, preparedInput.xLens);
         
         // Run encoder
         Map<String, OnnxTensor> encoderInputs = new HashMap<>();

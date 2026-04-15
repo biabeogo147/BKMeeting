@@ -101,6 +101,51 @@ public class ZipformerBundleParityTest {
         }
     }
 
+    @Test
+    public void finalDecode_qnnBundle_matchesExpectedOutputForSample1() throws Exception {
+        AsrConfig.ModelConfig qnnModelConfig = new AsrConfig.ModelConfig(
+                "zipformer/qnn_u16u8",
+                "models/asr/zipformer/qnn_u16u8",
+                "bundle_manifest.json",
+                "models/asr/zipformer/qnn_u16u8"
+        );
+
+        ModelPathResolver.ResolvedModelPaths qnnResolvedPaths =
+                new ModelPathResolver(appContext, qnnModelConfig).resolveModelPaths();
+
+        OnnxSessionManager qnnSessionManager = new OnnxSessionManager();
+        try {
+            qnnSessionManager.load(qnnResolvedPaths, inferenceConfig);
+            StreamingInferenceEngine qnnInferenceEngine = new StreamingInferenceEngine(
+                    inferenceConfig,
+                    qnnModelConfig,
+                    qnnResolvedPaths,
+                    qnnSessionManager.isLoaded(),
+                    qnnSessionManager
+            );
+
+            List<AudioFrame> frames = SampleAudioFrameExtractor.extractFramesFromAsset(
+                    appContext,
+                    "speech/sample-1.mp3",
+                    qnnResolvedPaths.bundleManifest == null
+                            ? 16000
+                            : qnnResolvedPaths.bundleManifest.metadataInt("sample_rate", 16000),
+                    20
+            );
+            for (AudioFrame frame : frames) {
+                qnnInferenceEngine.acceptAudioChunk(frame);
+            }
+
+            DecodedTokensResult result = qnnInferenceEngine.finalizeSegment();
+            Assert.assertFalse(result.rawText, result.rawText.startsWith("Decode error:"));
+
+            String expected = normalizeDecodedText(readExpectedOutputs().get("sample-1"));
+            Assert.assertEquals(expected, normalizeDecodedText(result.rawText));
+        } finally {
+            qnnSessionManager.close();
+        }
+    }
+
     private List<SampleSpec> readSampleManifest() throws Exception {
         List<SampleSpec> samples = new ArrayList<>();
         try (InputStream inputStream = instrumentationAssets.open(FIXTURE_ASSET_DIR + "/sample_manifest.jsonl");

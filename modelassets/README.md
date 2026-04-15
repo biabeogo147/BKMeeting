@@ -70,6 +70,8 @@ Expected files:
 
 This is a staged bundle-backed option for future QNN/NPU work. It is packaged and selectable, but it is not the default Android runtime.
 
+Its manifest currently declares a fixed encoder input shape. Android must pad encoder features to `metadata.fixed_encoder_frames` and still pass the true frame count in `x_lens`.
+
 ### `models/asr/vietasr-finetune/<variant>`
 
 `vietasr-finetune` is still packaged in the legacy raw layout:
