@@ -1,41 +1,42 @@
 # modelassets
 
-`modelassets` is the install-time Play Asset Delivery pack for model bundles that must ship inside the Android App Bundle.
+`modelassets` is the install-time Play Asset Delivery pack for model files that must ship inside the Android App Bundle.
 
-## Final state
+## Current runtime contract
 
-- Pack name: `modelassets`
-- Delivery mode: `install-time`
-- Current namespaces:
-  - `models/asr/zipformer/fp32`
-  - `models/asr/zipformer/int8`
-  - `models/asr/vietasr-finetune/fp32`
-  - `models/asr/vietasr-finetune/int8`
-  - `models/punctuation/vpcd`
-- The Android runtime now reads acoustic and punctuation models from this shared namespace.
-- The base app no longer packages `app/src/main/assets` directly; it now packages only `app/src/main/baseassets`.
+The Android app currently consumes two different asset styles:
 
-## What was implemented
+- `models/punctuation/vpcd`
+  - shared Python bundle layout
+  - must include `bundle_manifest.json`
+  - consumed by:
+    - `postprocess.catalog.PunctuationModelCatalog`
+    - `postprocess.storage.PunctuationModelPathResolver`
+    - `postprocess.bundle.PunctuationBundleAssetResolver`
+- `models/asr/<model>/<variant>`
+  - raw ASR component files
+  - no `bundle_manifest.json` yet
+  - consumed by:
+    - `asr.catalog.AsrModelCatalog`
+- `models/asr/zipformer/bundle-fp32`
+  - shared Python bundle layout staged for the future ASR bundle migration
+  - includes `bundle_manifest.json`
+  - not consumed by the checked-in Android runtime yet
 
-- Added the `:modelassets` module with `com.android.asset-pack`.
-- Wired `:app` to the asset pack through `assetPacks += listOf(":modelassets")`.
-- Moved the checked-in acoustic model files into `modelassets/src/main/assets/models/asr/...`.
-- Kept only `encoder`, `decoder`, `joiner`, and `tokens.txt` for ASR. Legacy `bpe.model` files were not migrated because runtime no longer uses them.
-- Synced the exported Python bundle into `modelassets/src/main/assets/models/punctuation/vpcd`.
-- Added a paired tokenizer-only fixture sync into `app/src/androidTest/assets/postprocess/punctuation/vpcd` for Android parity tests.
-- Added a debug-build mirror path: `assembleDebug`, `installDebug`, and `connectedDebugAndroidTest` can package `modelassets` into the base debug APK for local development, while `bundleDebug` keeps assets only in the asset pack.
-- Verified that the generated AAB contains the ASR models and punctuation bundle inside the asset pack.
+## Current namespaces
 
-## Current bundle contents
+- `models/punctuation/vpcd`
+- `models/asr/zipformer/bundle-fp32`
+- `models/asr/zipformer/fp32`
+- `models/asr/zipformer/int8`
+- `models/asr/vietasr-finetune/fp32`
+- `models/asr/vietasr-finetune/int8`
 
-`models/asr/...` contains:
+## What belongs in each folder
 
-- `encoder*.onnx`
-- `decoder*.onnx`
-- `joiner*.onnx`
-- `tokens.txt`
+### `models/punctuation/vpcd`
 
-`models/punctuation/vpcd` contains:
+Expected files:
 
 - `bundle_manifest.json`
 - `model.mobile.onnx`
@@ -45,94 +46,130 @@
 - `tokenizer.from_model_id_map.json`
 - `golden_samples.jsonl`
 
-## How to use
+### `models/asr/zipformer/<variant>`
 
-1. Sync a fresh bundle from `python-model-test`:
+Expected files:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\postprocess\sync_android_punctuation_bundle.ps1 `
-  -BundleDir ..\python-model-test\build\android_bundle\vpcd `
-  -AssetPackDir .\modelassets\src\main\assets\models\punctuation\vpcd `
-  -AndroidTestFixturesDir .\app\src\androidTest\assets\postprocess\punctuation\vpcd
+- `encoder-*.onnx`
+- `decoder-*.onnx`
+- `joiner-*.onnx`
+- `tokens.txt`
+
+The current ASR Java runtime still opens those four files directly. It does not read a Python bundle manifest yet.
+
+### `models/asr/zipformer/bundle-fp32`
+
+Expected files:
+
+- `bundle_manifest.json`
+- `encoder.onnx`
+- `decoder.onnx`
+- `joiner.onnx`
+- `tokens.txt`
+- `sample_manifest.jsonl`
+- `expected_outputs.jsonl`
+
+This folder is a staged Python-exported bundle for future Android migration work. The current Java ASR runtime does not read it yet.
+
+## Canonical punctuation handoff from `python-model-test`
+
+From `python-model-test/`, export the bundle:
+
+```bash
+python -m export.model_bundle \
+  --project vpcd \
+  --model-dir assets/vietnamese-punc-cap-denorm-v1 \
+  --output-dir build/model_bundle/vpcd/vpcd_balanced \
+  --asset-namespace models/punctuation/vpcd \
+  --model-variant vpcd_balanced
 ```
 
-2. Build the app bundle:
+Optional but recommended checks before copying:
 
-```powershell
-$env:JAVA_HOME='D:\dev\jdk-21'
-$env:GRADLE_USER_HOME='D:\DS-AI\BKMeeting-Research\_gradle_home'
-$env:ANDROID_USER_HOME='D:\DS-AI\BKMeeting-Research\_android_user'
-.\gradlew.bat :app:bundleDebug --no-daemon
+```bash
+python -m verify.model_bundle \
+  --project vpcd \
+  --model-dir assets/vietnamese-punc-cap-denorm-v1 \
+  --bundle-dir build/model_bundle/vpcd/vpcd_balanced
+
+python -m test.test_punctuation_model_onnx \
+  --bundle-manifest build/model_bundle/vpcd/vpcd_balanced/bundle_manifest.json \
+  --text "hom nay la buoi nham chuc cua toi phuoc thanh"
 ```
 
-3. For a local debug APK that can run from IDE/emulator without bundletool:
+Then sync the exported bundle into Android:
 
-```powershell
-$env:JAVA_HOME='D:\dev\jdk-21'
-$env:GRADLE_USER_HOME='D:\DS-AI\BKMeeting-Research\_gradle_home'
-$env:ANDROID_USER_HOME='D:\DS-AI\BKMeeting-Research\_android_user'
-.\gradlew.bat :app:assembleDebug --no-daemon
+```bash
+cp -R ../python-model-test/build/model_bundle/vpcd/vpcd_balanced/. \
+  modelassets/src/main/assets/models/punctuation/vpcd/
 ```
 
-4. The output AAB is:
+After that, the app reads:
 
-```text
-app/build/outputs/bundle/debug/app-debug.aab
+- asset manifest path: `models/punctuation/vpcd/bundle_manifest.json`
+- asset bundle dir: `models/punctuation/vpcd`
+- local extracted cache dir: `models/punctuation/vpcd`
+
+## Current ASR handoff
+
+For ASR, the app is not on the shared bundle contract yet.
+
+That means:
+
+- Python `export.model_bundle --project zipformer` is useful for verification and research workflows
+- Android deployment still uses raw component files under `modelassets/src/main/assets/models/asr/...`
+- the current checked-in raw runtime paths remain:
+  - `models/asr/zipformer/fp32`
+  - `models/asr/zipformer/int8`
+- the staged shared bundle path is:
+  - `models/asr/zipformer/bundle-fp32`
+- if you update Zipformer for Android today, copy `encoder`, `decoder`, `joiner`, and `tokens.txt` into the chosen ASR variant folder
+
+### Export and stage a Zipformer bundle
+
+From `python-model-test/`:
+
+```bash
+python -m export.model_bundle \
+  --project zipformer \
+  --model-dir assets/zipformer \
+  --output-dir build/model_bundle/zipformer/bundle-fp32 \
+  --asset-namespace models/asr/zipformer/bundle-fp32 \
+  --model-variant bundle-fp32
+
+python -m verify.model_bundle \
+  --project zipformer \
+  --model-dir assets/zipformer \
+  --bundle-dir build/model_bundle/zipformer/bundle-fp32
 ```
 
-## Local install-time testing
+Then stage the verified bundle into `modelassets`:
 
-For a real device test, use `bundletool` with local testing enabled so install-time asset packs are installed together with the app bundle.
-
-```powershell
-java -jar <path-to-bundletool.jar> build-apks `
-  --bundle=app/build/outputs/bundle/debug/app-debug.aab `
-  --output=app/build/outputs/bundle/debug/app-debug.apks `
-  --local-testing
-
-java -jar <path-to-bundletool.jar> install-apks `
-  --apks=app/build/outputs/bundle/debug/app-debug.apks
+```bash
+cp -R ../python-model-test/build/model_bundle/zipformer/bundle-fp32/. \
+  modelassets/src/main/assets/models/asr/zipformer/bundle-fp32/
 ```
 
-## Verified in this repo
+## Build and test after syncing assets
 
-The following command was executed successfully in this workspace:
+### Build a local debug APK
 
-```powershell
-$env:JAVA_HOME='D:\dev\jdk-21'
-$env:GRADLE_USER_HOME='D:\DS-AI\BKMeeting-Research\_gradle_home'
-$env:ANDROID_USER_HOME='D:\DS-AI\BKMeeting-Research\_android_user'
-.\gradlew.bat :app:assembleDebug --no-daemon
-.\gradlew.bat :app:bundleDebug --no-daemon
+```bash
+./gradlew :app:assembleDebug --no-daemon
 ```
 
-The debug APK was checked and contains:
+### Run Android instrumentation tests
 
-```text
-assets/asr_config.json
-assets/models/asr/zipformer/fp32/encoder-epoch-20-avg-10.onnx
-assets/models/asr/vietasr-finetune/fp32/encoder-epoch-20-avg-1.onnx
-assets/models/punctuation/vpcd/bundle_manifest.json
-assets/speech/sample-1.mp3
+```bash
+./gradlew :app:connectedDebugAndroidTest --no-daemon
 ```
 
-It does not contain:
+### Build the app bundle
 
-```text
-assets/zipformer/...
-assets/vietasr-finetune/...
+```bash
+./gradlew :app:bundleDebug --no-daemon
 ```
 
-The generated AAB was also checked and contains:
+## Important note
 
-```text
-modelassets/assets/models/punctuation/vpcd/bundle_manifest.json
-modelassets/assets/models/punctuation/vpcd/golden_samples.jsonl
-modelassets/assets/models/punctuation/vpcd/model.mobile.onnx
-modelassets/assets/models/punctuation/vpcd/tokenizer.decode.onnx
-modelassets/assets/models/punctuation/vpcd/tokenizer.encode.onnx
-modelassets/assets/models/punctuation/vpcd/tokenizer.from_model_id_map.json
-modelassets/assets/models/punctuation/vpcd/tokenizer.to_model_id_map.json
-modelassets/assets/models/asr/zipformer/fp32/encoder-epoch-20-avg-10.onnx
-modelassets/assets/models/asr/vietasr-finetune/fp32/encoder-epoch-20-avg-1.onnx
-```
+If a new punctuation bundle is exported with a different `asset_namespace`, update the Android catalog/config before copying the files. Right now the app expects the namespace to stay `models/punctuation/vpcd`.

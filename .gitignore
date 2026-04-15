@@ -7,3 +7,6 @@ build
 vietasr-finetune
 zipformer
 vietnamese-punc-cap-denorm-v1
+/.gradle-local/
+
+*.txt
