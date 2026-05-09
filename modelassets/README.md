@@ -42,6 +42,17 @@ Expected files:
 - `tokenizer.from_model_id_map.json`
 - `golden_samples.jsonl`
 
+Current status:
+
+- `model.mobile.onnx` is the `vpcd_balanced` artifact exported from `python-model-test`
+- verified 2026-05-09: SHA256 `DE0EF26794203385B6B5DCC3C65150C5B263A14E548F78F53A02F45B08FDCD37`, byte-identical to `python-model-test/assets/vietnamese-punc-cap-denorm-v1/onnx/vpcd_balanced.onnx`
+- the ONNX graph is PTQ/QDQ: it contains `QuantizeLinear` / `DequantizeLinear` nodes and `UINT16` / `UINT8` initializers, matching `QUInt16` activations + `QUInt8` weights
+- `bundle_manifest.json` declares `metadata.quantization` and `metadata.qnn_readiness`
+- `metadata.quantization.fixed_shapes = false` is intentional for the active CPU-safe namespace because its ONNX inputs remain symbolic
+- Python now produces a fixed-shape QNN candidate at `python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128`
+- do not overwrite this active namespace with the fixed-shape candidate until the Android QNN branch chooses the production or staged namespace
+- this is still executed by the current Android CPU session path until QNN EP runtime wiring and physical HTP validation are added
+
 ### `models/asr/zipformer/fp32`
 
 Expected files:
@@ -113,6 +124,15 @@ Sync into Android:
 cp -R ../python-model-test/build/model_bundle/vpcd/vpcd_balanced/. \
   modelassets/src/main/assets/models/punctuation/vpcd/
 ```
+
+For the NPU deployment branch, use the fixed-shape candidate instead of the dynamic `vpcd_balanced` reference:
+
+```bash
+cp -R ../python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128/. \
+  modelassets/src/main/assets/models/punctuation/vpcd/
+```
+
+Only run this copy after the branch deliberately chooses the production namespace. The fixed candidate has model SHA256 `3A54567924281D472C8B271E0D5FCCB59652DF0C05A7A6D9CC586E17AB9888CA`, QDQ `QUInt16`/`QUInt8` quantization, and fixed model inputs `[1,1024]` and `[1,128]` for encoder and decoder sequences.
 
 ### Zipformer FP32 bundle
 

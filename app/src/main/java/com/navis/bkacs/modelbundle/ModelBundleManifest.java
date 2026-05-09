@@ -116,7 +116,27 @@ public final class ModelBundleManifest {
         }
     }
 
+    public boolean metadataBoolean(String key, boolean defaultValue) {
+        JsonElement value = metadata.get(key);
+        if (value == null || value.isJsonNull()) {
+            return defaultValue;
+        }
+        try {
+            return value.getAsBoolean();
+        } catch (RuntimeException ignored) {
+            return defaultValue;
+        }
+    }
+
     public JsonObject metadataObject() {
         return metadata.deepCopy();
+    }
+
+    public JsonObject metadataObject(String key) {
+        JsonElement value = metadata.get(key);
+        if (value == null || !value.isJsonObject()) {
+            return null;
+        }
+        return value.getAsJsonObject().deepCopy();
     }
 }

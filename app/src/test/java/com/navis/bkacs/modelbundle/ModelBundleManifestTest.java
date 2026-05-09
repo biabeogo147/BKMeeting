@@ -1,5 +1,7 @@
 package com.navis.bkacs.modelbundle;
 
+import com.google.gson.JsonObject;
+
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -33,6 +35,43 @@ public class ModelBundleManifestTest {
         Assert.assertEquals(16000, manifest.metadataInt("sample_rate", -1));
         Assert.assertEquals(2, manifest.metadataInt("context_size", -1));
         Assert.assertEquals(-1, manifest.metadataInt("missing_key", -1));
+    }
+
+    @Test
+    public void fromJson_exposesNestedMetadataForQuantizedBundles() throws Exception {
+        String json = "{"
+                + "\"bundle_version\":1,"
+                + "\"project\":\"vpcd\","
+                + "\"model_family\":\"bartpho-seq2seq\","
+                + "\"model_name\":\"tourmii/vietnamese-punc-cap-denorm-v1\","
+                + "\"model_variant\":\"vpcd_balanced\","
+                + "\"asset_namespace\":\"models/punctuation/vpcd\","
+                + "\"runtime_kind\":\"text_seq2seq\","
+                + "\"artifacts\":{\"model\":\"model.mobile.onnx\"},"
+                + "\"fixtures\":{},"
+                + "\"metadata\":{"
+                + "\"qnn_candidate\":true,"
+                + "\"quantization\":{\"format\":\"QDQ\",\"activation_type\":\"quint16\",\"weight_type\":\"quint8\",\"fixed_shapes\":false},"
+                + "\"qnn_readiness\":{\"target_backend\":\"qnn_htp\",\"fixed_shapes_ready\":false}"
+                + "}"
+                + "}";
+
+        ModelBundleManifest manifest = ModelBundleManifest.fromJson(json);
+
+        Assert.assertTrue(manifest.metadataBoolean("qnn_candidate", false));
+
+        JsonObject quantization = manifest.metadataObject("quantization");
+        Assert.assertNotNull(quantization);
+        Assert.assertEquals("QDQ", quantization.get("format").getAsString());
+        Assert.assertEquals("quint16", quantization.get("activation_type").getAsString());
+        Assert.assertEquals("quint8", quantization.get("weight_type").getAsString());
+        Assert.assertFalse(quantization.get("fixed_shapes").getAsBoolean());
+
+        JsonObject qnnReadiness = manifest.metadataObject("qnn_readiness");
+        Assert.assertNotNull(qnnReadiness);
+        Assert.assertEquals("qnn_htp", qnnReadiness.get("target_backend").getAsString());
+        Assert.assertFalse(qnnReadiness.get("fixed_shapes_ready").getAsBoolean());
+        Assert.assertNull(manifest.metadataObject("missing_object"));
     }
 
     @Test
