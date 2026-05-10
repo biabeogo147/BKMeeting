@@ -197,7 +197,7 @@ Expected: PASS.
 Resolve the full path and confirm it is under:
 
 ```text
-D:\DS-AI\BKMeeting-Research\BKMeeting\modelassets\src\main\assets\models\asr
+modelassets/src/main/assets/models/asr
 ```
 
 Expected: path safety check passes.
@@ -427,7 +427,7 @@ Expected: PASS and debug packaging no longer includes `models/asr/vietasr-finetu
 - [x] **Step 4: Inspect debug APK VPCD variant packaging**
 
 ```powershell
-& 'D:\dev\jdk-21\bin\jar.exe' tf app\build\outputs\apk\debug\app-debug.apk | Select-String 'assets/models/punctuation/vpcd/(vpcd_balanced|qnn_fixed_1024x128)/bundle_manifest.json'
+jar tf app\build\outputs\apk\debug\app-debug.apk | Select-String 'assets/models/punctuation/vpcd/(vpcd_balanced|qnn_fixed_1024x128)/bundle_manifest.json'
 ```
 
 Expected: the debug APK contains both `vpcd_balanced/bundle_manifest.json` and `qnn_fixed_1024x128/bundle_manifest.json`.
@@ -435,7 +435,7 @@ Expected: the debug APK contains both `vpcd_balanced/bundle_manifest.json` and `
 - [x] **Step 5: Run Python tests**
 
 ```powershell
-& 'D:\Anaconda\envs\speech2text\python.exe' -m pytest test -q
+python -m pytest test -q
 ```
 
 Expected: PASS from `../python-model-test`.

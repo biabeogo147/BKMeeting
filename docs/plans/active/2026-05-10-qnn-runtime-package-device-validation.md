@@ -25,8 +25,6 @@ Completed as of 2026-05-10:
 
 Still missing:
 
-- Custom QNN-enabled ONNX Runtime Android AAR.
-- Required Qualcomm/QNN/HTP native libraries in Android packaging.
 - Emulator/non-NPU AUTO fallback instrumentation.
 - Physical Snapdragon strict HTP instrumentation.
 - Benchmark result and promotion decision.
@@ -58,6 +56,34 @@ Interpretation:
 - The BKMeeting Android runtime scaffolding is now proven on real Snapdragon hardware for CPU and AUTO fallback behavior.
 - The remaining work is no longer "make Android runtime logic work". The remaining work is "stage the correct custom ORT/QNN runtime artifacts and rerun strict HTP validation".
 - Do not spend time reworking ASR/VPCD runtime wiring unless the custom AAR or native library bring-up exposes a new adapter mismatch.
+
+Local runtime-package checkpoint completed after the original cloud session:
+
+- vendored ORT source used for the current package: `third_party/onnxruntime-v1.17.1`
+- ORT commit used for the current package: `8f5c79cb63f09ef1302e85081093a3fe4da1bc7d`
+- QAIRT SDK used for the current package: `2.46.0.260424`
+- temporary Windows-host NDK used for the current package: `r30-beta1`
+- repo-local helper scripts now exist:
+  - `tools/qnn/build-ort-android-qnn.ps1`
+  - `tools/qnn/package-ort-android-qnn-aar.ps1`
+  - `tools/qnn/stage-qairt-runtime.ps1`
+- staged AAR:
+  - `app/libs/onnxruntime-release.aar`
+  - SHA256: `DBCD1A3FA5AA88AEFDBFB24B59C49AEDFB95800978FAFB1D1252E2CE74CCE62E`
+  - embedded libs:
+    - `jni/arm64-v8a/libonnxruntime.so`
+    - `jni/arm64-v8a/libonnxruntime4j_jni.so`
+  - Java API proof:
+    - `OrtProvider.QNN`
+    - `OrtSession.SessionOptions.addQnn(Map<String, String>)`
+- staged QAIRT runtime libs under `app/src/main/jniLibs/arm64-v8a/`: `15`
+- current verifier state:
+  - `.\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon` => pass
+  - `.\gradlew.bat :app:testDebugUnitTest --no-daemon` => pass
+  - `.\gradlew.bat :app:assembleDebug --no-daemon` => pass
+  - `.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon` => pass
+- caveat to watch on the next device rerun:
+  - QAIRT staging did not provide `libcdsprpc.so`, but QNN binaries contain `libcdsprpc.so` strings, so strict HTP may still depend on a device-provided RPC bridge or an extra staged library
 
 ## Model Targets
 
@@ -91,8 +117,8 @@ VPCD baseline: models/punctuation/vpcd/vpcd_balanced
 
 **Files:**
 
-- Modify: `docs/qnn-runtime-build.md`
-- Modify: `docs/qnn-device-validation.md`
+- Modify: `docs/qnn/playbook.md`
+- Modify: `docs/qnn/validation-log.md`
 - Optional create: `app/libs/README.md` update if artifact naming changes
 
 - [ ] **Step 1: Record exact ONNX Runtime source version**
@@ -145,8 +171,8 @@ Expected: exit code `0`.
 
 - Create/copy: `app/libs/<custom-onnxruntime-qnn>.aar`
 - Modify: `app/libs/README.md`
-- Modify: `docs/qnn-runtime-build.md`
-- Modify: `docs/qnn-device-validation.md`
+- Modify: `docs/qnn/playbook.md`
+- Modify: `docs/qnn/validation-log.md`
 
 - [ ] **Step 1: Build ORT Android with QNN**
 
@@ -243,8 +269,8 @@ redistribution policy:
 **Files:**
 
 - Create/modify: `app/src/main/jniLibs/arm64-v8a/`
-- Modify: `docs/qnn-runtime-build.md`
-- Modify: `docs/qnn-device-validation.md`
+- Modify: `docs/qnn/playbook.md`
+- Modify: `docs/qnn/validation-log.md`
 
 - [ ] **Step 1: Inventory required native libraries**
 
@@ -335,7 +361,7 @@ Expected: all pass before any device QNN claim. If CPU mode breaks, stop and fix
 - Create: `app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdQnnRuntimeFallbackInstrumentationTest.java`
 - Modify if needed: `app/src/androidTest/java/com/navis/bkacs/asr/bundle/ZipformerBundleParityTest.java`
 - Modify if needed: `app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/PunctuationBundleGoldenOutputTest.java`
-- Modify: `docs/qnn-device-validation.md`
+- Modify: `docs/qnn/validation-log.md`
 
 - [ ] **Step 1: Write ASR AUTO fallback test**
 
@@ -379,7 +405,7 @@ Expected: tests pass on emulator/non-NPU hardware through CPU fallback.
 
 - [ ] **Step 4: Record fallback result**
 
-Update `docs/qnn-device-validation.md` with:
+Update `docs/qnn/validation-log.md` with:
 
 ```text
 AUTO fallback device:
@@ -396,7 +422,7 @@ Expected: fallback is visible and reproducible.
 
 - Create: `app/src/androidTest/java/com/navis/bkacs/asr/runtime/QnnHtpStrictDeviceTest.java`
 - Create: `app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdQnnHtpStrictDeviceTest.java`
-- Modify: `docs/qnn-device-validation.md`
+- Modify: `docs/qnn/validation-log.md`
 
 - [ ] **Step 1: Add opt-in guard**
 
@@ -458,7 +484,7 @@ Use a dedicated local port such as `15037` for the forwarded ADB server instead 
 #### Terminal A: keep the SSH tunnel alive
 
 ```powershell
-ssh -i "D:\DS-AI\BKMeeting-Research\qdc_id_2026-5-10_1054.pem" `
+ssh -i "<PRIVATE_KEY_FILE>" `
   -o IdentitiesOnly=yes `
   -o StrictHostKeyChecking=accept-new `
   -o ExitOnForwardFailure=yes `
@@ -485,7 +511,7 @@ If the SSH key file is rejected on Windows, fix permissions before retrying. A p
 #### Terminal B: verify the remote device is visible
 
 ```powershell
-& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 devices -l
+adb -H 127.0.0.1 -P 15037 devices -l
 ```
 
 Expected:
@@ -496,13 +522,13 @@ Expected:
 Optional sanity check:
 
 ```powershell
-& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell getprop ro.product.model
+adb -H 127.0.0.1 -P 15037 shell getprop ro.product.model
 ```
 
 #### Build artifacts before install
 
 ```powershell
-cd D:\DS-AI\BKMeeting-Research\BKMeeting
+cd BKMeeting
 .\gradlew.bat :app:testDebugUnitTest --no-daemon
 .\gradlew.bat :app:assembleDebug --no-daemon
 .\gradlew.bat :app:assembleDebugAndroidTest --no-daemon
@@ -511,8 +537,8 @@ cd D:\DS-AI\BKMeeting-Research\BKMeeting
 #### Install APKs through the tunnel
 
 ```powershell
-& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 install -r "D:\DS-AI\BKMeeting-Research\BKMeeting\app\build\outputs\apk\debug\app-debug.apk"
-& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 install -r "D:\DS-AI\BKMeeting-Research\BKMeeting\app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk"
+adb -H 127.0.0.1 -P 15037 install -r app\build\outputs\apk\debug\app-debug.apk
+adb -H 127.0.0.1 -P 15037 install -r app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk
 ```
 
 #### Prefer direct instrumentation over Gradle UTP
@@ -522,20 +548,20 @@ The 2026-05-10 cloud-device session showed that direct `adb shell am instrument`
 Run ASR strict test:
 
 ```powershell
-& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell am instrument -w -r -e qnn.htp.required true -e class com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r -e qnn.htp.required true -e class com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Run VPCD strict test:
 
 ```powershell
-& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell am instrument -w -r -e qnn.htp.required true -e class com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r -e qnn.htp.required true -e class com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Optional AUTO fallback reruns on physical device:
 
 ```powershell
-& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell am instrument -w -r -e class com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
-& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell am instrument -w -r -e class com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r -e class com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r -e class com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 #### Result interpretation checklist
@@ -549,13 +575,13 @@ Optional AUTO fallback reruns on physical device:
 - unsupported op/data type/shape:
   - model graph compatibility issue, not packaging
 - strict test pass:
-  - capture diagnostics and update `docs/qnn-device-validation.md` immediately
+  - capture diagnostics and update `docs/qnn/validation-log.md` immediately
 
 ## Task 7: Debug Strict HTP Failures By Category
 
 **Files:**
 
-- Modify: `docs/qnn-device-validation.md`
+- Modify: `docs/qnn/validation-log.md`
 - Modify if needed: `app/src/main/java/com/navis/bkacs/runtime/DefaultOrtSessionOptionsConfigurer.java`
 - Modify if needed: `app/src/main/java/com/navis/bkacs/runtime/QnnProviderOptions.java`
 - Modify if needed: model bundle docs only after confirming model-side blocker
@@ -616,7 +642,7 @@ Expected: no silent CPU success is treated as NPU proof.
 
 - Optional create: `app/src/androidTest/java/com/navis/bkacs/asr/runtime/ZipformerQnnBenchmarkTest.java`
 - Optional create: `app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdQnnBenchmarkTest.java`
-- Modify: `docs/qnn-device-validation.md`
+- Modify: `docs/qnn/validation-log.md`
 
 - [ ] **Step 1: Define benchmark modes**
 
@@ -666,7 +692,7 @@ Expected: VPCD decision is not based only on model session speed if tokenizer do
 
 **Files:**
 
-- Modify: `docs/qnn-device-validation.md`
+- Modify: `docs/qnn/validation-log.md`
 - Modify: `README.md`
 - Modify: `modelassets/README.md`
 - Modify if needed: app runtime defaults/config assets

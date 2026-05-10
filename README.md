@@ -200,6 +200,19 @@ This test already covers:
 - bundle-backed `zipformer/qnn_u16u8`
 - real sample audio packaged with the app
 
+## Recommended QNN/NPU playbook
+
+If you need the shortest complete path from Python model build to Android Snapdragon validation, start with:
+
+- `docs/qnn/playbook.md`
+
+That playbook ties together:
+
+- Python-side export, quantization, fixed-shape preparation, and QNN preflight
+- Android-side custom ORT QNN packaging
+- local readiness checks before device usage
+- strict device validation order
+
 ## How model packaging works today
 
 `modelassets/` is an install-time Play Asset Delivery pack.
@@ -235,6 +248,7 @@ Typical flow:
 
 For exact commands, see:
 
+- `docs/qnn/playbook.md`
 - `modelassets/README.md`
 - `../python-model-test/README.md`
 
@@ -419,11 +433,12 @@ That is the smallest useful slice that proves whether the current quantized Zipf
 
 ## Related docs
 
-- `docs/asr-postprocess-design.md`
-- `docs/postprocess/README.md`
+- `docs/README.md`
+- `docs/architecture/overview.md`
+- `docs/architecture/testing.md`
 - `docs/plans/2026-05-09-asr-vpcd-qnn-npu-runtime-fallback.md`
-- `docs/qnn-device-validation.md`
-- `docs/qnn-runtime-build.md`
+- `docs/qnn/playbook.md`
+- `docs/qnn/validation-log.md`
 - `modelassets/README.md`
 - `../python-model-test/README.md`
 

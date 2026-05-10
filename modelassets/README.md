@@ -2,6 +2,10 @@
 
 `modelassets` is the install-time Play Asset Delivery pack that ships the ONNX models bundled inside the APK/AAB flow used by BKMeeting.
 
+For the full cross-repo QNN/NPU path, including Python quantization and Android runtime packaging, see:
+
+- `../docs/qnn/playbook.md`
+
 ## Active runtime contract
 
 The Android app now uses one shared manifest-driven bundle contract. The `modelassets` pack ships:

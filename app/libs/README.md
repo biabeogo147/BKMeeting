@@ -14,7 +14,7 @@ Rules for this folder:
 
 - keep at most one custom ORT AAR here at a time
 - do not copy the ORT Extensions AAR here; it stays on the Maven dependency path
-- record the AAR filename, SHA256, ORT source tag/commit, and QNN SDK version in `docs/qnn-runtime-build.md`
+- record the AAR filename, SHA256, ORT source tag/commit, and QNN SDK version in `docs/qnn/validation-log.md`
 
 Native Qualcomm/QNN libraries, if they are allowed to ship in the APK, should live under:
 
@@ -25,8 +25,15 @@ app/src/main/jniLibs/arm64-v8a/
 Useful commands:
 
 ```powershell
+.\tools\qnn\package-ort-android-qnn-aar.ps1 -StageToApp
 .\gradlew.bat :app:printQnnRuntimePackageStatus --no-daemon
 .\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon
 ```
+
+When a custom AAR is present, these Gradle helpers now also inspect the AAR contents to confirm that:
+
+- `classes.jar` exists
+- `ai.onnxruntime.OrtSession$SessionOptions` exists
+- the Java API surface exposes `addQnn(Map)`
 
 Do not add large SDK or redistributable binaries until the branch confirms licensing, repository size policy, and the exact runtime artifact names. The Maven `com.microsoft.onnxruntime:onnxruntime-android` dependency remains the CPU-safe path until the custom artifact is wired and verified.

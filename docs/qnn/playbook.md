@@ -1,0 +1,394 @@
+# QNN Playbook
+
+This is the maintained end-to-end runbook for getting a model from `python-model-test` into `BKMeeting` and validating it on Qualcomm QNN HTP.
+
+Use this file for the current path. Use `docs/qnn/validation-log.md` for dated results and blockers.
+
+## Scope
+
+The current target slice is:
+
+- ASR
+  - `models/asr/zipformer/qnn_u16u8`
+  - first QNN target: encoder
+  - CPU in the first slice: decoder and joiner
+- punctuation
+  - `models/punctuation/vpcd/qnn_fixed_1024x128`
+  - first QNN target: `model.mobile.onnx`
+  - CPU in the first slice: tokenizer encode and decode graphs
+
+The CPU baselines remain:
+
+- `models/asr/zipformer/fp32`
+- `models/punctuation/vpcd/vpcd_balanced`
+
+## What "NPU-ready" means in this repo
+
+A model is ready for strict Android QNN validation only when all of these are true:
+
+- the ONNX graph is quantized in a QNN-friendly QDQ form
+- the graph uses fixed shapes where QNN HTP requires them
+- the bundle manifest records the right metadata
+- the bundle is synced into `BKMeeting/modelassets`
+- the app stages a custom QNN-capable ORT runtime and QNN native libraries
+- strict validation passes on a real Snapdragon target
+
+Quantized alone is not enough.
+
+## Source-of-truth split
+
+### `python-model-test` owns
+
+- export
+- quantization
+- fixed-shape candidate preparation
+- bundle verification
+- QNN preflight verification
+- Android bundle sync handoff
+
+### `BKMeeting` owns
+
+- manifest-driven Android loading
+- provider-aware runtime wiring
+- custom ORT Android AAR integration
+- QNN native library packaging
+- physical-device strict validation
+- benchmark and promotion decision
+
+## Prerequisites
+
+Commands below assume:
+
+- `python`, `adb`, `ssh`, `java`, and `ninja` are available on `PATH`
+- or you replace them locally before running commands
+
+For the Android runtime package, decide these inputs first:
+
+- ORT source tag or commit
+- QAIRT/QNN SDK version
+- Android SDK root
+- Android NDK root
+- Android API level
+- target ABI: `arm64-v8a`
+- whether redistributable QNN libraries can be committed or must stay local-only
+
+Current repo notes:
+
+- the maintained helper scripts live under `tools/qnn/`
+- the vendored ORT source snapshot currently used in this repo is `third_party/onnxruntime-v1.17.1`
+- QAIRT `2.46.0.260424` prefers Windows-host NDK `r26c`
+- a temporary bring-up also worked with Windows-host `r30-beta1`, but stable `r26c` is preferred for long-term maintenance
+
+## Phase A: Build model artifacts in `python-model-test`
+
+Run these commands from the sibling `python-model-test/` repo.
+
+### A1. Build or refresh CPU reference bundles
+
+VPCD:
+
+```bash
+python -m export.model_bundle \
+  --project vpcd \
+  --model-dir assets/vietnamese-punc-cap-denorm-v1 \
+  --output-dir build/model_bundle/vpcd/vpcd_balanced \
+  --asset-namespace models/punctuation/vpcd/vpcd_balanced \
+  --model-variant vpcd_balanced
+```
+
+Zipformer FP32:
+
+```bash
+python -m export.model_bundle \
+  --project zipformer \
+  --model-dir assets/zipformer \
+  --output-dir build/model_bundle/zipformer/fp32 \
+  --asset-namespace models/asr/zipformer/fp32 \
+  --model-variant fp32
+```
+
+### A2. Prepare calibration data
+
+If you use the shared VLSP subset flow:
+
+```bash
+python -m tools.extract_vlsp2020_calibration_subset \
+  --dataset-root <VLSP_DATASET_ROOT> \
+  --max-samples 24 \
+  --output-dir build/calibration/vlsp2020
+```
+
+### A3. Quantize VPCD
+
+```bash
+python -m quantize \
+  --project vpcd \
+  --preset sd8g2_balanced \
+  --calibration-text build/calibration/vlsp2020/vpcd_transcriptions.txt \
+  --max-calibration-samples 24 \
+  --output build/vpcd/vpcd_balanced.onnx
+```
+
+### A4. Build the fixed-shape VPCD candidate
+
+```bash
+python -m tools.prepare_vpcd_qnn_candidate \
+  --source-bundle build/model_bundle/vpcd/vpcd_balanced \
+  --output-dir build/model_bundle/vpcd/qnn_fixed_1024x128 \
+  --encoder-sequence 1024 \
+  --decoder-sequence 128
+```
+
+Then run QNN preflight:
+
+```bash
+python -m verify.qnn_preflight \
+  --project vpcd \
+  --bundle-dir build/model_bundle/vpcd/qnn_fixed_1024x128 \
+  --output build/model_bundle/vpcd/qnn_fixed_1024x128/qnn_preflight_report.json
+```
+
+If preflight fails, stop and fix the model candidate before touching Android.
+
+### A5. Quantize Zipformer into the QNN candidate bundle
+
+```bash
+python -m quantize \
+  --project zipformer \
+  --preset zipformer_sd8g2_balanced \
+  --audio-manifest build/calibration/vlsp2020/zipformer_audio_manifest.txt \
+  --output-root build/quantize/zipformer/qnn_u16u8 \
+  --bundle-output-dir build/model_bundle/zipformer/qnn_u16u8 \
+  --reference-bundle-dir build/model_bundle/zipformer/fp32 \
+  --calibration-chunk-size 4
+```
+
+### A6. Verify bundles before Android sync
+
+Use `verify.model_bundle` for:
+
+- `vpcd_balanced`
+- `qnn_fixed_1024x128`
+- `zipformer/fp32`
+- `zipformer/qnn_u16u8`
+
+For the quantized Zipformer candidate, exact FP32 transcript parity is not required. The candidate must still be runnable, avoid `Decode error:`, and remain usable enough for device validation and benchmark work.
+
+## Phase B: Sync verified bundles into `BKMeeting`
+
+Run these commands from `python-model-test/`.
+
+VPCD baseline:
+
+```bash
+python -m tools.sync_android_bundle \
+  --project vpcd \
+  --variant vpcd_balanced \
+  --bkmeeting-root ../BKMeeting \
+  --overwrite
+```
+
+VPCD fixed-shape candidate:
+
+```bash
+python -m tools.sync_android_bundle \
+  --project vpcd \
+  --variant qnn_fixed_1024x128 \
+  --bkmeeting-root ../BKMeeting \
+  --overwrite
+```
+
+Zipformer FP32 baseline:
+
+```bash
+python -m tools.sync_android_bundle \
+  --project zipformer \
+  --variant fp32 \
+  --bkmeeting-root ../BKMeeting \
+  --overwrite
+```
+
+Zipformer QNN candidate:
+
+```bash
+python -m tools.sync_android_bundle \
+  --project zipformer \
+  --variant qnn_u16u8 \
+  --bkmeeting-root ../BKMeeting \
+  --overwrite
+```
+
+## Phase C: Build the Android QNN runtime package
+
+Run these commands from `BKMeeting/`.
+
+### C1. Build the custom ORT Android runtime
+
+The repo-maintained helper flow is:
+
+```powershell
+.\tools\qnn\build-ort-android-qnn.ps1 -SkipTests -SkipSubmoduleSync -BuildDir "third_party\onnxruntime-v1.17.1\build\Android-QNN"
+```
+
+### C2. Package the AAR into the app
+
+```powershell
+.\tools\qnn\package-ort-android-qnn-aar.ps1 -StageToApp
+```
+
+Expected result:
+
+- `app/libs/onnxruntime-release.aar`
+- `classes.jar` present
+- `OrtSession.SessionOptions.addQnn(Map)` visible
+- embedded JNI libs:
+  - `jni/arm64-v8a/libonnxruntime.so`
+  - `jni/arm64-v8a/libonnxruntime4j_jni.so`
+
+### C3. Stage QAIRT runtime libraries
+
+```powershell
+.\tools\qnn\stage-qairt-runtime.ps1
+```
+
+Expected staging target:
+
+- `app/src/main/jniLibs/arm64-v8a/`
+
+Expected inventory:
+
+- `libQnnSystem.so`
+- `libQnnHtp.so`
+- `libQnnHtpPrepare.so`
+- versioned `libQnnHtpV*.so`
+- any required RPC bridge such as `libcdsprpc.so`
+
+## Phase D: Verify locally before touching a device
+
+```powershell
+.\gradlew.bat :app:printQnnRuntimePackageStatus --no-daemon
+.\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon
+.\gradlew.bat :app:testDebugUnitTest --no-daemon
+.\gradlew.bat :app:assembleDebug --no-daemon
+.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon
+```
+
+Do not spend cloud-device time until `verifyQnnRuntimePackageInputs` passes.
+
+Success conditions for readiness:
+
+- exactly one custom ORT AAR is detected
+- `addQnn(Map)` is visible
+- embedded JNI libs are present inside the AAR
+- native QNN library count is greater than zero
+- local baseline build and test tasks pass
+
+## Phase E: Validate on a Snapdragon device
+
+### E1. Open the QDC tunnel
+
+Keep the tunnel alive in a dedicated terminal:
+
+```bash
+ssh -i <PRIVATE_KEY_FILE> \
+  -o IdentitiesOnly=yes \
+  -o StrictHostKeyChecking=accept-new \
+  -o ExitOnForwardFailure=yes \
+  -L 15037:<QDC_SESSION_REMOTE_HOST>:5037 \
+  -N sshtunnel@ssh.qdc.qualcomm.com
+```
+
+Notes:
+
+- use a dedicated local port such as `15037` instead of `5037`
+- `<QDC_SESSION_REMOTE_HOST>` changes per session
+- if the key is rejected, fix the key file permissions first
+
+### E2. Verify ADB sees the remote device
+
+```bash
+adb -H 127.0.0.1 -P 15037 devices -l
+```
+
+Optional sanity check:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell getprop ro.product.model
+```
+
+### E3. Install the app and test APK
+
+Build if needed:
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+```
+
+Install:
+
+```bash
+adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/debug/app-debug.apk
+adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+```
+
+### E4. Prefer direct instrumentation over Gradle UTP
+
+ASR strict HTP:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+VPCD strict HTP:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Optional AUTO fallback reruns:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e class com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e class com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+### E5. Interpret failures
+
+- missing `addQnn(Map)`:
+  - wrong AAR or wrong Java API surface
+- `UnsatisfiedLinkError`, `dlopen`, or missing `.so`:
+  - native runtime package is incomplete
+- backend or RPC load failure:
+  - runtime is present, but the device image or backend environment is incomplete
+- unsupported op, data type, or shape:
+  - model graph compatibility issue
+- strict test pass:
+  - capture diagnostics and update `docs/qnn/validation-log.md`
+
+## Promotion checklist
+
+Do not claim Qualcomm NPU support is complete until all of these are recorded:
+
+- strict ASR QNN HTP result on a real Snapdragon target
+- strict VPCD QNN HTP result on a real Snapdragon target
+- fallback still works when QNN is unavailable
+- diagnostics clearly distinguish CPU vs QNN selection
+- benchmark data supports the production decision
+
+## Related docs
+
+- `docs/architecture/overview.md`
+- `docs/architecture/testing.md`
+- `docs/qnn/validation-log.md`
+- `modelassets/README.md`
