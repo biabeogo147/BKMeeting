@@ -67,6 +67,46 @@ public class PunctuationInferenceEngineTest {
         Assert.assertEquals("xin chao", result);
     }
 
+    @Test
+    public void process_padsFixedShapeInputsAndReadsActiveDecoderStep() throws Exception {
+        Map<String, NodeInfo> fixedShapeInputInfo = new LinkedHashMap<>();
+        fixedShapeInputInfo.put("input_ids", new NodeInfo("input_ids", createTensorInfo(new long[]{1, 4}, 8)));
+        fixedShapeInputInfo.put("attention_mask", new NodeInfo("attention_mask", createTensorInfo(new long[]{1, 4}, 8)));
+        fixedShapeInputInfo.put("decoder_input_ids", new NodeInfo("decoder_input_ids", createTensorInfo(new long[]{1, 3}, 8)));
+        fixedShapeInputInfo.put("decoder_attention_mask", new NodeInfo("decoder_attention_mask", createTensorInfo(new long[]{1, 3}, 8)));
+        RecordingTokenizer tokenizer = new RecordingTokenizer();
+        PunctuationInferenceEngine engine = createEngine(
+                new PostProcessConfig(),
+                tokenizer,
+                fixedShapeInputInfo,
+                inputs -> {
+                    long[][] inputIds = inputs.get("input_ids");
+                    long[][] attentionMask = inputs.get("attention_mask");
+                    long[][] decoderInputIds = inputs.get("decoder_input_ids");
+                    long[][] decoderAttentionMask = inputs.get("decoder_attention_mask");
+
+                    Assert.assertArrayEquals(new long[]{11L, 12L, 0L, 0L}, inputIds[0]);
+                    Assert.assertArrayEquals(new long[]{1L, 1L, 0L, 0L}, attentionMask[0]);
+
+                    if (decoderInputIds[0][1] == 0L) {
+                        Assert.assertArrayEquals(new long[]{9L, 0L, 0L}, decoderInputIds[0]);
+                        Assert.assertArrayEquals(new long[]{1L, 0L, 0L}, decoderAttentionMask[0]);
+                        return logitsWithTokenAtPosition(0, 7);
+                    }
+
+                    Assert.assertArrayEquals(new long[]{9L, 7L, 0L}, decoderInputIds[0]);
+                    Assert.assertArrayEquals(new long[]{1L, 1L, 0L}, decoderAttentionMask[0]);
+                    return logitsWithTokenAtPosition(1, 2);
+                },
+                3
+        );
+
+        String result = engine.process(new DecodedTokensResult(Collections.emptyList(), "xin chao", Collections.emptyList()));
+
+        Assert.assertEquals("punctuated", result);
+        Assert.assertEquals(List.of(7, 2), tokenizer.lastDecodedIds);
+    }
+
     private static PunctuationInferenceEngine createEngine(PostProcessConfig config) throws Exception {
         return createEngine(config, new NoopTokenizer(), singleInputInfo());
     }
@@ -81,11 +121,19 @@ public class PunctuationInferenceEngineTest {
                                                            PunctuationTokenizer tokenizer,
                                                            Map<String, NodeInfo> inputInfo,
                                                            RunDelegate runner) throws Exception {
+        return createEngine(config, tokenizer, inputInfo, runner, 8);
+    }
+
+    private static PunctuationInferenceEngine createEngine(PostProcessConfig config,
+                                                           PunctuationTokenizer tokenizer,
+                                                           Map<String, NodeInfo> inputInfo,
+                                                           RunDelegate runner,
+                                                           int maxDecodeLength) throws Exception {
         return new PunctuationInferenceEngine(
                 config,
                 new FixedInputInfoRunner(inputInfo, runner),
                 tokenizer,
-                8
+                maxDecodeLength
         );
     }
 
@@ -152,9 +200,55 @@ public class PunctuationInferenceEngineTest {
         }
     }
 
+    private static final class RecordingTokenizer implements PunctuationTokenizer {
+        private List<Integer> lastDecodedIds = Collections.emptyList();
+
+        @Override
+        public long[] encode(String text, int maxLength) {
+            return new long[]{11L, 12L};
+        }
+
+        @Override
+        public String decode(List<Integer> tokenIds) {
+            lastDecodedIds = List.copyOf(tokenIds);
+            return tokenIds.equals(List.of(7, 2)) ? "punctuated" : "";
+        }
+
+        @Override
+        public int getPadTokenId() {
+            return 0;
+        }
+
+        @Override
+        public int getEosTokenId() {
+            return 2;
+        }
+
+        @Override
+        public int getDecoderStartTokenId() {
+            return 9;
+        }
+
+        @Override
+        public int getMaxSourceLength() {
+            return 32;
+        }
+    }
+
+    private static float[][][] logitsWithTokenAtPosition(int position, int tokenId) {
+        float[][][] logits = new float[1][3][16];
+        logits[0][position][tokenId] = 10.0f;
+        logits[0][2][15] = 1.0f;
+        return logits;
+    }
+
     private static TensorInfo createTensorInfo(int typeInt) throws Exception {
+        return createTensorInfo(new long[]{1}, typeInt);
+    }
+
+    private static TensorInfo createTensorInfo(long[] shape, int typeInt) throws Exception {
         Constructor<TensorInfo> constructor = TensorInfo.class.getDeclaredConstructor(long[].class, String[].class, int.class);
         constructor.setAccessible(true);
-        return constructor.newInstance(new long[]{1}, new String[]{""}, typeInt);
+        return constructor.newInstance(shape, new String[]{""}, typeInt);
     }
 }

@@ -73,13 +73,15 @@ public class PunctuationInferenceEngine {
             for (int step = 0; step < maxDecodeLength; step++) {
                 long[] decoderInputIds = toLongArray(decoderIds);
                 long[] decoderAttentionMask = ones(decoderInputIds.length);
-                Object logits = sessionRunner.run(sessionBinding.buildInputs(
+                PreparedInputs preparedInputs = sessionBinding.buildInputs(
                         inputIds,
                         attentionMask,
                         decoderInputIds,
-                        decoderAttentionMask
-                ));
-                int nextTokenId = argmaxLastLogits(logits);
+                        decoderAttentionMask,
+                        tokenizer.getPadTokenId()
+                );
+                Object logits = sessionRunner.run(preparedInputs.inputs);
+                int nextTokenId = argmaxLogitsAtPosition(logits, preparedInputs.activeDecoderIndex);
                 decoderIds.add(nextTokenId);
                 if (nextTokenId == tokenizer.getEosTokenId()) {
                     break;
@@ -127,22 +129,22 @@ public class PunctuationInferenceEngine {
         return builder.toString();
     }
 
-    static int argmaxLastLogits(Object logits) {
+    static int argmaxLogitsAtPosition(Object logits, int position) {
         if (logits instanceof float[][][]) {
             float[][][] tensor = (float[][][]) logits;
-            return argmax(tensor[0][tensor[0].length - 1]);
+            return argmax(tensor[0][resolvePosition(position, tensor[0].length)]);
         }
         if (logits instanceof float[][]) {
             float[][] tensor = (float[][]) logits;
-            return argmax(tensor[tensor.length - 1]);
+            return argmax(tensor[resolvePosition(position, tensor.length)]);
         }
         if (logits instanceof long[][][]) {
             long[][][] tensor = (long[][][]) logits;
-            return argmax(tensor[0][tensor[0].length - 1]);
+            return argmax(tensor[0][resolvePosition(position, tensor[0].length)]);
         }
         if (logits instanceof long[][]) {
             long[][] tensor = (long[][]) logits;
-            return argmax(tensor[tensor.length - 1]);
+            return argmax(tensor[resolvePosition(position, tensor.length)]);
         }
         throw new IllegalArgumentException("Unsupported logits type: " + (logits == null ? "null" : logits.getClass()));
     }
@@ -183,6 +185,19 @@ public class PunctuationInferenceEngine {
             values[i] = ids.get(i);
         }
         return values;
+    }
+
+    private static int resolvePosition(int requestedPosition, int length) {
+        if (length <= 0) {
+            throw new IllegalArgumentException("Logits tensor must contain at least one decode position");
+        }
+        if (requestedPosition < 0) {
+            return 0;
+        }
+        if (requestedPosition >= length) {
+            return length - 1;
+        }
+        return requestedPosition;
     }
 
     interface SessionRunner {
@@ -229,15 +244,21 @@ public class PunctuationInferenceEngine {
         private final String attentionMaskName;
         private final String decoderInputIdsName;
         private final String decoderAttentionMaskName;
+        private final int fixedInputIdsLength;
+        private final int fixedDecoderInputIdsLength;
 
         private SessionBinding(String inputIdsName,
                                String attentionMaskName,
                                String decoderInputIdsName,
-                               String decoderAttentionMaskName) {
+                               String decoderAttentionMaskName,
+                               int fixedInputIdsLength,
+                               int fixedDecoderInputIdsLength) {
             this.inputIdsName = inputIdsName;
             this.attentionMaskName = attentionMaskName;
             this.decoderInputIdsName = decoderInputIdsName;
             this.decoderAttentionMaskName = decoderAttentionMaskName;
+            this.fixedInputIdsLength = fixedInputIdsLength;
+            this.fixedDecoderInputIdsLength = fixedDecoderInputIdsLength;
         }
 
         static SessionBinding tryCreate(Map<String, NodeInfo> inputInfo) {
@@ -255,20 +276,31 @@ public class PunctuationInferenceEngine {
                     INPUT_IDS,
                     ATTENTION_MASK,
                     DECODER_INPUT_IDS,
-                    DECODER_ATTENTION_MASK
+                    DECODER_ATTENTION_MASK,
+                    resolveFixedSequenceLength(inputInfo.get(INPUT_IDS)),
+                    resolveFixedSequenceLength(inputInfo.get(DECODER_INPUT_IDS))
             );
         }
 
-        Map<String, long[][]> buildInputs(long[] inputIds,
-                                          long[] attentionMask,
-                                          long[] decoderInputIds,
-                                          long[] decoderAttentionMask) {
+        PreparedInputs buildInputs(long[] inputIds,
+                                   long[] attentionMask,
+                                   long[] decoderInputIds,
+                                   long[] decoderAttentionMask,
+                                   int padTokenId) {
+            long[] preparedInputIds = padToFixedLength(inputIds, fixedInputIdsLength, padTokenId);
+            long[] preparedAttentionMask = padToFixedLength(attentionMask, fixedInputIdsLength, 0L);
+            long[] preparedDecoderInputIds = padToFixedLength(decoderInputIds, fixedDecoderInputIdsLength, padTokenId);
+            long[] preparedDecoderAttentionMask = padToFixedLength(
+                    decoderAttentionMask,
+                    fixedDecoderInputIdsLength,
+                    0L
+            );
             Map<String, long[][]> inputs = new LinkedHashMap<>();
-            inputs.put(inputIdsName, new long[][]{inputIds});
-            inputs.put(attentionMaskName, new long[][]{attentionMask});
-            inputs.put(decoderInputIdsName, new long[][]{decoderInputIds});
-            inputs.put(decoderAttentionMaskName, new long[][]{decoderAttentionMask});
-            return inputs;
+            inputs.put(inputIdsName, new long[][]{preparedInputIds});
+            inputs.put(attentionMaskName, new long[][]{preparedAttentionMask});
+            inputs.put(decoderInputIdsName, new long[][]{preparedDecoderInputIds});
+            inputs.put(decoderAttentionMaskName, new long[][]{preparedDecoderAttentionMask});
+            return new PreparedInputs(inputs, Math.max(0, decoderInputIds.length - 1));
         }
 
         private static boolean validateTensor(Map<String, NodeInfo> inputInfo, String name) {
@@ -277,6 +309,55 @@ public class PunctuationInferenceEngine {
                 return false;
             }
             return nodeInfo.getInfo() instanceof TensorInfo;
+        }
+
+        private static int resolveFixedSequenceLength(NodeInfo nodeInfo) {
+            if (nodeInfo == null || !(nodeInfo.getInfo() instanceof TensorInfo)) {
+                return -1;
+            }
+            long[] shape = ((TensorInfo) nodeInfo.getInfo()).getShape();
+            if (shape == null || shape.length < 2) {
+                return -1;
+            }
+            long sequenceLength = shape[1];
+            return sequenceLength > 0 && sequenceLength <= Integer.MAX_VALUE
+                    ? (int) sequenceLength
+                    : -1;
+        }
+
+        private static long[] padToFixedLength(long[] values, int fixedLength, long fillValue) {
+            if (values == null) {
+                return fixedLength > 0 ? filledArray(fixedLength, fillValue) : new long[0];
+            }
+            if (fixedLength <= 0 || values.length == fixedLength) {
+                return values;
+            }
+            if (values.length > fixedLength) {
+                throw new IllegalArgumentException(
+                        "Input length " + values.length + " exceeds fixed shape " + fixedLength
+                );
+            }
+            long[] padded = filledArray(fixedLength, fillValue);
+            System.arraycopy(values, 0, padded, 0, values.length);
+            return padded;
+        }
+
+        private static long[] filledArray(int length, long fillValue) {
+            long[] values = new long[length];
+            if (fillValue != 0L) {
+                Arrays.fill(values, fillValue);
+            }
+            return values;
+        }
+    }
+
+    static final class PreparedInputs {
+        final Map<String, long[][]> inputs;
+        final int activeDecoderIndex;
+
+        private PreparedInputs(Map<String, long[][]> inputs, int activeDecoderIndex) {
+            this.inputs = inputs;
+            this.activeDecoderIndex = activeDecoderIndex;
         }
     }
 }

@@ -22,6 +22,28 @@ Still missing before real NPU execution:
 
 The current Maven `com.microsoft.onnxruntime:onnxruntime-android:1.19.2` path remains the CPU-capable baseline. It is expected to fail QNN registration because it does not expose the QNN Java API in this repo's current setup.
 
+## Local Readiness Snapshot
+
+Observed in this repo session before device validation:
+
+- Android SDK path present in `local.properties`: `D:\dev\android_sdk`
+- Android NDK path is not configured yet in this workspace snapshot
+- custom ORT QNN AAR staged in `app/libs/`: no
+- native QNN/HTP `.so` files staged in `app/src/main/jniLibs/arm64-v8a/`: no
+- local baseline checks passed:
+  - `.\gradlew.bat :app:testDebugUnitTest --no-daemon`
+  - `.\gradlew.bat :app:assembleDebug --no-daemon`
+  - `.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon`
+
+Gradle readiness helpers now exist:
+
+```powershell
+.\gradlew.bat :app:printQnnRuntimePackageStatus --no-daemon
+.\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon
+```
+
+The first command prints the currently selected ORT runtime source and native library inventory. The second command fails fast until the custom AAR and native QNN libraries are both staged.
+
 ## Official Runtime Facts
 
 - ONNX Runtime QNN Execution Provider supports Android and Windows devices with Qualcomm Snapdragon SoCs.
@@ -48,6 +70,8 @@ Record these before replacing the Maven `onnxruntime-android` dependency:
 - Build host OS
 - Target ABI: `arm64-v8a`
 - Whether QNN SDK redistributable libraries may be committed or must be supplied outside git
+
+If the NDK is not installed yet, stop here and install/pin it before attempting the ORT Android QNN build. This repo snapshot currently has the SDK path configured but no `android_sdk\ndk\...` directory present.
 
 ## Reference Build Commands
 
@@ -81,7 +105,7 @@ Linux:
 
 ## BKMeeting Packaging Target
 
-- Put the custom ORT Android AAR under `app/libs/` after the artifact name is finalized.
+- Put the custom ORT Android AAR under `app/libs/` after the artifact name is finalized. The app now auto-selects a local `onnxruntime*.aar` from that folder when exactly one file is present.
 - Put required QNN/HTP native libraries under `app/src/main/jniLibs/arm64-v8a/` if they are allowed to ship with the APK.
 - Keep `CPU_ONLY` working with the existing runtime before enabling `AUTO_QNN_HTP_THEN_CPU`.
 - Keep `QNN_HTP_STRICT` as a validation-only mode until physical Snapdragon tests pass.

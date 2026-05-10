@@ -43,6 +43,41 @@ Remaining hard gate:
 - run strict HTP validation on physical Snapdragon hardware;
 - collect benchmarks before promotion.
 
+## Local Readiness Commands
+
+Before any connected-device run, use:
+
+```powershell
+.\gradlew.bat :app:printQnnRuntimePackageStatus --no-daemon
+.\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon
+```
+
+The first command is non-blocking and prints the active ORT runtime source plus staged native library names. The second command must pass before a session should claim the repo is ready for custom QNN runtime validation.
+
+## Instrumentation Entry Points
+
+AUTO fallback validation on emulator/non-NPU hardware:
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest --no-daemon
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest --no-daemon
+```
+
+These tests default to expecting CPU fallback. If they are run later on a QNN-capable target while still using `AUTO`, allow a successful QNN selection explicitly:
+
+```powershell
+-Pandroid.testInstrumentationRunnerArguments.qnn.auto.allowQnn=true
+```
+
+Strict HTP validation on physical Snapdragon hardware:
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest -Pandroid.testInstrumentationRunnerArguments.qnn.htp.required=true --no-daemon
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest -Pandroid.testInstrumentationRunnerArguments.qnn.htp.required=true --no-daemon
+```
+
+The strict tests are guarded and skip unless `qnn.htp.required=true` is passed. When that flag is present, any missing `addQnn(...)` API, missing native library, unsupported backend, or graph coverage failure should fail the test loudly.
+
 ## Zipformer Quantized Acceptance Policy
 
 `zipformer/qnn_u16u8` is allowed to drift from the FP32 transcript because it is a quantized runtime candidate. Exact FP32 transcript parity is not a blocker for QNN runtime wiring.
@@ -131,3 +166,9 @@ ASR_RUNTIME requested=QNN_HTP_STRICT selected=QNN_HTP component=encoder
 PUNCT_RUNTIME requested=QNN_HTP_STRICT selected=QNN_HTP component=model
 PUNCT_RUNTIME tokenizerProvider=CPU reason=first_slice_policy
 ```
+
+Current implementation note:
+
+- the runtime diagnostics object records `requested` and `selected` as execution modes such as `AUTO_QNN_HTP_THEN_CPU` or `QNN_HTP_STRICT`
+- provider placement is captured separately in `encoder=...`, `decoder=...`, `joiner=...`, `punctuationModel=...`, and `tokenizer=...`
+- for AUTO fallback runs on this repo snapshot, the important proof is `selected=CPU_ONLY` plus a non-empty `fallbackReason`

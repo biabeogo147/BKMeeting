@@ -31,6 +31,34 @@ Still missing:
 - Physical Snapdragon strict HTP instrumentation.
 - Benchmark result and promotion decision.
 
+## Current Validation Status
+
+Observed in the 2026-05-10 execution session:
+
+- Local baseline verification already passed:
+  - `.\gradlew.bat :app:testDebugUnitTest --no-daemon`
+  - `.\gradlew.bat :app:assembleDebug --no-daemon`
+  - `.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon`
+- Cloud-hosted Snapdragon device access was proven through Qualcomm Device Cloud SSH tunnel plus ADB remote host mode.
+- APK install on physical Snapdragon succeeded for both:
+  - `app-debug.apk`
+  - `app-debug-androidTest.apk`
+- Physical-device AUTO fallback validation already passed through direct instrumentation:
+  - `com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest`
+  - `com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest`
+- The VPCD device run exposed and then validated a real bugfix in the fixed-shape CPU fallback path:
+  - `app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngine.java`
+  - `app/src/test/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngineTest.java`
+- Physical-device strict validation currently fails at the expected runtime packaging gate:
+  - `com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest`
+  - failure reason: the current Maven `onnxruntime-android:1.19.2` path does not expose `OrtSession.SessionOptions.addQnn(Map<String, String>)`
+
+Interpretation:
+
+- The BKMeeting Android runtime scaffolding is now proven on real Snapdragon hardware for CPU and AUTO fallback behavior.
+- The remaining work is no longer "make Android runtime logic work". The remaining work is "stage the correct custom ORT/QNN runtime artifacts and rerun strict HTP validation".
+- Do not spend time reworking ASR/VPCD runtime wiring unless the custom AAR or native library bring-up exposes a new adapter mismatch.
+
 ## Model Targets
 
 ASR:
@@ -170,6 +198,45 @@ javap -classpath app\libs\<custom-onnxruntime-qnn>.aar ai.onnxruntime.OrtSession
 If `javap` cannot read the AAR directly, extract `classes.jar` first and run `javap` on it.
 
 Expected: `addQnn(java.util.Map...)` or compatible QNN registration method is visible. If not, stop and adapt `DefaultOrtSessionOptionsConfigurer` before continuing.
+
+### Task 2 Runbook: Artifact Staging Checklist
+
+Use this checklist before claiming the repo is ready for strict QNN validation:
+
+- [ ] `app/libs/` contains exactly one custom `onnxruntime*.aar`
+- [ ] that AAR is not `onnxruntime-extensions-android*.aar`
+- [ ] `app/src/main/jniLibs/arm64-v8a/` contains the required QNN runtime `.so` files
+- [ ] `.\gradlew.bat :app:printQnnRuntimePackageStatus --no-daemon` reports:
+  - custom ORT AAR count = `1`
+  - native QNN lib count > `0`
+  - `Ready for custom runtime validation: true`
+- [ ] `.\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon` passes
+
+Reference staging paths already wired in Gradle:
+
+- custom ORT AAR discovery: `app/build.gradle.kts`
+- native library discovery path: `app/src/main/jniLibs/arm64-v8a/`
+
+Recommended copy commands:
+
+```powershell
+Copy-Item "<AAR_PATH>" "app\libs\"
+New-Item -ItemType Directory -Force "app\src\main\jniLibs\arm64-v8a" | Out-Null
+Copy-Item "<QNN_LIB_DIR>\*.so" "app\src\main\jniLibs\arm64-v8a\"
+```
+
+Recommended metadata capture:
+
+```text
+AAR filename:
+AAR SHA256:
+ORT source tag/commit:
+QNN SDK version:
+QNN SDK source path:
+native lib filename:
+native lib SHA256:
+redistribution policy:
+```
 
 ## Task 3: Package Native QNN/HTP Libraries
 
@@ -379,6 +446,110 @@ Expected on supported Snapdragon target: `model.mobile.onnx` QNN HTP session cre
 ```
 
 Expected: pass only if QNN HTP session policy is actually covered. If it fails, record the exact provider/graph/runtime blocker.
+
+### Task 6 Runbook: Qualcomm Device Cloud SSH Tunnel And ADB
+
+Use this runbook for physical-device validation sessions. The remote host value changes per QDC session, so do not hard-code it in repo docs outside this section.
+
+#### Preferred topology
+
+Use a dedicated local port such as `15037` for the forwarded ADB server instead of `5037`. This avoids collisions with a local desktop ADB server.
+
+#### Terminal A: keep the SSH tunnel alive
+
+```powershell
+ssh -i "D:\DS-AI\BKMeeting-Research\qdc_id_2026-5-10_1054.pem" `
+  -o IdentitiesOnly=yes `
+  -o StrictHostKeyChecking=accept-new `
+  -o ExitOnForwardFailure=yes `
+  -L 15037:<QDC_SESSION_REMOTE_HOST>:5037 `
+  -N sshtunnel@ssh.qdc.qualcomm.com
+```
+
+Replace:
+
+```text
+<QDC_SESSION_REMOTE_HOST>
+```
+
+with the per-session host shown by Qualcomm Device Cloud, for example:
+
+```text
+sa586773.sa.svc.cluster.local
+```
+
+Keep this terminal open for the entire validation run.
+
+If the SSH key file is rejected on Windows, fix permissions before retrying. A private key error is separate from ADB or device readiness.
+
+#### Terminal B: verify the remote device is visible
+
+```powershell
+& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 devices -l
+```
+
+Expected:
+
+- a real device serial is listed
+- the model is visible, for example `Taro for arm64`
+
+Optional sanity check:
+
+```powershell
+& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell getprop ro.product.model
+```
+
+#### Build artifacts before install
+
+```powershell
+cd D:\DS-AI\BKMeeting-Research\BKMeeting
+.\gradlew.bat :app:testDebugUnitTest --no-daemon
+.\gradlew.bat :app:assembleDebug --no-daemon
+.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon
+```
+
+#### Install APKs through the tunnel
+
+```powershell
+& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 install -r "D:\DS-AI\BKMeeting-Research\BKMeeting\app\build\outputs\apk\debug\app-debug.apk"
+& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 install -r "D:\DS-AI\BKMeeting-Research\BKMeeting\app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk"
+```
+
+#### Prefer direct instrumentation over Gradle UTP
+
+The 2026-05-10 cloud-device session showed that direct `adb shell am instrument` is more reliable than Gradle UTP for this environment. Use Gradle `connectedDebugAndroidTest` only if direct instrumentation is unavailable or if a later session proves UTP stable.
+
+Run ASR strict test:
+
+```powershell
+& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell am instrument -w -r -e qnn.htp.required true -e class com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Run VPCD strict test:
+
+```powershell
+& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell am instrument -w -r -e qnn.htp.required true -e class com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Optional AUTO fallback reruns on physical device:
+
+```powershell
+& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell am instrument -w -r -e class com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+& "D:\dev\android_sdk\platform-tools\adb.exe" -H 127.0.0.1 -P 15037 shell am instrument -w -r -e class com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+#### Result interpretation checklist
+
+- `addQnn(Map...)` missing:
+  - wrong AAR or wrong Java API surface
+- `UnsatisfiedLinkError`, `dlopen`, or missing `.so`:
+  - native runtime package incomplete
+- backend/HTP init failure:
+  - QNN runtime present, but backend or device environment not ready
+- unsupported op/data type/shape:
+  - model graph compatibility issue, not packaging
+- strict test pass:
+  - capture diagnostics and update `docs/qnn-device-validation.md` immediately
 
 ## Task 7: Debug Strict HTP Failures By Category
 
