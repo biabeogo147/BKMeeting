@@ -13,6 +13,7 @@ public class QnnProviderOptionsTest {
         Map<String, String> options = QnnProviderOptions.forProvider(RuntimeProvider.QNN_HTP, config);
 
         Assert.assertEquals("htp", options.get("backend_type"));
+        Assert.assertEquals("libQnnHtp.so", options.get("backend_path"));
         Assert.assertEquals("burst", options.get("htp_performance_mode"));
         Assert.assertEquals("basic", options.get("profiling_level"));
     }
@@ -24,7 +25,29 @@ public class QnnProviderOptionsTest {
         Map<String, String> options = QnnProviderOptions.forProvider(RuntimeProvider.QNN_CPU, config);
 
         Assert.assertEquals("cpu", options.get("backend_type"));
+        Assert.assertEquals("libQnnCpu.so", options.get("backend_path"));
         Assert.assertFalse(options.containsKey("htp_performance_mode"));
         Assert.assertEquals("off", options.get("profiling_level"));
+    }
+
+    @Test
+    public void htpOptionsIncludeOptionalDeviceHintsWhenProvided() {
+        RuntimeConfig config = new RuntimeConfig(
+                ExecutionMode.QNN_HTP_STRICT,
+                "htp",
+                "balanced",
+                false,
+                "warning",
+                0,
+                36,
+                69,
+                0
+        );
+
+        Map<String, String> options = QnnProviderOptions.forProvider(RuntimeProvider.QNN_HTP, config);
+
+        Assert.assertEquals("36", options.get("soc_model"));
+        Assert.assertEquals("69", options.get("htp_arch"));
+        Assert.assertEquals("0", options.get("device_id"));
     }
 }

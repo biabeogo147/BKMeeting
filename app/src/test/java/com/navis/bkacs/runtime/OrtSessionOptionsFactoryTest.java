@@ -41,6 +41,7 @@ public class OrtSessionOptionsFactoryTest {
         Assert.assertNotNull(options);
         Assert.assertTrue(configurer.addQnnCalled);
         Assert.assertEquals("htp", configurer.providerOptions.get("backend_type"));
+        Assert.assertEquals("libQnnHtp.so", configurer.providerOptions.get("backend_path"));
         Assert.assertEquals("balanced", configurer.providerOptions.get("htp_performance_mode"));
     }
 
@@ -60,6 +61,23 @@ public class OrtSessionOptionsFactoryTest {
         Assert.assertTrue(configurer.addQnnCalled);
     }
 
+    @Test
+    public void runtimeConfigAppliesSessionLogControls() throws Exception {
+        CapturingConfigurer configurer = new CapturingConfigurer();
+        FakeOptions fakeOptions = new FakeOptions();
+        OrtSessionOptionsFactory factory = new OrtSessionOptionsFactory(configurer, () -> fakeOptions);
+
+        factory.create(
+                RuntimeProvider.QNN_HTP,
+                true,
+                new RuntimeConfig(ExecutionMode.QNN_HTP_STRICT, "htp", "balanced", false, "verbose", 4),
+                new AsrConfig.InferenceConfig(false, 200, 80, 2, 1)
+        );
+
+        Assert.assertEquals(ai.onnxruntime.OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE, fakeOptions.logLevel);
+        Assert.assertEquals(4, fakeOptions.logVerbosityLevel);
+    }
+
     private static final class CapturingConfigurer implements OrtSessionOptionsConfigurer {
         private boolean addQnnCalled;
         private Map<String, String> providerOptions;
@@ -76,6 +94,9 @@ public class OrtSessionOptionsFactoryTest {
     }
 
     private static final class FakeOptions implements OrtSessionOptionsAdapter {
+        private ai.onnxruntime.OrtLoggingLevel logLevel;
+        private int logVerbosityLevel;
+
         @Override
         public void setOptimizationLevel(ai.onnxruntime.OrtSession.SessionOptions.OptLevel optLevel) {
         }
@@ -90,6 +111,16 @@ public class OrtSessionOptionsFactoryTest {
 
         @Override
         public void addConfigEntry(String key, String value) {
+        }
+
+        @Override
+        public void setSessionLogLevel(ai.onnxruntime.OrtLoggingLevel logLevel) {
+            this.logLevel = logLevel;
+        }
+
+        @Override
+        public void setSessionLogVerbosityLevel(int level) {
+            this.logVerbosityLevel = level;
         }
 
         @Override

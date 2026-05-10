@@ -263,6 +263,19 @@ Expected inventory:
 - versioned `libQnnHtpV*.so`
 - any required RPC bridge such as `libcdsprpc.so`
 
+### C4. Confirm provider options include the backend library
+
+For this repo's Android bring-up, QNN provider options must include `backend_path`.
+
+The current working policy is:
+
+- `QNN_HTP` -> `backend_path = libQnnHtp.so`
+- `QNN_CPU` -> `backend_path = libQnnCpu.so`
+
+This matches the vendored ORT QNN test pattern on non-Windows targets and avoids the earlier runtime failure:
+
+- `QNNExecutionProvider: No backend path provided.`
+
 ## Phase D: Verify locally before touching a device
 
 ```powershell
@@ -363,18 +376,57 @@ adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
   com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
+If the device is QNN-capable and AUTO mode truly selects QNN, rerun with:
+
+```bash
+-e qnn.auto.allowQnn true
+```
+
+BKMeeting now probes strict QNN first in AUTO mode. That means:
+
+- if HTP device creation fails, AUTO should fall back to CPU and still pass without `qnn.auto.allowQnn=true`
+- only use `qnn.auto.allowQnn=true` when diagnostics show real QNN selection after the strict probe succeeds
+
 ### E5. Interpret failures
 
 - missing `addQnn(Map)`:
   - wrong AAR or wrong Java API surface
+- `No backend path provided`:
+  - QNN provider options are missing `backend_path`
 - `UnsatisfiedLinkError`, `dlopen`, or missing `.so`:
   - native runtime package is incomplete
 - backend or RPC load failure:
   - runtime is present, but the device image or backend environment is incomplete
+- `QNN SetupBackend failed Failed to create device. Error: 14001`:
+  - backend loading started, but HTP device creation failed with `QNN_DEVICE_ERROR_INVALID_CONFIG`
+  - investigate hosted-device backend requirements, RPC dependencies, and provider options before changing model graphs
 - unsupported op, data type, or shape:
   - model graph compatibility issue
 - strict test pass:
   - capture diagnostics and update `docs/qnn/validation-log.md`
+
+### E6. Use the direct HTP probe when ORT evidence is inconclusive
+
+If strict ORT tests fail and you need to know whether the blocker is inside ORT or below it, use:
+
+- `tools/qnn/qnn_htp_probe.cpp`
+
+Suggested flow:
+
+1. cross-compile the probe with the Android NDK
+2. push the probe plus staged QAIRT `.so` files to `/data/local/tmp/qnn_probe`
+3. run it with:
+
+```bash
+LD_LIBRARY_PATH=/data/local/tmp/qnn_probe ./qnn_htp_probe
+```
+
+Use this probe to answer a narrower question:
+
+- can `QnnDevice_getPlatformInfo` succeed?
+- can `QnnDevice_create` succeed at all on this device image?
+
+If direct `QnnDevice_create` fails with `14001` for null config and basic HTP configs, treat that as an environment or compatibility blocker first. Do not jump straight to model graph changes.
 
 ## Promotion checklist
 

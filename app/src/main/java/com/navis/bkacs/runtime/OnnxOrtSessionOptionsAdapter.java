@@ -1,6 +1,7 @@
 package com.navis.bkacs.runtime;
 
 import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtLoggingLevel;
 import ai.onnxruntime.OrtSession;
 
 final class OnnxOrtSessionOptionsAdapter implements OrtSessionOptionsAdapter {
@@ -32,6 +33,16 @@ final class OnnxOrtSessionOptionsAdapter implements OrtSessionOptionsAdapter {
     @Override
     public void addConfigEntry(String key, String value) throws OrtException {
         options.addConfigEntry(key, value);
+    }
+
+    @Override
+    public void setSessionLogLevel(OrtLoggingLevel logLevel) throws OrtException {
+        options.setSessionLogLevel(logLevel);
+    }
+
+    @Override
+    public void setSessionLogVerbosityLevel(int level) throws OrtException {
+        options.setSessionLogVerbosityLevel(level);
     }
 
     @Override

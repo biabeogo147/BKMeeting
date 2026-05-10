@@ -74,6 +74,23 @@ public class AsrProviderAssignmentTest {
         Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
     }
 
+    @Test
+    public void strictProbeKeepsQnnProvidersAndForcesStrictFallbackDisabled() {
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                "zipformer/qnn_u16u8",
+                fixedZipformerManifest(),
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        AsrProviderAssignment strictProbe = assignment.forStrictProbe();
+
+        Assert.assertNotSame(assignment, strictProbe);
+        Assert.assertEquals(RuntimeProvider.QNN_HTP, strictProbe.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, strictProbe.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, strictProbe.joinerProvider);
+        Assert.assertTrue(strictProbe.strictQnn);
+    }
+
     private static ModelBundleManifest fixedZipformerManifest() {
         return manifest("{"
                 + "\"bundle_version\":1,"

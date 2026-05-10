@@ -55,6 +55,10 @@ public class PunctuationOnnxSessionManager {
                 activeRuntime
         );
         try {
+            if (shouldProbeAutoQnn(activeRuntime, assignment)) {
+                session = createSession(paths, activeRuntime, assignment.forStrictProbe());
+                closeSessionOnly();
+            }
             session = createSession(paths, activeRuntime, assignment);
             diagnostics = RuntimeDiagnostics.builder("punctuation")
                     .requestedMode(activeRuntime.executionMode)
@@ -90,6 +94,15 @@ public class PunctuationOnnxSessionManager {
         Log.i(TAG, "Loaded punctuation model: " + paths.modelPath);
         Log.i(TAG, "Punctuation inputs: " + session.getInputInfo().keySet());
         Log.i(TAG, "Punctuation outputs: " + session.getOutputInfo().keySet());
+    }
+
+    private static boolean shouldProbeAutoQnn(
+            RuntimeConfig runtimeConfig,
+            PunctuationProviderAssignment assignment
+    ) {
+        return runtimeConfig.executionMode == ExecutionMode.AUTO_QNN_HTP_THEN_CPU
+                && assignment.requestsQnn()
+                && !assignment.strictQnn;
     }
 
     private OrtSession createSession(

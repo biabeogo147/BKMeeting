@@ -57,6 +57,10 @@ public class OnnxSessionManager {
         );
 
         try {
+            if (shouldProbeAutoQnn(activeRuntime, assignment)) {
+                createSessions(paths, config, activeRuntime, assignment.forStrictProbe());
+                closeSessionsOnly();
+            }
             createSessions(paths, config, activeRuntime, assignment);
             diagnostics = RuntimeDiagnostics.builder("asr")
                     .requestedMode(activeRuntime.executionMode)
@@ -89,6 +93,12 @@ public class OnnxSessionManager {
                     .fallbackReason(error.getClass().getSimpleName() + ": " + error.getMessage())
                     .build();
         }
+    }
+
+    private static boolean shouldProbeAutoQnn(RuntimeConfig runtimeConfig, AsrProviderAssignment assignment) {
+        return runtimeConfig.executionMode == ExecutionMode.AUTO_QNN_HTP_THEN_CPU
+                && assignment.requestsQnn()
+                && !assignment.strictQnn;
     }
 
     private void createSessions(

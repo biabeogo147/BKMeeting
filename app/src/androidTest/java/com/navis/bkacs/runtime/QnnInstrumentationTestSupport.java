@@ -22,6 +22,11 @@ import java.util.List;
 public final class QnnInstrumentationTestSupport {
     private static final String ARG_QNN_HTP_REQUIRED = "qnn.htp.required";
     private static final String ARG_AUTO_ALLOW_QNN = "qnn.auto.allowQnn";
+    private static final String ARG_ORT_SESSION_LOG_LEVEL = "qnn.ort.sessionLogLevel";
+    private static final String ARG_ORT_SESSION_LOG_VERBOSITY = "qnn.ort.sessionLogVerbosity";
+    private static final String ARG_QNN_SOC_MODEL = "qnn.ort.socModel";
+    private static final String ARG_QNN_HTP_ARCH = "qnn.ort.htpArch";
+    private static final String ARG_QNN_DEVICE_ID = "qnn.ort.deviceId";
     private static final String ZIPFORMER_QNN_NAMESPACE = "models/asr/zipformer/qnn_u16u8";
     private static final String VPCD_QNN_NAMESPACE = "models/punctuation/vpcd/qnn_fixed_1024x128";
 
@@ -41,11 +46,31 @@ public final class QnnInstrumentationTestSupport {
     }
 
     public static RuntimeConfig autoQnnRuntime() {
-        return new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false);
+        return new RuntimeConfig(
+                ExecutionMode.AUTO_QNN_HTP_THEN_CPU,
+                "htp",
+                "balanced",
+                false,
+                sessionLogLevelArg(),
+                sessionLogVerbosityArg(),
+                intArg(ARG_QNN_SOC_MODEL, 0),
+                intArg(ARG_QNN_HTP_ARCH, 0),
+                intArg(ARG_QNN_DEVICE_ID, 0)
+        );
     }
 
     public static RuntimeConfig strictQnnRuntime() {
-        return new RuntimeConfig(ExecutionMode.QNN_HTP_STRICT, "htp", "balanced", false);
+        return new RuntimeConfig(
+                ExecutionMode.QNN_HTP_STRICT,
+                "htp",
+                "balanced",
+                false,
+                sessionLogLevelArg(),
+                sessionLogVerbosityArg(),
+                intArg(ARG_QNN_SOC_MODEL, 0),
+                intArg(ARG_QNN_HTP_ARCH, 0),
+                intArg(ARG_QNN_DEVICE_ID, 0)
+        );
     }
 
     public static AsrConfig.ModelConfig zipformerQnnModelConfig() {
@@ -173,6 +198,38 @@ public final class QnnInstrumentationTestSupport {
         Bundle arguments = InstrumentationRegistry.getArguments();
         String raw = arguments == null ? null : arguments.getString(key);
         return raw == null ? defaultValue : Boolean.parseBoolean(raw);
+    }
+
+    private static String sessionLogLevelArg() {
+        Bundle arguments = InstrumentationRegistry.getArguments();
+        String raw = arguments == null ? null : arguments.getString(ARG_ORT_SESSION_LOG_LEVEL);
+        return raw == null ? "warning" : raw.trim().toLowerCase();
+    }
+
+    private static int sessionLogVerbosityArg() {
+        Bundle arguments = InstrumentationRegistry.getArguments();
+        String raw = arguments == null ? null : arguments.getString(ARG_ORT_SESSION_LOG_VERBOSITY);
+        if (raw == null || raw.trim().isEmpty()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(raw.trim()));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    private static int intArg(String key, int defaultValue) {
+        Bundle arguments = InstrumentationRegistry.getArguments();
+        String raw = arguments == null ? null : arguments.getString(key);
+        if (raw == null || raw.trim().isEmpty()) {
+            return defaultValue;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(raw.trim()));
+        } catch (NumberFormatException ignored) {
+            return defaultValue;
+        }
     }
 
     public static final class GoldenSample {

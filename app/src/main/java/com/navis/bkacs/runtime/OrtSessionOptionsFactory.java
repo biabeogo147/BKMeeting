@@ -1,6 +1,7 @@
 package com.navis.bkacs.runtime;
 
 import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtLoggingLevel;
 import ai.onnxruntime.OrtSession;
 
 import com.navis.bkacs.asr.api.AsrConfig;
@@ -31,17 +32,20 @@ public final class OrtSessionOptionsFactory {
             AsrConfig.InferenceConfig inferenceConfig
     ) throws OrtException {
         OrtSessionOptionsAdapter options = sessionOptionsCreator.create();
+        RuntimeConfig activeRuntime = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
         options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
         AsrConfig.InferenceConfig threads = inferenceConfig == null
                 ? new AsrConfig.InferenceConfig()
                 : inferenceConfig;
         options.setIntraOpNumThreads(threads.intraOpThreads);
         options.setInterOpNumThreads(threads.interOpThreads);
+        options.setSessionLogLevel(resolveLogLevel(activeRuntime.ortSessionLogLevel));
+        options.setSessionLogVerbosityLevel(activeRuntime.ortSessionLogVerbosityLevel);
         if (strictQnn && provider != null && provider.isQnn()) {
             options.addConfigEntry(DISABLE_CPU_EP_FALLBACK, "1");
         }
         if (provider != null && provider.isQnn()) {
-            configurer.addQnn(options, QnnProviderOptions.forProvider(provider, runtimeConfig));
+            configurer.addQnn(options, QnnProviderOptions.forProvider(provider, activeRuntime));
         }
         return options;
     }
@@ -73,5 +77,24 @@ public final class OrtSessionOptionsFactory {
 
     public interface SessionOptionsCreator {
         OrtSessionOptionsAdapter create() throws OrtException;
+    }
+
+    private static OrtLoggingLevel resolveLogLevel(String level) {
+        if (level == null) {
+            return OrtLoggingLevel.ORT_LOGGING_LEVEL_WARNING;
+        }
+        switch (level.trim().toLowerCase()) {
+            case "verbose":
+                return OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE;
+            case "info":
+                return OrtLoggingLevel.ORT_LOGGING_LEVEL_INFO;
+            case "error":
+                return OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR;
+            case "fatal":
+                return OrtLoggingLevel.ORT_LOGGING_LEVEL_FATAL;
+            case "warning":
+            default:
+                return OrtLoggingLevel.ORT_LOGGING_LEVEL_WARNING;
+        }
     }
 }

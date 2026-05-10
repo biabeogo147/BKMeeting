@@ -57,19 +57,209 @@ Important caveat:
 - staged QAIRT libraries did not explicitly include `libcdsprpc.so`
 - if the next strict HTP run fails on backend or RPC bridge loading, inspect device image libraries and logcat before changing app logic
 
+## 2026-05-11: strict rerun after backend-path fix
+
+The next cloud-device rerun completed on the Snapdragon target behind the QDC tunnel on port `15037`.
+
+### Root-cause fix applied before rerun
+
+The first strict rerun with the staged custom AAR still crashed in native code after logging:
+
+- `QNNExecutionProvider: No backend path provided.`
+
+Root cause:
+
+- BKMeeting's `QnnProviderOptions` added `backend_type` and `htp_performance_mode`
+- it did not add the required `backend_path`
+- ORT's own vendored QNN tests use the backend sonames directly on non-Windows:
+  - `libQnnHtp.so`
+  - `libQnnCpu.so`
+
+Fix:
+
+- `app/src/main/java/com/navis/bkacs/runtime/QnnProviderOptions.java` now adds:
+  - `backend_path = libQnnHtp.so` for `QNN_HTP`
+  - `backend_path = libQnnCpu.so` for `QNN_CPU`
+- unit coverage was tightened in:
+  - `app/src/test/java/com/navis/bkacs/runtime/QnnProviderOptionsTest.java`
+  - `app/src/test/java/com/navis/bkacs/runtime/OrtSessionOptionsFactoryTest.java`
+
+Verification after the patch:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --tests "com.navis.bkacs.runtime.QnnProviderOptionsTest" --tests "com.navis.bkacs.runtime.OrtSessionOptionsFactoryTest" --no-daemon
+.\gradlew.bat :app:testDebugUnitTest --no-daemon
+.\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon
+.\gradlew.bat :app:assembleDebug --no-daemon
+```
+
+All four commands passed locally.
+
+### ASR strict result
+
+`com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest` no longer crashes.
+
+It now fails cleanly with:
+
+- `ORT_FAIL`
+- `This session contains graph nodes that are assigned to the default CPU EP, but fallback to CPU EP has been explicitly disabled by the user.`
+
+Interpretation:
+
+- QNN provider registration now succeeds
+- the backend-path packaging blocker is resolved
+- the selected ASR encoder session still contains nodes that ORT wants to place on CPU when strict fallback is disabled
+
+### VPCD strict result
+
+`com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest` now fails with the same strict error:
+
+- `ORT_FAIL`
+- `This session contains graph nodes that are assigned to the default CPU EP, but fallback to CPU EP has been explicitly disabled by the user.`
+
+Interpretation:
+
+- punctuation strict bring-up has moved past Java API and backend-path issues
+- the remaining blocker is not missing native packaging
+- further backend evidence is required before calling this a graph-coverage issue
+
+### AUTO mode result on the QNN-capable target
+
+The default AUTO tests failed at first because their assertion helper expects CPU fallback on non-QNN targets.
+
+Observed message:
+
+- `AUTO test saw QNN success without opt-in. Pass qnn.auto.allowQnn=true when validating on a QNN-capable target.`
+
+Rerun with opt-in:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e qnn.auto.allowQnn true \
+  -e class com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e qnn.auto.allowQnn true \
+  -e class com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Both passed on the Snapdragon target.
+
+Interpretation:
+
+- the QNN runtime package is present and ORT reaches QNN backend setup on the device
+- the strict CPU-assignment error is real, but it is not enough on its own to prove a graph-coverage issue
+- more backend-level evidence is required before changing model graphs or provider policy
+
+## 2026-05-11: AUTO truthfulness patch and hosted-device HTP blocker
+
+The next device investigation added two important findings.
+
+### AUTO mode used to over-report QNN success
+
+Verbose ORT logs showed that the earlier AUTO pass on the hosted Snapdragon device was misleading:
+
+- ORT loaded the QNN provider options
+- ORT added the default CPU EP
+- QNN backend setup then failed
+- the session still ran because ORT silently fell back to CPU
+
+This meant "AUTO passed with `qnn.auto.allowQnn=true`" did not prove HTP execution.
+
+### Repo fix: AUTO now probes strict QNN first
+
+BKMeeting now forces a strict QNN probe before accepting AUTO QNN selection for:
+
+- `app/src/main/java/com/navis/bkacs/asr/model/OnnxSessionManager.java`
+- `app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationOnnxSessionManager.java`
+
+Supporting assignment helpers were added in:
+
+- `app/src/main/java/com/navis/bkacs/runtime/AsrProviderAssignment.java`
+- `app/src/main/java/com/navis/bkacs/runtime/PunctuationProviderAssignment.java`
+
+Result:
+
+- if strict probe fails, AUTO immediately recreates CPU sessions
+- runtime diagnostics now report CPU fallback truthfully instead of pretending QNN success
+
+### Device result after the AUTO truthfulness patch
+
+Reruns on the hosted Snapdragon device, without `qnn.auto.allowQnn=true`, now pass for the right reason:
+
+- `com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest`
+- `com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest`
+
+Key log evidence from both AUTO and STRICT reruns:
+
+```text
+LoadBackend succeed.
+InitializeBackend succeed.
+QNN SetupBackend failed Failed to create device. Error: 14001
+```
+
+Using the staged QAIRT headers, `14001` maps to:
+
+```text
+QNN_DEVICE_ERROR_INVALID_CONFIG
+```
+
+What this changes:
+
+- the current hosted-device blocker is not yet proven to be graph coverage
+- the immediate blocker is HTP device creation with invalid config on the QDC image
+- the strict CPU-EP error is downstream of QNN backend setup failure on this device
+
+Additional check:
+
+- passing explicit hints `soc_model=36`, `htp_arch=69`, and `device_id=0` did not clear the `14001` failure on the hosted device
+
+### Direct QAIRT probe outside ORT
+
+To separate app wiring from backend/device behavior, BKMeeting now includes:
+
+- `tools/qnn/qnn_htp_probe.cpp`
+
+This probe was cross-compiled with the Android NDK, pushed to the hosted device together with the staged QAIRT `.so` files, and run with:
+
+```bash
+LD_LIBRARY_PATH=/data/local/tmp/qnn_probe ./qnn_htp_probe
+```
+
+Observed result on the hosted Snapdragon device:
+
+```text
+backendBuildId=v2.46.0.260424121129
+deviceGetPlatformInfo => QNN_SUCCESS
+socModel=36 arch=69 signedPdSupport=true dlbcSupport=true vtcmSizeMb=8
+deviceCreate(platformInfo) => 14001
+deviceCreate(null) => 14001
+deviceCreate(soc) => 14001
+deviceCreate(arch) => 14001
+deviceCreate(soc+arch) => 14001
+deviceCreate(signedPd=false) => 14001
+deviceCreate(signedPd=true) => 14001
+```
+
+This is the strongest current evidence in the repo:
+
+- the hosted-device HTP blocker reproduces outside ORT
+- the problem is not BKMeeting session wiring
+- the problem is not only ORT provider partitioning
+- the next hypothesis set is:
+  - hosted-device HTP policy or capability limitation
+  - QAIRT userspace and device-image compatibility mismatch
+  - a required device-creation mode that ORT and the current probe do not yet supply
+
 ## Current next step
 
-The repo is now ready for the next device rerun.
+The repo is now past the packaging bring-up phase.
 
-Open a Snapdragon session, then:
+The next investigation should focus on hosted-device HTP bring-up before any graph refactor:
 
-1. verify `adb devices -l` through the QDC tunnel
-2. install `app-debug.apk` and `app-debug-androidTest.apk`
-3. rerun:
-   - `QnnHtpStrictDeviceTest`
-   - `VpcdQnnHtpStrictDeviceTest`
-4. capture diagnostics and logcat
-5. decide whether the next phase is:
-   - failure triage
-   - benchmark collection
-   - production-mode policy
+1. inspect why QNN HTP device creation returns `QNN_DEVICE_ERROR_INVALID_CONFIG`
+2. verify whether the hosted device image provides every required RPC and system dependency
+3. compare the current provider-option set against the hosted-device requirements
+4. only after HTP device creation succeeds, return to strict graph coverage and partitioning work

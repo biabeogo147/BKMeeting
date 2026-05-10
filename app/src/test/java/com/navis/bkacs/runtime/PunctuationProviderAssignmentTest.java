@@ -44,6 +44,22 @@ public class PunctuationProviderAssignmentTest {
         Assert.assertTrue(assignment.strictQnn);
     }
 
+    @Test
+    public void strictProbeKeepsQnnModelProviderAndForcesStrictFallbackDisabled() {
+        PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
+                "tourmii/vietnamese-punc-cap-denorm-v1",
+                fixedVpcdManifest(),
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        PunctuationProviderAssignment strictProbe = assignment.forStrictProbe();
+
+        Assert.assertNotSame(assignment, strictProbe);
+        Assert.assertEquals(RuntimeProvider.QNN_HTP, strictProbe.modelProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, strictProbe.tokenizerProvider);
+        Assert.assertTrue(strictProbe.strictQnn);
+    }
+
     private static ModelBundleManifest fixedVpcdManifest() {
         return manifest("{"
                 + "\"bundle_version\":1,"

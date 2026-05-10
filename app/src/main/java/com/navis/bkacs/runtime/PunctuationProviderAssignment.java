@@ -65,4 +65,17 @@ public final class PunctuationProviderAssignment {
     public boolean requestsQnn() {
         return modelProvider.isQnn();
     }
+
+    public PunctuationProviderAssignment forStrictProbe() {
+        if (!requestsQnn() || strictQnn) {
+            return this;
+        }
+        return new PunctuationProviderAssignment(
+                requestedMode,
+                modelName,
+                modelProvider,
+                tokenizerProvider,
+                true
+        );
+    }
 }

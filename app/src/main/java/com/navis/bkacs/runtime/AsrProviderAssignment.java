@@ -72,6 +72,20 @@ public final class AsrProviderAssignment {
         return encoderProvider.isQnn() || decoderProvider.isQnn() || joinerProvider.isQnn();
     }
 
+    public AsrProviderAssignment forStrictProbe() {
+        if (!requestsQnn() || strictQnn) {
+            return this;
+        }
+        return new AsrProviderAssignment(
+                requestedMode,
+                modelName,
+                encoderProvider,
+                decoderProvider,
+                joinerProvider,
+                true
+        );
+    }
+
     private static boolean isZipformerQnnModel(String modelName) {
         return modelName != null && modelName.contains("zipformer/qnn_u16u8");
     }

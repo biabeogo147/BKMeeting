@@ -25,9 +25,146 @@ Completed as of 2026-05-10:
 
 Still missing:
 
-- Emulator/non-NPU AUTO fallback instrumentation.
-- Physical Snapdragon strict HTP instrumentation.
-- Benchmark result and promotion decision.
+- strict no-CPU-fallback coverage for the selected ASR encoder path
+- strict no-CPU-fallback coverage for the fixed-shape VPCD model session
+- benchmark result and promotion decision
+
+## Execution Checkpoint As Of 2026-05-11
+
+### What is already done
+
+- custom QNN-enabled ORT Android AAR is built, staged, and verified locally
+- QNN native runtime libraries are staged and visible to Gradle
+- BKMeeting is buildable with the staged runtime package
+- the app is installable on a real Snapdragon device
+- direct device instrumentation is working through the QDC SSH tunnel
+- AUTO mode instrumentation is implemented for both:
+  - ASR `zipformer/qnn_u16u8`
+  - VPCD `qnn_fixed_1024x128`
+- strict HTP instrumentation is implemented for both:
+  - ASR encoder-first policy
+  - VPCD fixed-shape model-session policy
+- BKMeeting patched QNN provider options to include:
+  - `backend_path = libQnnHtp.so`
+  - `backend_path = libQnnCpu.so`
+
+### What is now proven on a real Snapdragon device
+
+- the app can be pushed to and run on a physical Snapdragon target
+- the staged custom ORT/QNN runtime package loads on device far enough for ORT to enter QNN backend setup
+- AUTO mode is runnable on the device and now reports CPU fallback truthfully when QNN strict probe fails
+- the earlier packaging blocker is gone:
+  - missing `SessionOptions.addQnn(Map)` is fixed
+  - missing `backend_path` is fixed
+  - the native crash caused by `No backend path provided.` is gone
+
+### What is not proven yet
+
+- successful HTP device creation on the hosted Snapdragon image
+- strict ASR encoder session running fully on QNN HTP with CPU fallback disabled
+- strict VPCD fixed-shape model session running fully on QNN HTP with CPU fallback disabled
+- benchmark evidence that justifies any production promotion
+
+### Current blocker classification
+
+The remaining strict-device failures are no longer packaging failures, and they are not yet proven to be graph-coverage failures either.
+
+Current strict failure on both ASR and VPCD:
+
+```text
+LoadBackend succeed
+InitializeBackend succeed
+QNN SetupBackend failed Failed to create device. Error: 14001
+ORT_FAIL
+This session contains graph nodes that are assigned to the default CPU EP,
+but fallback to CPU EP has been explicitly disabled by the user.
+```
+
+Interpretation:
+
+- QNN provider loading starts correctly
+- native runtime packaging works
+- HTP device creation fails before QNN can prove real graph ownership on this hosted device
+- `14001` maps to `QNN_DEVICE_ERROR_INVALID_CONFIG`
+- the strict CPU-EP error is downstream of the HTP device-creation failure
+- a direct QAIRT probe outside ORT also reproduces the same `14001` failure
+- the next phase is hosted-device backend and configuration investigation first, then graph coverage only if HTP device creation succeeds
+
+## Task Status Snapshot
+
+- Task 1 `Lock Runtime Build Inputs`
+  - effectively completed for the current bring-up
+- Task 2 `Build Or Obtain Custom QNN-Enabled ONNX Runtime Android AAR`
+  - completed for the current bring-up
+- Task 3 `Package Native QNN/HTP Libraries`
+  - completed for the current bring-up
+- Task 4 `Switch Gradle To Custom ORT Without Breaking CPU Mode`
+  - completed for the current bring-up
+- Task 5 `Add AUTO Fallback Instrumentation`
+  - completed and validated on device
+- Task 6 `Add Strict HTP Device Validation`
+  - completed and validated up to the current hosted-device HTP creation blocker
+- Task 7 onward
+  - still active
+  - should now focus on HTP device-creation failure classification, backend configuration, and only then graph coverage plus benchmark policy
+
+## Next Execution Slice
+
+The next slice should not spend more time on packaging unless new evidence says otherwise.
+
+### Goal
+
+Determine why QNN HTP device creation fails on the hosted Snapdragon image, then decide whether the fix belongs in:
+
+- hosted-device runtime dependencies
+- ORT/QNN provider-option tuning
+- QAIRT compatibility assumptions
+- or only after that, model graph preparation and selected component policy
+
+### Concrete next steps
+
+1. Confirm the hosted-device backend failure signal for both ASR and VPCD strict
+   - rerun the strict tests with verbose ORT logging
+   - preserve the shared evidence:
+     - `LoadBackend succeed`
+     - `InitializeBackend succeed`
+     - `QNN SetupBackend failed Failed to create device. Error: 14001`
+
+2. Validate the failure below ORT with the direct QAIRT probe
+   - use `tools/qnn/qnn_htp_probe.cpp`
+   - push the probe plus staged QAIRT libraries to the device
+   - record:
+     - `QnnDevice_getPlatformInfo`
+     - `QnnDevice_create(null)`
+     - `QnnDevice_create(platformInfo)`
+     - `QnnDevice_create(soc)`
+     - `QnnDevice_create(arch)`
+     - `QnnDevice_create(signedPd=true/false)`
+
+3. Validate the current provider-option and device-hint envelope
+   - keep `backend_path`
+   - test the current optional hints:
+     - `soc_model`
+     - `htp_arch`
+     - `device_id`
+   - note that the current hosted-device rerun still failed with `14001` even when those hints were provided
+
+4. Check hosted-device runtime dependency assumptions
+   - compare staged QAIRT library inventory against what the device image exposes
+   - pay special attention to RPC bridge and system libraries
+   - confirm whether the QDC Android image exposes HTP to app-level sessions in the same way as a local retail or dev board image
+
+5. Keep AUTO mode as the practical runnable device path while strict work continues
+   - BKMeeting now probes strict QNN first inside AUTO mode
+   - if the probe fails, AUTO should report CPU fallback without needing `qnn.auto.allowQnn=true`
+   - only pass `qnn.auto.allowQnn=true` when diagnostics show real QNN selection after the strict probe succeeds
+
+6. Only after HTP device creation succeeds, move to graph coverage and then benchmark work
+   - compare CPU baseline vs AUTO QNN path
+   - then make the production-mode decision:
+     - CPU default
+     - opt-in AUTO
+     - or promoted AUTO
 
 ## Current Validation Status
 
@@ -84,6 +221,58 @@ Local runtime-package checkpoint completed after the original cloud session:
   - `.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon` => pass
 - caveat to watch on the next device rerun:
   - QAIRT staging did not provide `libcdsprpc.so`, but QNN binaries contain `libcdsprpc.so` strings, so strict HTP may still depend on a device-provided RPC bridge or an extra staged library
+
+Observed on the 2026-05-11 Snapdragon rerun after the backend-path fix:
+
+- BKMeeting patched `QnnProviderOptions` to add:
+  - `backend_path = libQnnHtp.so` for `QNN_HTP`
+  - `backend_path = libQnnCpu.so` for `QNN_CPU`
+- the original native crash after `QNNExecutionProvider: No backend path provided.` is gone
+- `QnnHtpStrictDeviceTest` now fails cleanly with:
+  - `ORT_FAIL`
+  - `This session contains graph nodes that are assigned to the default CPU EP, but fallback to CPU EP has been explicitly disabled by the user.`
+- `VpcdQnnHtpStrictDeviceTest` now fails with the same strict CPU-assignment error
+- logcat for both strict tests shows:
+  - `LoadBackend succeed`
+  - `InitializeBackend succeed`
+  - `QNN SetupBackend failed Failed to create device. Error: 14001`
+- staged QAIRT headers map `14001` to:
+  - `QNN_DEVICE_ERROR_INVALID_CONFIG`
+
+Interpretation:
+
+- QNN runtime packaging and provider registration are now working on device
+- the hosted-device blocker is currently HTP device creation invalid config, not yet proven graph coverage
+
+Observed on the 2026-05-11 hosted-device rerun after the AUTO truthfulness patch:
+
+- BKMeeting now probes strict QNN before accepting AUTO QNN selection in:
+  - `app/src/main/java/com/navis/bkacs/asr/model/OnnxSessionManager.java`
+  - `app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationOnnxSessionManager.java`
+- `QnnRuntimeFallbackInstrumentationTest` now passes on the Snapdragon target without `qnn.auto.allowQnn=true`
+- `VpcdQnnRuntimeFallbackInstrumentationTest` also passes without `qnn.auto.allowQnn=true`
+
+Interpretation:
+
+- the earlier AUTO "QNN success" result on this hosted device was a false positive caused by silent CPU fallback
+- runtime diagnostics are now truthful for AUTO mode on this device
+- the current cloud-hosted device still does not prove real HTP execution
+
+Observed on the 2026-05-11 direct QAIRT probe rerun:
+
+- `tools/qnn/qnn_htp_probe.cpp` was cross-compiled and run directly on the hosted device
+- `QnnDevice_getPlatformInfo` succeeded and reported:
+  - `socModel=36`
+  - `arch=69`
+  - `signedPdSupport=true`
+  - `vtcmSizeMb=8`
+- every tested `QnnDevice_create(...)` variant still failed with:
+  - `QNN_DEVICE_ERROR_INVALID_CONFIG`
+
+Interpretation:
+
+- the hosted-device blocker reproduces below ORT
+- the remaining issue is not currently attributable to BKMeeting runtime wiring
 
 ## Model Targets
 
