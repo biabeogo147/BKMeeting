@@ -1,0 +1,107 @@
+{
+  "project": "vpcd",
+  "bundle_dir": "build\\model_bundle\\vpcd\\qnn_fixed_1024x128",
+  "model_artifact": "model.mobile.onnx",
+  "passed": true,
+  "checks": {
+    "manifest_quantization": {
+      "passed": true,
+      "errors": [],
+      "quantization": {
+        "format": "QDQ",
+        "activation_type": "quint16",
+        "weight_type": "quint8",
+        "preset": "sd8g2_balanced",
+        "fixed_shapes": true
+      }
+    },
+    "fixed_input_shapes": {
+      "passed": true,
+      "errors": [],
+      "fixed_input_shapes": {
+        "model": {
+          "input_ids": [
+            1,
+            1024
+          ],
+          "attention_mask": [
+            1,
+            1024
+          ],
+          "decoder_input_ids": [
+            1,
+            128
+          ],
+          "decoder_attention_mask": [
+            1,
+            128
+          ]
+        }
+      },
+      "graph_inputs": {
+        "input_ids": [
+          1,
+          1024
+        ],
+        "attention_mask": [
+          1,
+          1024
+        ],
+        "decoder_input_ids": [
+          1,
+          128
+        ],
+        "decoder_attention_mask": [
+          1,
+          128
+        ]
+      },
+      "symbolic_inputs": [],
+      "qnn_readiness": {
+        "target_backend": "qnn_htp",
+        "model_session_candidate": true,
+        "tokenizer_policy": "cpu_only_first_slice",
+        "requires_fixed_shapes": true,
+        "fixed_shapes_ready": true
+      }
+    },
+    "onnx_qdq_graph": {
+      "passed": true,
+      "errors": [],
+      "op_counts": {
+        "Constant": 801,
+        "Shape": 124,
+        "DequantizeLinear": 513,
+        "Unsqueeze": 241,
+        "Gather": 84,
+        "Sub": 4,
+        "Cast": 91,
+        "Concat": 154,
+        "Add": 295,
+        "Range": 3,
+        "Reshape": 153,
+        "ConstantOfShape": 7,
+        "Mul": 80,
+        "Slice": 38,
+        "Squeeze": 2,
+        "Equal": 6,
+        "Where": 11,
+        "Expand": 6,
+        "Less": 1,
+        "LayerNormalization": 64,
+        "QuantizeLinear": 329,
+        "MatMul": 265,
+        "Transpose": 144,
+        "Sqrt": 108,
+        "Div": 36,
+        "Softmax": 36,
+        "Gelu": 24
+      },
+      "initializer_dtypes": {
+        "FLOAT": 846,
+        "UINT16": 329,
+        "UINT8": 368
+      }
+    }
+  }
+}

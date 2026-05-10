@@ -2,6 +2,8 @@ package com.navis.bkacs.asr.api;
 
 import android.media.MediaRecorder;
 
+import com.navis.bkacs.runtime.RuntimeConfig;
+
 public class AsrConfig {
     public final AudioConfig audio;
     public final PreprocessConfig preprocess;
@@ -9,6 +11,7 @@ public class AsrConfig {
     public final VadConfig vad;
     public final InferenceConfig inference;
     public final ModelConfig model;
+    public final RuntimeConfig runtime;
 
     public AsrConfig() {
         this(
@@ -17,7 +20,8 @@ public class AsrConfig {
                 new PipelineConfig(),
                 new VadConfig(),
                 new InferenceConfig(),
-                new ModelConfig()
+                new ModelConfig(),
+                new RuntimeConfig()
         );
     }
 
@@ -29,12 +33,25 @@ public class AsrConfig {
             InferenceConfig inference,
             ModelConfig model
     ) {
+        this(audio, preprocess, pipeline, vad, inference, model, new RuntimeConfig());
+    }
+
+    public AsrConfig(
+            AudioConfig audio,
+            PreprocessConfig preprocess,
+            PipelineConfig pipeline,
+            VadConfig vad,
+            InferenceConfig inference,
+            ModelConfig model,
+            RuntimeConfig runtime
+    ) {
         this.audio = audio;
         this.preprocess = preprocess;
         this.pipeline = pipeline;
         this.vad = vad;
         this.inference = inference;
         this.model = model;
+        this.runtime = runtime == null ? new RuntimeConfig() : runtime;
     }
 
     public static class PipelineConfig {
@@ -121,11 +138,6 @@ public class AsrConfig {
         public final String modelName;
         public final String assetsBundleDir;
         public final String bundleManifestFileName;
-        public final String assetsModelDir;
-        public final String encoderFileName;
-        public final String decoderFileName;
-        public final String joinerFileName;
-        public final String tokensFileName;
         public final String localModelSubdir;
 
         public ModelConfig() {
@@ -143,73 +155,14 @@ public class AsrConfig {
                 String bundleManifestFileName,
                 String localModelSubdir
         ) {
-            this(
-                    modelName,
-                    assetsBundleDir,
-                    bundleManifestFileName,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    localModelSubdir
-            );
-        }
-
-        public ModelConfig(
-                String modelName,
-                String assetsModelDir,
-                String encoderFileName,
-                String decoderFileName,
-                String joinerFileName,
-                String tokensFileName,
-                String localModelSubdir
-        ) {
-            this(
-                    modelName,
-                    null,
-                    null,
-                    assetsModelDir,
-                    encoderFileName,
-                    decoderFileName,
-                    joinerFileName,
-                    tokensFileName,
-                    localModelSubdir
-            );
-        }
-
-        private ModelConfig(
-                String modelName,
-                String assetsBundleDir,
-                String bundleManifestFileName,
-                String assetsModelDir,
-                String encoderFileName,
-                String decoderFileName,
-                String joinerFileName,
-                String tokensFileName,
-                String localModelSubdir
-        ) {
             this.modelName = modelName;
             this.assetsBundleDir = assetsBundleDir;
             this.bundleManifestFileName = bundleManifestFileName;
-            this.assetsModelDir = assetsModelDir;
-            this.encoderFileName = encoderFileName;
-            this.decoderFileName = decoderFileName;
-            this.joinerFileName = joinerFileName;
-            this.tokensFileName = tokensFileName;
             this.localModelSubdir = localModelSubdir;
         }
 
         public boolean isBundleBacked() {
             return !isBlank(assetsBundleDir) && !isBlank(bundleManifestFileName);
-        }
-
-        public boolean isLegacyAssetBacked() {
-            return !isBlank(assetsModelDir)
-                    && !isBlank(encoderFileName)
-                    && !isBlank(decoderFileName)
-                    && !isBlank(joinerFileName)
-                    && !isBlank(tokensFileName);
         }
 
         private static boolean isBlank(String value) {

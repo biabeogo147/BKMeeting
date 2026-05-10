@@ -29,30 +29,6 @@ public final class AsrModelCatalog {
                                 "bundle_manifest.json",
                                 "models/asr/zipformer/qnn_u16u8"
                         )
-                ),
-                new ModelOption(
-                        "vietasr-finetune/fp32",
-                        new AsrConfig.ModelConfig(
-                                "vietasr-finetune/fp32",
-                                "models/asr/vietasr-finetune/fp32",
-                                "encoder-epoch-20-avg-1.onnx",
-                                "decoder-epoch-20-avg-1.onnx",
-                                "joiner-epoch-20-avg-1.onnx",
-                                "tokens.txt",
-                                "models/asr/vietasr-finetune/fp32"
-                        )
-                ),
-                new ModelOption(
-                        "vietasr-finetune/int8",
-                        new AsrConfig.ModelConfig(
-                                "vietasr-finetune/int8",
-                                "models/asr/vietasr-finetune/int8",
-                                "encoder-epoch-20-avg-1.int8.onnx",
-                                "decoder-epoch-20-avg-1.int8.onnx",
-                                "joiner-epoch-20-avg-1.int8.onnx",
-                                "tokens.txt",
-                                "models/asr/vietasr-finetune/int8"
-                        )
                 )
         ));
     }

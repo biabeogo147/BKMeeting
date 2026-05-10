@@ -1,0 +1,112 @@
+package com.navis.bkacs.runtime;
+
+import com.navis.bkacs.modelbundle.ModelBundleManifest;
+
+import org.junit.Assert;
+import org.junit.Test;
+
+public class AsrProviderAssignmentTest {
+    @Test
+    public void cpuOnlyAssignsAllAsrComponentsToCpu() {
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                "zipformer/qnn_u16u8",
+                fixedZipformerManifest(),
+                new RuntimeConfig()
+        );
+
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
+        Assert.assertFalse(assignment.strictQnn);
+    }
+
+    @Test
+    public void autoAssignsOnlyQuantizedFixedShapeZipformerEncoderToQnnHtp() {
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                "zipformer/qnn_u16u8",
+                fixedZipformerManifest(),
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.QNN_HTP, assignment.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
+        Assert.assertFalse(assignment.strictQnn);
+    }
+
+    @Test
+    public void autoKeepsFp32ZipformerOnCpu() {
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                "zipformer/fp32",
+                fp32ZipformerManifest(),
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
+    }
+
+    @Test
+    public void strictDisablesCpuFallbackForQnnRequestedEncoder() {
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                "zipformer/qnn_u16u8",
+                fixedZipformerManifest(),
+                new RuntimeConfig(ExecutionMode.QNN_HTP_STRICT, "htp", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.QNN_HTP, assignment.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
+        Assert.assertTrue(assignment.strictQnn);
+    }
+
+    @Test
+    public void qnnCpuTestUsesQnnCpuForQuantizedEncoderOnly() {
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                "zipformer/qnn_u16u8",
+                fixedZipformerManifest(),
+                new RuntimeConfig(ExecutionMode.QNN_CPU_TEST, "cpu", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.QNN_CPU, assignment.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
+    }
+
+    private static ModelBundleManifest fixedZipformerManifest() {
+        return manifest("{"
+                + "\"bundle_version\":1,"
+                + "\"project\":\"zipformer\","
+                + "\"model_family\":\"zipformer-rnnt\","
+                + "\"model_name\":\"zipformer/qnn_u16u8\","
+                + "\"model_variant\":\"qnn_u16u8\","
+                + "\"asset_namespace\":\"models/asr/zipformer/qnn_u16u8\","
+                + "\"runtime_kind\":\"rnnt_greedy\","
+                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\"},"
+                + "\"metadata\":{\"quantization\":{\"format\":\"QDQ\",\"fixed_shapes\":true},\"fixed_encoder_frames\":2009}"
+                + "}");
+    }
+
+    private static ModelBundleManifest fp32ZipformerManifest() {
+        return manifest("{"
+                + "\"bundle_version\":1,"
+                + "\"project\":\"zipformer\","
+                + "\"model_family\":\"zipformer-rnnt\","
+                + "\"model_name\":\"zipformer/fp32\","
+                + "\"model_variant\":\"fp32\","
+                + "\"asset_namespace\":\"models/asr/zipformer/fp32\","
+                + "\"runtime_kind\":\"rnnt_greedy\","
+                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\"},"
+                + "\"metadata\":{}"
+                + "}");
+    }
+
+    private static ModelBundleManifest manifest(String json) {
+        try {
+            return ModelBundleManifest.fromJson(json);
+        } catch (Exception error) {
+            throw new AssertionError(error);
+        }
+    }
+}

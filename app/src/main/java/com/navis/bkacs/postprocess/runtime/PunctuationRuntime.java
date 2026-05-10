@@ -41,7 +41,8 @@ public class PunctuationRuntime {
         PostProcessConfig next = new PostProcessConfig(
                 current.enabled,
                 current.windowTokenCount,
-                modelConfig == null ? current.model : modelConfig
+                modelConfig == null ? current.model : modelConfig,
+                current.runtime
         );
         updateConfig(next);
     }
@@ -63,7 +64,9 @@ public class PunctuationRuntime {
             return null;
         }
         try {
-            return new PunctuationProcessor(appContext, nextConfig);
+            PunctuationProcessor punctuationProcessor = new PunctuationProcessor(appContext, nextConfig);
+            Log.i(TAG, "PUNCT_RUNTIME " + punctuationProcessor.runtimeDiagnosticsLogLine());
+            return punctuationProcessor;
         } catch (Throwable t) {
             Log.w(TAG, "Falling back to raw punctuation output for model: " + modelConfig.modelName, t);
             return null;

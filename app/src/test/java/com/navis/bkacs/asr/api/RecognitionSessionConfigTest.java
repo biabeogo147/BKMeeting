@@ -14,7 +14,12 @@ public class RecognitionSessionConfigTest {
                 new AsrConfig.PipelineConfig(false),
                 new AsrConfig.VadConfig(700, 120),
                 new AsrConfig.InferenceConfig(false, 300, 90, 4, 2),
-                new AsrConfig.ModelConfig("test/asr", "models/asr/test/fp32", "enc.onnx", "dec.onnx", "join.onnx", "tokens.txt", "models/asr/test/fp32")
+                new AsrConfig.ModelConfig(
+                        "test/asr",
+                        "models/asr/test/fp32",
+                        "bundle_manifest.json",
+                        "models/asr/test/fp32"
+                )
         );
         PostProcessConfig postProcessConfig = new PostProcessConfig(
                 false,
@@ -33,8 +38,9 @@ public class RecognitionSessionConfigTest {
         Assert.assertEquals(8000, session.asr.audio.sampleRate);
         Assert.assertFalse(session.asr.pipeline.enableVad);
         Assert.assertEquals("test/asr", session.asr.model.modelName);
-        Assert.assertEquals("models/asr/test/fp32", session.asr.model.assetsModelDir);
-        Assert.assertTrue(session.asr.model.isLegacyAssetBacked());
+        Assert.assertEquals("models/asr/test/fp32", session.asr.model.assetsBundleDir);
+        Assert.assertEquals("bundle_manifest.json", session.asr.model.bundleManifestFileName);
+        Assert.assertTrue(session.asr.model.isBundleBacked());
         Assert.assertFalse(session.postProcess.enabled);
         Assert.assertEquals(12, session.postProcess.windowTokenCount);
         Assert.assertEquals("test/punc", session.postProcess.model.modelName);

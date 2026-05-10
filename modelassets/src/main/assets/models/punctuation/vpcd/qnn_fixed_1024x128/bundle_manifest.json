@@ -1,0 +1,61 @@
+{
+  "bundle_version": 1,
+  "project": "vpcd",
+  "model_family": "bartpho-seq2seq",
+  "model_name": "tourmii/vietnamese-punc-cap-denorm-v1",
+  "model_variant": "vpcd_balanced_fixed_1024x128",
+  "asset_namespace": "models/punctuation/vpcd/qnn_fixed_1024x128",
+  "runtime_kind": "text_seq2seq",
+  "artifacts": {
+    "model": "model.mobile.onnx",
+    "tokenizer_encode": "tokenizer.encode.onnx",
+    "tokenizer_decode": "tokenizer.decode.onnx",
+    "tokenizer_to_model_id_map": "tokenizer.to_model_id_map.json",
+    "model_to_tokenizer_id_map": "tokenizer.from_model_id_map.json"
+  },
+  "fixtures": {
+    "golden_samples": "golden_samples.jsonl"
+  },
+  "metadata": {
+    "pad_token_id": 1,
+    "eos_token_id": 2,
+    "decoder_start_token_id": 2,
+    "max_source_length": 1024,
+    "max_decode_length": 128,
+    "input_text_case": "lower",
+    "quantization": {
+      "format": "QDQ",
+      "activation_type": "quint16",
+      "weight_type": "quint8",
+      "preset": "sd8g2_balanced",
+      "fixed_shapes": true
+    },
+    "qnn_readiness": {
+      "target_backend": "qnn_htp",
+      "model_session_candidate": true,
+      "tokenizer_policy": "cpu_only_first_slice",
+      "requires_fixed_shapes": true,
+      "fixed_shapes_ready": true
+    },
+    "fixed_input_shapes": {
+      "model": {
+        "input_ids": [
+          1,
+          1024
+        ],
+        "attention_mask": [
+          1,
+          1024
+        ],
+        "decoder_input_ids": [
+          1,
+          128
+        ],
+        "decoder_attention_mask": [
+          1,
+          128
+        ]
+      }
+    }
+  }
+}

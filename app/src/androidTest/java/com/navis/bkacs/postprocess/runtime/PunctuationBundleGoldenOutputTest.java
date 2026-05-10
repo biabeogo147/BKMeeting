@@ -25,7 +25,7 @@ import java.util.Locale;
 
 @RunWith(AndroidJUnit4.class)
 public class PunctuationBundleGoldenOutputTest {
-    private static final String GOLDEN_ASSET_PATH = "models/punctuation/vpcd/golden_samples.jsonl";
+    private static final String GOLDEN_ASSET_PATH = "models/punctuation/vpcd/vpcd_balanced/golden_samples.jsonl";
 
     @Test
     public void process_matchesGoldenSamplesFromTargetBundle() throws Exception {

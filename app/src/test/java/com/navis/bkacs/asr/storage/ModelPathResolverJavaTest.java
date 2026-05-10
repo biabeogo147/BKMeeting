@@ -14,23 +14,6 @@ import java.util.Map;
 
 public class ModelPathResolverJavaTest {
     @Test
-    public void buildAssetPathFollowsConfig() {
-        AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
-                "vietasr-finetune/fp32",
-                "models/asr/vietasr-finetune/fp32",
-                "encoder.onnx",
-                "decoder.onnx",
-                "joiner.onnx",
-                "tokens.txt",
-                "models/asr/vietasr-finetune/fp32"
-        );
-
-        String path = ModelPathResolver.buildAssetPath(config.assetsModelDir, config.encoderFileName);
-
-        Assert.assertEquals("models/asr/vietasr-finetune/fp32/encoder.onnx", path);
-    }
-
-    @Test
     public void installStampChangesWhenBundleIdentityChanges() {
         AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
                 "zipformer/fp32",

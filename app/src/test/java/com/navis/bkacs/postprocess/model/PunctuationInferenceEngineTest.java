@@ -25,9 +25,9 @@ public class PunctuationInferenceEngineTest {
                         3,
                         new PostProcessConfig.ModelConfig(
                                 "tourmii/vietnamese-punc-cap-denorm-v1",
-                                "models/punctuation/vpcd",
+                                "models/punctuation/vpcd/vpcd_balanced",
                                 "bundle_manifest.json",
-                                "models/punctuation/vpcd",
+                                "models/punctuation/vpcd/vpcd_balanced",
                                 true
                         ))
         );
@@ -157,4 +157,4 @@ public class PunctuationInferenceEngineTest {
         constructor.setAccessible(true);
         return constructor.newInstance(new long[]{1}, new String[]{""}, typeInt);
     }
-}
+}

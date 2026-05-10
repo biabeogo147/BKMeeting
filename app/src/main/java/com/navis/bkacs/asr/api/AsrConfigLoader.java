@@ -5,6 +5,9 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
+import com.navis.bkacs.runtime.ExecutionMode;
+import com.navis.bkacs.runtime.RuntimeConfig;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -53,24 +56,37 @@ public final class AsrConfigLoader {
                 );
             }
 
+            JSONObject runtimeNode = root.optJSONObject("runtime");
+            RuntimeConfig runtime = fallback.asr.runtime;
+            if (runtimeNode != null) {
+                runtime = readRuntimeConfig(runtimeNode, fallback.asr.runtime);
+            }
+
             JSONObject postNode = root.optJSONObject("postProcess");
             com.navis.bkacs.postprocess.api.PostProcessConfig postProcess = fallback.postProcess;
             if (postNode != null) {
+                RuntimeConfig postRuntime = postProcess.runtime;
+                JSONObject postRuntimeNode = postNode.optJSONObject("runtime");
+                if (postRuntimeNode != null) {
+                    postRuntime = readRuntimeConfig(postRuntimeNode, postProcess.runtime);
+                }
                 postProcess = new com.navis.bkacs.postprocess.api.PostProcessConfig(
                         postNode.optBoolean("enabled", postProcess.enabled),
                         postNode.optInt("windowTokenCount", postProcess.windowTokenCount),
-                        postProcess.model
+                        postProcess.model,
+                        postRuntime
                 );
             }
 
             return new RecognitionSessionConfig(
                     new AsrConfig(
-                    fallback.asr.audio,
-                    fallback.asr.preprocess,
-                    pipeline,
-                    vad,
-                    inference,
-                    fallback.asr.model
+                            fallback.asr.audio,
+                            fallback.asr.preprocess,
+                            pipeline,
+                            vad,
+                            inference,
+                            fallback.asr.model,
+                            runtime
                     ),
                     postProcess
             );
@@ -88,5 +104,15 @@ public final class AsrConfigLoader {
             output.write(buffer, 0, read);
         }
         return output.toString(StandardCharsets.UTF_8.name());
+    }
+
+    private static RuntimeConfig readRuntimeConfig(JSONObject runtimeNode, RuntimeConfig fallback) {
+        RuntimeConfig base = fallback == null ? new RuntimeConfig() : fallback;
+        return new RuntimeConfig(
+                ExecutionMode.fromName(runtimeNode.optString("executionMode", base.executionMode.name())),
+                runtimeNode.optString("qnnBackendType", base.qnnBackendType),
+                runtimeNode.optString("htpPerformanceMode", base.htpPerformanceMode),
+                runtimeNode.optBoolean("enableProfiling", base.enableProfiling)
+        );
     }
 }

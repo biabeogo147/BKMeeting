@@ -17,9 +17,9 @@ public class PunctuationModelPathResolverTest {
     public void resolveModelPaths_mapsSharedBundleArtifacts() throws Exception {
         PostProcessConfig.ModelConfig modelConfig = new PostProcessConfig.ModelConfig(
                 "tourmii/vietnamese-punc-cap-denorm-v1",
-                "models/punctuation/vpcd",
+                "models/punctuation/vpcd/vpcd_balanced",
                 "bundle_manifest.json",
-                "models/punctuation/vpcd"
+                "models/punctuation/vpcd/vpcd_balanced"
         );
         ModelBundlePaths bundlePaths = new ModelBundlePaths(
                 new File("runtime/punctuation/vpcd"),
@@ -63,7 +63,7 @@ public class PunctuationModelPathResolverTest {
                 "bartpho-seq2seq",
                 "tourmii/vietnamese-punc-cap-denorm-v1",
                 "vpcd_balanced",
-                "models/punctuation/vpcd",
+                "models/punctuation/vpcd/vpcd_balanced",
                 "text_seq2seq",
                 artifacts,
                 new LinkedHashMap<>(),

@@ -70,8 +70,9 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
 
         try {
             ModelPathResolver.ResolvedModelPaths paths = modelPathResolver.resolveModelPaths();
-            sessionManager.load(paths, config.asr.inference);
+            sessionManager.load(paths, config.asr.inference, config.asr.model, config.asr.runtime);
             Log.i(TAG, "ONNX loaded from: " + config.asr.model.modelName);
+            Log.i(TAG, "ASR_RUNTIME " + sessionManager.getDiagnostics().toLogLine());
             this.inference = new StreamingInferenceEngine(config.asr.inference, config.asr.model, paths, sessionManager.isLoaded(), sessionManager);
         } catch (Exception e) {
             emit(new RecognitionEvent.Error("MODEL_LOAD_FAILED", e.getMessage(), e));

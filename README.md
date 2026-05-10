@@ -12,13 +12,15 @@ The app currently supports:
 - punctuation / capitalization / denormalization post-processing
 - install-time bundled model assets
 - manifest-driven model loading for the new Python bundle contract
+- provider-aware runtime configuration for CPU, AUTO QNN fallback, strict QNN validation, and QNN CPU smoke mode
+- ASR and punctuation runtime diagnostics that report requested mode, selected mode, component providers, and fallback reason
 - Android unit tests and instrumentation parity tests
 
 ## Current model status
 
 ### Punctuation
 
-- active model: `models/punctuation/vpcd`
+- active model: `models/punctuation/vpcd/vpcd_balanced`
 - runtime contract: shared bundle
 - status: working in Android
 
@@ -41,21 +43,22 @@ Android already:
 
 Important clarification:
 
-- `models/punctuation/vpcd` is the working production bundle, and its `model.mobile.onnx` is already the `vpcd_balanced` QNN QDQ artifact from `python-model-test`
+- `models/punctuation/vpcd/vpcd_balanced` is the working production bundle, and its `model.mobile.onnx` is already the `vpcd_balanced` QNN QDQ artifact from `python-model-test`
 - verified 2026-05-09: the asset SHA256 is `DE0EF26794203385B6B5DCC3C65150C5B263A14E548F78F53A02F45B08FDCD37`, byte-identical to `python-model-test/assets/vietnamese-punc-cap-denorm-v1/onnx/vpcd_balanced.onnx`
 - the graph contains QDQ nodes (`QuantizeLinear` / `DequantizeLinear`) and `UINT16` / `UINT8` initializers, matching the Python `QUInt16` activation + `QUInt8` weight preset
 - this does **not** mean VPCD is already running on Qualcomm NPU
 - the VPCD manifest now declares QDQ quantization and QNN-readiness metadata
 - the active Android namespace is still the dynamic-shape CPU-safe VPCD bundle
-- Python now has a fixed-shape VPCD QNN candidate at `python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128`
-- the first VPCD NPU slice should target that fixed-shape punctuation `model.mobile.onnx` session
+- Android keeps the fixed-shape VPCD QNN candidate beside it at `models/punctuation/vpcd/qnn_fixed_1024x128`
+- the staged candidate comes from `python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128`
+- staged candidate model SHA256: `3A54567924281D472C8B271E0D5FCCB59652DF0C05A7A6D9CC586E17AB9888CA`
+- the first VPCD NPU slice targets that fixed-shape punctuation `model.mobile.onnx` session
 - tokenizer encode/decode graphs should remain on CPU through ORT Extensions until measurements justify moving them
 
 ### Acoustic model
 
 - default model: `models/asr/zipformer/fp32`
 - staged quantized candidate: `models/asr/zipformer/qnn_u16u8`
-- legacy fallback family: `models/asr/vietasr-finetune/*`
 
 The bundle-backed Zipformer runtime is already working for:
 
@@ -73,6 +76,8 @@ Android already:
 Important clarification:
 
 - `zipformer/qnn_u16u8` is currently a quantized and Android-runnable bundle
+- exact transcript parity with `zipformer/fp32` is no longer a blocking gate for this quantized candidate
+- the current runtime gate is: bundle loads, decode does not return `Decode error:`, transcript is non-empty/usable, diagnostics show selected provider, and physical-device benchmark data supports any promotion
 - this does **not** mean the model is already running on Qualcomm NPU
 - today it still runs through the normal ONNX Runtime Android stack in the app
 
@@ -81,16 +86,36 @@ Important clarification:
 ### Shared bundle flow
 
 1. `python-model-test` exports a bundle with `bundle_manifest.json`
-2. `modelassets` packages that bundle under `models/...`
+2. `modelassets` packages production and validation bundles under `models/...`
 3. Android resolves the bundle through `com.navis.bkacs.modelbundle`
 4. runtime files are copied into `filesDir/<namespace>`
 5. ONNX Runtime loads the staged local files from there
 
 This shared flow is already used by:
 
-- `models/punctuation/vpcd`
+- `models/punctuation/vpcd/vpcd_balanced`
+- `models/punctuation/vpcd/qnn_fixed_1024x128`
 - `models/asr/zipformer/fp32`
 - `models/asr/zipformer/qnn_u16u8`
+
+### Provider-aware session scaffolding
+
+The app now has runtime modes shared by ASR and punctuation:
+
+- `CPU_ONLY`
+- `AUTO_QNN_HTP_THEN_CPU`
+- `QNN_HTP_STRICT`
+- `QNN_CPU_TEST`
+
+The runtime layer can assign providers per component:
+
+- Zipformer `qnn_u16u8`: encoder is the first QNN HTP target; decoder and joiner stay CPU in AUTO mode.
+- VPCD `qnn_fixed_1024x128`: punctuation `model.mobile.onnx` is the QNN HTP target; tokenizer graphs stay CPU.
+- Dynamic VPCD `models/punctuation/vpcd/vpcd_balanced` stays CPU because its manifest marks `fixed_shapes_ready = false`.
+
+`AUTO_QNN_HTP_THEN_CPU` attempts QNN only for quantized fixed-shape candidates and recreates CPU sessions if QNN setup fails. `QNN_HTP_STRICT` disables ORT CPU EP fallback for validation and must fail loudly when QNN cannot cover the requested component policy.
+
+The current Maven ONNX Runtime Android artifact does not expose the QNN Java registration API needed for real QNN sessions. The scaffolding is ready, but physical QNN execution still needs the custom QNN-enabled ORT Android package described below.
 
 ### Fixed-shape Zipformer support
 
@@ -190,7 +215,8 @@ In bundle workflows:
 
 The app always resolves models from the same logical namespace:
 
-- `models/punctuation/vpcd`
+- `models/punctuation/vpcd/vpcd_balanced`
+- `models/punctuation/vpcd/qnn_fixed_1024x128`
 - `models/asr/zipformer/fp32`
 - `models/asr/zipformer/qnn_u16u8`
 
@@ -204,7 +230,7 @@ Typical flow:
 
 1. export or quantize the bundle in `python-model-test`
 2. verify it there
-3. copy the exported files into `BKMeeting/modelassets/src/main/assets/models/...`
+3. run `python -m tools.sync_android_bundle` to hand the verified bundle into the right BKMeeting asset pack
 4. rebuild the app or rerun instrumentation tests
 
 For exact commands, see:
@@ -220,9 +246,9 @@ What is still missing:
 
 - a custom ONNX Runtime Android build with QNN Execution Provider
 - Qualcomm AI Runtime / QNN SDK integration in the Android native packaging layer
-- runtime provider selection for QNN instead of the default ORT Android provider path
-- VPCD fixed-shape handling for `model.mobile.onnx`
 - proof that inference is really offloaded to HTP rather than silently falling back to CPU
+- emulator/non-NPU fallback instrumentation for the new AUTO mode
+- strict physical-device instrumentation for Zipformer and VPCD QNN HTP
 - device-side performance and stability validation on a real Snapdragon target
 
 ## Why NPU is not enabled yet
@@ -233,6 +259,8 @@ At the moment, the app depends on:
 - `com.microsoft.onnxruntime:onnxruntime-extensions-android:0.13.0`
 
 That is enough for the current bundle-backed runtime, but it is not the finished Qualcomm NPU stack.
+
+The Java runtime scaffolding now invokes QNN registration when a QNN-capable ORT build exposes it. With the current Maven ORT artifact, QNN requests fail clearly; AUTO mode can then fall back to CPU. That is useful for preserving the app path, but it is not proof of NPU offload.
 
 According to the ONNX Runtime QNN documentation:
 
@@ -252,18 +280,39 @@ VPCD is also part of the NPU target, and the model artifact itself is already qu
 
 - Android already runs the VPCD shared bundle correctly on CPU
 - Python's default VPCD bundle variant is `vpcd_balanced`
-- `modelassets/src/main/assets/models/punctuation/vpcd/model.mobile.onnx` is byte-identical to Python's `vpcd_balanced.onnx`
+- `modelassets/src/main/assets/models/punctuation/vpcd/vpcd_balanced/model.mobile.onnx` is byte-identical to Python's `vpcd_balanced.onnx`
 - the graph is PTQ/QDQ with `QUInt16` activations and `QUInt8` weights
 - the manifest now records `metadata.quantization` and `metadata.qnn_readiness`
-- Python has prepared `qnn_fixed_1024x128`, a fixed-shape QDQ candidate with `input_ids[1,1024]`, `attention_mask[1,1024]`, `decoder_input_ids[1,128]`, and `decoder_attention_mask[1,128]`
-- the missing bridge is Android QNN runtime wiring plus physical HTP validation of that fixed-shape candidate
+- Android has staged `qnn_fixed_1024x128`, a fixed-shape QDQ candidate with `input_ids[1,1024]`, `attention_mask[1,1024]`, `decoder_input_ids[1,128]`, and `decoder_attention_mask[1,128]`
+- the missing bridge is custom QNN ORT packaging plus physical HTP validation of that fixed-shape candidate
 - first VPCD NPU validation should keep tokenizer graphs on CPU and try QNN HTP for the fixed-shape `model.mobile.onnx`
 
-So both model families are being prepared for NPU, even though the runtime side is not done yet.
+So both model families are prepared for the first NPU validation slice at the Android code level. The remaining gap is QNN runtime packaging and physical-device proof.
+
+## Current implementation checkpoint
+
+Completed in the Android repo:
+
+- provider-aware ASR and punctuation session creation
+- AUTO QNN-to-CPU fallback semantics
+- strict QNN validation mode that disables ORT CPU EP fallback for requested QNN sessions
+- runtime diagnostics for ASR and punctuation startup
+- VPCD fixed-shape candidate staged under `models/punctuation/vpcd/qnn_fixed_1024x128`
+- relaxed Zipformer quantized acceptance so exact FP32 transcript parity is no longer required
+
+Last local verification:
+
+```bash
+./gradlew :app:testDebugUnitTest --no-daemon
+./gradlew :app:assembleDebug --no-daemon
+./gradlew :app:assembleDebugAndroidTest --no-daemon
+```
+
+These passed after the runtime scaffolding and documentation updates.
 
 ## Recommended next steps for Qualcomm NPU
 
-The next phase should cover both `zipformer/qnn_u16u8` and VPCD. Zipformer already carries fixed encoder metadata, and VPCD now has a Python-verified fixed-shape candidate at `python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128`. Android should stage or swap that candidate deliberately during the QNN branch, then validate the fixed-shape VPCD model session on QNN HTP with tokenizer graphs kept on CPU.
+The next phase should cover both `zipformer/qnn_u16u8` and VPCD. Zipformer already carries fixed encoder metadata, and VPCD now has a Python-verified fixed-shape candidate staged at `models/punctuation/vpcd/qnn_fixed_1024x128`. The next work is to package a QNN-enabled ORT Android runtime, then validate the selected component policy on a physical Snapdragon target.
 
 ### Phase 1: Build the QNN runtime stack
 
@@ -278,18 +327,20 @@ Work items:
 - package the required QNN / HTP native libraries into the app
 - keep the current CPU path intact as a fallback
 
-### Phase 2: Add provider-aware runtime wiring
+### Phase 2: Validate provider-aware runtime wiring with the custom ORT package
 
 Goal:
 
-- let BKMeeting create ASR and VPCD sessions with QNN provider options
+- prove the existing BKMeeting runtime scaffolding can create ASR and VPCD sessions with real QNN provider options
 
 Work items:
 
-- introduce runtime modes such as `CPU_ONLY`, `AUTO_QNN_HTP_THEN_CPU`, `QNN_HTP_STRICT`, and `QNN_CPU_TEST`
-- wire provider options for `QNNExecutionProvider`
+- replace the Maven ORT dependency with the custom QNN-enabled ORT Android artifact
+- package required QNN/HTP native libraries
+- verify `SessionOptions.addQnn(Map)` is available in the selected Java API
+- run AUTO mode on emulator or non-NPU hardware and confirm CPU fallback
+- run `QNN_HTP_STRICT` on a supported Snapdragon device and confirm strict failure or strict success
 - keep bundle loading unchanged
-- only change how ONNX Runtime sessions are created
 - keep VPCD tokenizer sessions on CPU in the first slice
 
 ### Phase 3: Prove real HTP offload
@@ -358,7 +409,7 @@ Do not call Qualcomm NPU support complete until all of these are true:
 If work starts on NPU next, the recommended first target is:
 
 - `zipformer/qnn_u16u8`
-- VPCD fixed-shape candidate `python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128` staged into the selected Android namespace, tokenizer graphs on CPU
+- VPCD fixed-shape candidate `models/punctuation/vpcd/qnn_fixed_1024x128`, tokenizer graphs on CPU
 - physical Snapdragon device only
 - QNN HTP validation path
 - CPU fallback preserved for both ASR and VPCD

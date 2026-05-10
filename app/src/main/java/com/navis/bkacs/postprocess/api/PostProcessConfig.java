@@ -1,18 +1,26 @@
 package com.navis.bkacs.postprocess.api;
 
+import com.navis.bkacs.runtime.RuntimeConfig;
+
 public class PostProcessConfig {
     public final boolean enabled;
     public final int windowTokenCount;
     public final ModelConfig model;
+    public final RuntimeConfig runtime;
 
     public PostProcessConfig() {
-        this(true, 24, new ModelConfig());
+        this(true, 24, new ModelConfig(), new RuntimeConfig());
     }
 
     public PostProcessConfig(boolean enabled, int windowTokenCount, ModelConfig model) {
+        this(enabled, windowTokenCount, model, new RuntimeConfig());
+    }
+
+    public PostProcessConfig(boolean enabled, int windowTokenCount, ModelConfig model, RuntimeConfig runtime) {
         this.enabled = enabled;
         this.windowTokenCount = windowTokenCount;
         this.model = model == null ? new ModelConfig() : model;
+        this.runtime = runtime == null ? new RuntimeConfig() : runtime;
     }
 
     public static class ModelConfig {
@@ -25,9 +33,9 @@ public class PostProcessConfig {
         public ModelConfig() {
             this(
                     "tourmii/vietnamese-punc-cap-denorm-v1",
-                    "models/punctuation/vpcd",
+                    "models/punctuation/vpcd/vpcd_balanced",
                     "bundle_manifest.json",
-                    "models/punctuation/vpcd",
+                    "models/punctuation/vpcd/vpcd_balanced",
                     false
             );
         }

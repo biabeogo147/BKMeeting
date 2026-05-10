@@ -8,7 +8,7 @@ The punctuation path is now:
 
 1. `PostProcessConfig` selects the active model namespace.
 2. `PunctuationModelPathResolver` resolves the shared bundle through `com.navis.bkacs.modelbundle`.
-3. The runtime artifacts are staged under `filesDir/models/punctuation/vpcd`.
+3. The runtime artifacts are staged under `filesDir/models/punctuation/vpcd/vpcd_balanced`.
 4. `PunctuationOnnxSessionManager` loads `model.mobile.onnx`.
 5. `OrtTokenizerSessionManager` loads `tokenizer.encode.onnx` and `tokenizer.decode.onnx` with ORT Extensions.
 6. `OrtPunctuationTokenizer` reads tokenizer bridge maps and manifest metadata.
@@ -36,7 +36,7 @@ The Android tokenizer honors this flag before running the ORT tokenizer graph. T
 
 The active production namespace is:
 
-- `models/punctuation/vpcd`
+- `models/punctuation/vpcd/vpcd_balanced`
 
 Expected files:
 
@@ -72,7 +72,7 @@ It verifies that the Android ORT tokenizer path reproduces the exported `input_i
 
 It verifies that:
 
-- the target app can load `models/punctuation/vpcd` end to end
+- the target app can load `models/punctuation/vpcd/vpcd_balanced` end to end
 - `golden_samples.jsonl` matches the actual Android punctuation output
 - uppercase ASR-style input is normalized correctly before tokenization
 

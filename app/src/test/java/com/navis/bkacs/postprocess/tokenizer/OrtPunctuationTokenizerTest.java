@@ -130,7 +130,7 @@ public class OrtPunctuationTokenizerTest {
                 "bartpho-seq2seq",
                 "tourmii/vietnamese-punc-cap-denorm-v1",
                 "vpcd_balanced",
-                "models/punctuation/vpcd",
+                "models/punctuation/vpcd/vpcd_balanced",
                 "text_seq2seq",
                 artifacts,
                 new LinkedHashMap<>(),

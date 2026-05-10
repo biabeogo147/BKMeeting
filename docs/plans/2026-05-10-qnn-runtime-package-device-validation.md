@@ -1,0 +1,569 @@
+# QNN Runtime Package And Device Validation Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Package a real QNN-enabled ONNX Runtime Android stack, prove BKMeeting's provider-aware runtime wiring on emulator/non-NPU fallback and physical Snapdragon HTP strict validation, then benchmark before any production promotion.
+
+**Architecture:** Keep the current manifest-driven model bundle contract unchanged. Swap only the ONNX Runtime/QNN packaging layer first, then validate existing Java runtime scaffolding through AUTO fallback and strict HTP modes. Promote nothing by default until device proof and benchmark evidence are recorded.
+
+**Tech Stack:** Android Java, Gradle/Kotlin DSL, ONNX Runtime Android custom AAR, ONNX Runtime QNN Execution Provider, Qualcomm AI Runtime / QNN SDK, ONNX Runtime Extensions, Android instrumentation tests, JUnit4, physical Snapdragon device validation.
+
+---
+
+## Current Starting Point
+
+Completed as of 2026-05-10:
+
+- `CPU_ONLY`, `AUTO_QNN_HTP_THEN_CPU`, `QNN_HTP_STRICT`, and `QNN_CPU_TEST` runtime modes exist.
+- ASR and punctuation provider assignment exists.
+- ASR and VPCD session managers create sessions through provider-aware options.
+- AUTO mode can recreate CPU sessions if QNN setup fails.
+- Strict mode sets `session.disable_cpu_ep_fallback = 1` for QNN-requested sessions.
+- Runtime diagnostics are emitted by ASR and punctuation startup paths.
+- VPCD fixed-shape candidate is staged in `modelassets` at `models/punctuation/vpcd/qnn_fixed_1024x128`.
+- Zipformer `qnn_u16u8` no longer requires exact FP32 transcript parity; runnable/no-decode-error/non-empty transcript is the runtime gate before benchmark.
+
+Still missing:
+
+- Custom QNN-enabled ONNX Runtime Android AAR.
+- Required Qualcomm/QNN/HTP native libraries in Android packaging.
+- Emulator/non-NPU AUTO fallback instrumentation.
+- Physical Snapdragon strict HTP instrumentation.
+- Benchmark result and promotion decision.
+
+## Model Targets
+
+ASR:
+
+```text
+model namespace: models/asr/zipformer/qnn_u16u8
+AUTO policy: encoder QNN HTP first, decoder CPU, joiner CPU
+STRICT policy: first prove encoder QNN HTP; optionally attempt full QNN HTP later
+acceptance: no Decode error, non-empty/usable transcript, diagnostics visible
+```
+
+VPCD:
+
+```text
+model namespace: models/punctuation/vpcd/qnn_fixed_1024x128
+asset pack: modelassets
+AUTO policy: model.mobile.onnx QNN HTP, tokenizer.encode/decode CPU
+STRICT policy: model.mobile.onnx QNN HTP with ORT CPU fallback disabled
+acceptance: golden samples complete, diagnostics show model QNN HTP and tokenizers CPU
+```
+
+CPU fallback baseline:
+
+```text
+ASR baseline: models/asr/zipformer/fp32
+VPCD baseline: models/punctuation/vpcd/vpcd_balanced
+```
+
+## Task 1: Lock Runtime Build Inputs
+
+**Files:**
+
+- Modify: `docs/qnn-runtime-build.md`
+- Modify: `docs/qnn-device-validation.md`
+- Optional create: `app/libs/README.md` update if artifact naming changes
+
+- [ ] **Step 1: Record exact ONNX Runtime source version**
+
+Add:
+
+```text
+ORT source: <tag-or-commit>
+ORT build host: <Windows/Linux + version>
+```
+
+Expected: no future ambiguity about which ORT produced the AAR.
+
+- [ ] **Step 2: Record exact Qualcomm/QNN SDK version**
+
+Add:
+
+```text
+QNN/QAIRT SDK version: <version>
+QNN SDK path: <local path or redacted path>
+Redistribution policy: <commit allowed | local-only>
+```
+
+Expected: build inputs are reproducible without checking private SDK files into git.
+
+- [ ] **Step 3: Record Android toolchain**
+
+Add:
+
+```text
+Android SDK path: <path>
+Android NDK path: <path>
+Android API level: <api>
+Target ABI: arm64-v8a
+```
+
+Expected: ORT Android build command can be copied and run.
+
+- [ ] **Step 4: Run documentation-only check**
+
+```powershell
+git diff --check
+```
+
+Expected: exit code `0`.
+
+## Task 2: Build Or Obtain Custom QNN-Enabled ONNX Runtime Android AAR
+
+**Files:**
+
+- Create/copy: `app/libs/<custom-onnxruntime-qnn>.aar`
+- Modify: `app/libs/README.md`
+- Modify: `docs/qnn-runtime-build.md`
+- Modify: `docs/qnn-device-validation.md`
+
+- [ ] **Step 1: Build ORT Android with QNN**
+
+Reference command:
+
+```powershell
+.\build.bat --build_shared_lib --android --config Release --parallel `
+  --use_qnn static_lib `
+  --qnn_home <QNN_SDK_PATH> `
+  --android_sdk_path <ANDROID_SDK_PATH> `
+  --android_ndk_path <ANDROID_NDK_PATH> `
+  --android_abi arm64-v8a `
+  --android_api <ANDROID_API_LEVEL> `
+  --cmake_generator Ninja `
+  --build_dir build\Android
+```
+
+Expected: a QNN-enabled Android AAR is produced.
+
+- [ ] **Step 2: Copy the AAR into BKMeeting**
+
+```powershell
+Copy-Item <ORT_BUILD_OUTPUT_AAR> app\libs\
+```
+
+Expected: `app/libs/` contains exactly one custom ORT QNN AAR intended for this validation pass.
+
+- [ ] **Step 3: Document the AAR identity**
+
+Record:
+
+```text
+AAR filename: <name>
+AAR SHA256: <hash>
+ORT source: <tag-or-commit>
+QNN SDK: <version>
+```
+
+Expected: validation notes can prove which runtime was tested.
+
+- [ ] **Step 4: Verify Java API exposes QNN registration**
+
+Run a small API check using the selected AAR:
+
+```powershell
+javap -classpath app\libs\<custom-onnxruntime-qnn>.aar ai.onnxruntime.OrtSession$SessionOptions
+```
+
+If `javap` cannot read the AAR directly, extract `classes.jar` first and run `javap` on it.
+
+Expected: `addQnn(java.util.Map...)` or compatible QNN registration method is visible. If not, stop and adapt `DefaultOrtSessionOptionsConfigurer` before continuing.
+
+## Task 3: Package Native QNN/HTP Libraries
+
+**Files:**
+
+- Create/modify: `app/src/main/jniLibs/arm64-v8a/`
+- Modify: `docs/qnn-runtime-build.md`
+- Modify: `docs/qnn-device-validation.md`
+
+- [ ] **Step 1: Inventory required native libraries**
+
+Record every library that will be loaded by the custom ORT/QNN stack, for example:
+
+```text
+libonnxruntime.so
+libQnnHtp.so
+libQnnSystem.so
+libQnnHtpPrepare.so
+libQnnHtpV*.so
+libcdsprpc.so
+```
+
+Expected: each library has source path, target path, SHA256, and redistribution note.
+
+- [ ] **Step 2: Copy redistributable libraries**
+
+```powershell
+New-Item -ItemType Directory -Force app\src\main\jniLibs\arm64-v8a
+Copy-Item <LIB_PATH> app\src\main\jniLibs\arm64-v8a\
+```
+
+Expected: all allowed runtime libraries are under the Android `arm64-v8a` packaging path.
+
+- [ ] **Step 3: Keep restricted libraries outside git if required**
+
+If a Qualcomm library cannot be committed, document:
+
+```text
+local-only library: <name>
+expected local path: <path>
+copy command: <command>
+reason: license/restriction
+```
+
+Expected: the repo docs explain how to reconstruct the local validation environment without leaking restricted binaries.
+
+## Task 4: Switch Gradle To Custom ORT Without Breaking CPU Mode
+
+**Files:**
+
+- Modify: `app/build.gradle.kts`
+- Modify: `app/libs/README.md`
+- Test: existing Android unit tests
+
+- [ ] **Step 1: Replace Maven ORT dependency**
+
+Change:
+
+```kotlin
+implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+```
+
+to a local AAR dependency pattern matching the selected artifact, for example:
+
+```kotlin
+implementation(files("libs/<custom-onnxruntime-qnn>.aar"))
+```
+
+Expected: Gradle resolves the custom AAR and no longer pulls Maven ORT Android for app runtime.
+
+- [ ] **Step 2: Keep ORT Extensions dependency**
+
+Keep:
+
+```kotlin
+implementation("com.microsoft.onnxruntime:onnxruntime-extensions-android:0.13.0")
+```
+
+Expected: VPCD tokenizer sessions still have ORT Extensions available.
+
+- [ ] **Step 3: Run CPU-only unit/build verification**
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --no-daemon
+.\gradlew.bat :app:assembleDebug --no-daemon
+.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon
+```
+
+Expected: all pass before any device QNN claim. If CPU mode breaks, stop and fix packaging or dependency conflicts first.
+
+## Task 5: Add AUTO Fallback Instrumentation
+
+**Files:**
+
+- Create: `app/src/androidTest/java/com/navis/bkacs/asr/runtime/QnnRuntimeFallbackInstrumentationTest.java`
+- Create: `app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdQnnRuntimeFallbackInstrumentationTest.java`
+- Modify if needed: `app/src/androidTest/java/com/navis/bkacs/asr/bundle/ZipformerBundleParityTest.java`
+- Modify if needed: `app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/PunctuationBundleGoldenOutputTest.java`
+- Modify: `docs/qnn-device-validation.md`
+
+- [ ] **Step 1: Write ASR AUTO fallback test**
+
+Test setup:
+
+```java
+RuntimeConfig runtime = new RuntimeConfig(
+        ExecutionMode.AUTO_QNN_HTP_THEN_CPU,
+        "htp",
+        "balanced",
+        false
+);
+```
+
+Use model:
+
+```text
+models/asr/zipformer/qnn_u16u8
+```
+
+Expected on emulator/non-NPU target: session creation either selects QNN if available or falls back to CPU with non-empty `fallbackReason`; decode must not return `Decode error:` and transcript must be non-empty.
+
+- [ ] **Step 2: Write VPCD AUTO fallback test**
+
+Use model:
+
+```text
+models/punctuation/vpcd/qnn_fixed_1024x128
+```
+
+Expected on emulator/non-NPU target: punctuation model session either selects QNN if available or falls back to CPU with non-empty `fallbackReason`; tokenizer provider remains CPU; golden sample output remains acceptable.
+
+- [ ] **Step 3: Run fallback instrumentation**
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest --no-daemon
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest --no-daemon
+```
+
+Expected: tests pass on emulator/non-NPU hardware through CPU fallback.
+
+- [ ] **Step 4: Record fallback result**
+
+Update `docs/qnn-device-validation.md` with:
+
+```text
+AUTO fallback device:
+ASR requested/selected:
+VPCD requested/selected:
+fallback reason:
+```
+
+Expected: fallback is visible and reproducible.
+
+## Task 6: Add Physical Snapdragon Strict HTP Validation
+
+**Files:**
+
+- Create: `app/src/androidTest/java/com/navis/bkacs/asr/runtime/QnnHtpStrictDeviceTest.java`
+- Create: `app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdQnnHtpStrictDeviceTest.java`
+- Modify: `docs/qnn-device-validation.md`
+
+- [ ] **Step 1: Add opt-in guard**
+
+Skip strict tests unless:
+
+```text
+qnn.htp.required=true
+```
+
+Expected: CI/emulator runs do not fail accidentally.
+
+- [ ] **Step 2: Write Zipformer encoder strict test**
+
+Runtime:
+
+```java
+RuntimeConfig runtime = new RuntimeConfig(
+        ExecutionMode.QNN_HTP_STRICT,
+        "htp",
+        "balanced",
+        false
+);
+```
+
+Expected on supported Snapdragon target: encoder QNN HTP session creation succeeds with ORT CPU fallback disabled; decoder/joiner remain CPU for the first strict slice unless full-offload is explicitly being tested.
+
+- [ ] **Step 3: Write VPCD model strict test**
+
+Runtime:
+
+```java
+RuntimeConfig runtime = new RuntimeConfig(
+        ExecutionMode.QNN_HTP_STRICT,
+        "htp",
+        "balanced",
+        false
+);
+```
+
+Expected on supported Snapdragon target: `model.mobile.onnx` QNN HTP session creation succeeds with CPU fallback disabled; tokenizer sessions remain CPU.
+
+- [ ] **Step 4: Run strict tests on physical device**
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest -Pandroid.testInstrumentationRunnerArguments.qnn.htp.required=true --no-daemon
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest -Pandroid.testInstrumentationRunnerArguments.qnn.htp.required=true --no-daemon
+```
+
+Expected: pass only if QNN HTP session policy is actually covered. If it fails, record the exact provider/graph/runtime blocker.
+
+## Task 7: Debug Strict HTP Failures By Category
+
+**Files:**
+
+- Modify: `docs/qnn-device-validation.md`
+- Modify if needed: `app/src/main/java/com/navis/bkacs/runtime/DefaultOrtSessionOptionsConfigurer.java`
+- Modify if needed: `app/src/main/java/com/navis/bkacs/runtime/QnnProviderOptions.java`
+- Modify if needed: model bundle docs only after confirming model-side blocker
+
+- [ ] **Step 1: Classify provider registration failures**
+
+Look for:
+
+```text
+missing addQnn API
+native library load failure
+provider not found
+invalid provider option
+```
+
+Expected: failure is assigned to runtime packaging or Java adapter, not guessed.
+
+- [ ] **Step 2: Classify HTP backend failures**
+
+Look for:
+
+```text
+backend_type rejected
+HTP device unavailable
+RPC/CDSP library issue
+SoC unsupported
+```
+
+Expected: failure points to device/runtime environment.
+
+- [ ] **Step 3: Classify graph support failures**
+
+Look for:
+
+```text
+unsupported op
+unsupported data type
+dynamic shape rejected
+initializer/layout issue
+```
+
+Expected: failure points to a specific model component and can be sent back to Python export/quantization work.
+
+- [ ] **Step 4: Preserve fallback discipline**
+
+For every failure:
+
+```text
+STRICT: fail loudly, no CPU retry.
+AUTO: recreate CPU session and record fallbackReason.
+```
+
+Expected: no silent CPU success is treated as NPU proof.
+
+## Task 8: Benchmark QNN Candidates
+
+**Files:**
+
+- Optional create: `app/src/androidTest/java/com/navis/bkacs/asr/runtime/ZipformerQnnBenchmarkTest.java`
+- Optional create: `app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdQnnBenchmarkTest.java`
+- Modify: `docs/qnn-device-validation.md`
+
+- [ ] **Step 1: Define benchmark modes**
+
+Measure:
+
+```text
+zipformer/fp32 CPU
+zipformer/qnn_u16u8 CPU
+zipformer/qnn_u16u8 encoder QNN HTP + decoder/joiner CPU
+zipformer/qnn_u16u8 full QNN HTP if strict encoder-only passes
+models/punctuation/vpcd/vpcd_balanced CPU
+models/punctuation/vpcd/qnn_fixed_1024x128 CPU
+models/punctuation/vpcd/qnn_fixed_1024x128 model QNN HTP + tokenizer CPU
+```
+
+Expected: benchmark can compare CPU and QNN fairly per model family.
+
+- [ ] **Step 2: Collect timing metrics**
+
+Record:
+
+```text
+session creation time
+cold inference time
+warm inference time
+5+ warm iterations
+selected runtime diagnostics
+fallback reason if any
+```
+
+Expected: results show whether QNN improves actual app-level latency.
+
+- [ ] **Step 3: Split VPCD tokenizer and model timing**
+
+Record:
+
+```text
+tokenizer.encode CPU time
+model.mobile.onnx time
+tokenizer.decode CPU time
+total punctuation time
+```
+
+Expected: VPCD decision is not based only on model session speed if tokenizer dominates.
+
+## Task 9: Decide Production Policy
+
+**Files:**
+
+- Modify: `docs/qnn-device-validation.md`
+- Modify: `README.md`
+- Modify: `modelassets/README.md`
+- Modify if needed: app runtime defaults/config assets
+
+- [ ] **Step 1: Choose one decision per model family**
+
+Write exactly one:
+
+```text
+Decision: keep CPU default; QNN path remains experimental.
+Decision: expose AUTO_QNN_HTP_THEN_CPU as opt-in.
+Decision: promote AUTO_QNN_HTP_THEN_CPU on supported devices.
+```
+
+Expected: ASR and VPCD can have different decisions.
+
+- [ ] **Step 2: Document evidence**
+
+For each model family, include:
+
+```text
+strict HTP result
+AUTO fallback result
+benchmark result
+output acceptance result
+known limitations
+```
+
+Expected: reader can understand why the decision was made.
+
+- [ ] **Step 3: Run final verification**
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --no-daemon
+.\gradlew.bat :app:assembleDebug --no-daemon
+.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon
+```
+
+Run physical tests too if QNN promotion is being claimed:
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.qnn.htp.required=true --no-daemon
+```
+
+Expected: final verification matches the production decision being documented.
+
+## Acceptance Criteria
+
+- Custom QNN-enabled ORT Android AAR is documented with version and SHA256.
+- Native QNN/HTP library inventory is documented with source, target, and redistribution status.
+- App builds and unit tests pass with the custom ORT package in `CPU_ONLY`.
+- AUTO QNN fallback passes on emulator or non-NPU hardware for ASR and VPCD.
+- `QNN_HTP_STRICT` fails loudly when QNN cannot cover the requested component policy.
+- Physical Snapdragon strict validation records pass/fail for Zipformer encoder QNN HTP.
+- Physical Snapdragon strict validation records pass/fail for VPCD fixed-shape model-session QNN HTP.
+- Zipformer quantized acceptance remains runnable/no-decode-error/non-empty transcript before benchmark; exact FP32 transcript parity is not required.
+- VPCD tokenizer graphs remain CPU in the first slice.
+- Benchmark data exists before any QNN mode is promoted.
+- Docs state CPU default, opt-in AUTO, or promoted AUTO decision separately for ASR and VPCD.
+
+## Recommended Execution Order
+
+1. Lock runtime build inputs and SDK/toolchain versions.
+2. Build or obtain the custom QNN-enabled ORT Android AAR.
+3. Package native QNN/HTP libraries.
+4. Switch Gradle to the custom ORT package and prove `CPU_ONLY` still works.
+5. Add and run AUTO fallback instrumentation.
+6. Add and run strict HTP instrumentation on a physical Snapdragon target.
+7. Debug any strict HTP failure by category.
+8. Benchmark only after strict validation is understood.
+9. Decide production policy per model family.

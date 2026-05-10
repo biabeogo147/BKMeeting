@@ -3,6 +3,9 @@ package com.navis.bkacs.asr.api;
 import org.junit.Assert;
 import org.junit.Test;
 
+import com.navis.bkacs.runtime.ExecutionMode;
+import com.navis.bkacs.runtime.RuntimeConfig;
+
 public class AsrConfigTest {
     @Test
     public void defaults_areExpected() {
@@ -22,10 +25,10 @@ public class AsrConfigTest {
         Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);
         Assert.assertEquals("models/asr/zipformer/fp32", config.model.localModelSubdir);
         Assert.assertTrue(config.model.isBundleBacked());
-        Assert.assertFalse(config.model.isLegacyAssetBacked());
         Assert.assertFalse(config.preprocess.enableAec);
         Assert.assertFalse(config.preprocess.enableNs);
         Assert.assertFalse(config.preprocess.enableAgc);
+        Assert.assertEquals(ExecutionMode.CPU_ONLY, config.runtime.executionMode);
     }
 
     @Test
@@ -36,7 +39,13 @@ public class AsrConfigTest {
                 new AsrConfig.PipelineConfig(false),
                 new AsrConfig.VadConfig(500, 100),
                 new AsrConfig.InferenceConfig(false, 500, 100, 4, 2),
-                new AsrConfig.ModelConfig("custom/model", "models/asr/custom/fp32", "enc.onnx", "dec.onnx", "join.onnx", "tok.txt", "models/asr/custom/fp32")
+                new AsrConfig.ModelConfig(
+                        "custom/model",
+                        "models/asr/custom/fp32",
+                        "bundle_manifest.json",
+                        "models/asr/custom/fp32"
+                ),
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "burst", true)
         );
 
         Assert.assertEquals(8000, config.audio.sampleRate);
@@ -44,12 +53,42 @@ public class AsrConfigTest {
         Assert.assertEquals(500, config.vad.silenceDurationMs);
         Assert.assertFalse(config.inference.enableTokenTimestamps);
         Assert.assertEquals("custom/model", config.model.modelName);
-        Assert.assertEquals("models/asr/custom/fp32", config.model.assetsModelDir);
+        Assert.assertEquals("models/asr/custom/fp32", config.model.assetsBundleDir);
+        Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);
         Assert.assertEquals("models/asr/custom/fp32", config.model.localModelSubdir);
-        Assert.assertFalse(config.model.isBundleBacked());
-        Assert.assertTrue(config.model.isLegacyAssetBacked());
+        Assert.assertTrue(config.model.isBundleBacked());
         Assert.assertTrue(config.preprocess.enableAec);
         Assert.assertTrue(config.preprocess.enableNs);
         Assert.assertTrue(config.preprocess.enableAgc);
+        Assert.assertEquals(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, config.runtime.executionMode);
+        Assert.assertEquals("burst", config.runtime.htpPerformanceMode);
+    }
+
+    @Test
+    public void modelConfig_exposesOnlyBundleBackedShape() {
+        assertNoField("assetsModelDir");
+        assertNoField("encoderFileName");
+        assertNoField("decoderFileName");
+        assertNoField("joinerFileName");
+        assertNoField("tokensFileName");
+        assertNoMethod("isLegacyAssetBacked");
+    }
+
+    private static void assertNoField(String name) {
+        try {
+            AsrConfig.ModelConfig.class.getField(name);
+            Assert.fail("Unexpected legacy ASR field remains: " + name);
+        } catch (NoSuchFieldException expected) {
+            // Expected: ASR is bundle-backed only.
+        }
+    }
+
+    private static void assertNoMethod(String name) {
+        try {
+            AsrConfig.ModelConfig.class.getMethod(name);
+            Assert.fail("Unexpected legacy ASR method remains: " + name);
+        } catch (NoSuchMethodException expected) {
+            // Expected: ASR is bundle-backed only.
+        }
     }
 }

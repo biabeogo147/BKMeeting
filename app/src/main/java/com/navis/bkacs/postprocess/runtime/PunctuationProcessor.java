@@ -25,7 +25,11 @@ public class PunctuationProcessor {
         );
         PunctuationModelPathResolver.ResolvedModelPaths paths = pathResolver.resolveModelPaths();
 
-        sessionManager.load(paths);
+        sessionManager.load(
+                paths,
+                config == null ? null : config.model,
+                config == null ? null : config.runtime
+        );
         tokenizerSessionManager.load(paths, sessionManager.getEnvironment());
 
         this.inferenceEngine = new PunctuationInferenceEngine(
@@ -54,5 +58,9 @@ public class PunctuationProcessor {
         if (sessionManager != null) {
             sessionManager.close();
         }
+    }
+
+    public String runtimeDiagnosticsLogLine() {
+        return sessionManager == null ? "" : sessionManager.getDiagnostics().toLogLine();
     }
 }

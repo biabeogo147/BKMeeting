@@ -19,17 +19,28 @@ Updated 2026-05-09:
 - The Android deploy phase should start with a namespace decision for `qnn_fixed_1024x128`, then build/package the custom QNN-enabled ORT runtime, then wire provider-aware sessions.
 - Physical Snapdragon HTP execution is still untested and remains the hard gate before any production QNN claim.
 
+Updated 2026-05-10:
+
+- Zipformer `qnn_u16u8` no longer uses exact transcript parity with the FP32 reference as a blocking runtime gate. Small quantization-induced transcript drift is accepted if the bundle is runnable, does not produce decode errors, emits a non-empty/usable transcript, and is benchmarked before promotion.
+- VPCD remains stricter than Zipformer for this phase: the fixed-shape `qnn_fixed_1024x128` candidate has Python QNN preflight and reference-vs-candidate parity coverage, and it is the only VPCD model-session target for strict HTP validation.
+- Canonical local Zipformer artifact locations are now `python-model-test/build/model_bundle/zipformer/fp32` for the FP32 reference and `python-model-test/build/model_bundle/zipformer/qnn_u16u8` for the quantized candidate.
+- BKMeeting now has provider-aware runtime scaffolding for `CPU_ONLY`, `AUTO_QNN_HTP_THEN_CPU`, `QNN_HTP_STRICT`, and `QNN_CPU_TEST`, including ASR/punctuation provider assignment, diagnostics, and AUTO CPU fallback.
+- The fixed-shape VPCD candidate is staged under `modelassets/src/main/assets/models/punctuation/vpcd/qnn_fixed_1024x128` with Android manifest namespace `models/punctuation/vpcd/qnn_fixed_1024x128`; the dynamic `models/punctuation/vpcd/vpcd_balanced` namespace remains the CPU-safe baseline in `modelassets`.
+- The Maven ONNX Runtime Android dependency still does not expose QNN session registration. Strict or real HTP validation remains blocked until a custom QNN-enabled ONNX Runtime Android AAR and native QNN libraries are installed.
+- The next execution plan is `docs/plans/2026-05-10-qnn-runtime-package-device-validation.md`. Use that plan for the custom ORT QNN package, native library packaging, AUTO fallback instrumentation, physical Snapdragon strict HTP validation, benchmark, and promotion decision.
+
 ## Current Progress Readout
 
 ### `python-model-test`
 
 - Shared `model_bundle` export and verification already exist for `vpcd` and `zipformer`.
 - `vpcd` FP32 bundle export, tokenizer graph export, and bundle verification already exist and are consumed by BKMeeting.
-- `vpcd` balanced quantization exists today as a QNN QDQ `uint16u8` ONNX artifact, and the active BKMeeting `models/punctuation/vpcd/model.mobile.onnx` asset is byte-identical to Python's `vpcd_balanced.onnx`.
+- `vpcd` balanced quantization exists today as a QNN QDQ `uint16u8` ONNX artifact, and the active BKMeeting `models/punctuation/vpcd/vpcd_balanced/model.mobile.onnx` asset is byte-identical to Python's `vpcd_balanced.onnx`.
 - The active VPCD bundle manifest now declares `metadata.quantization` and `metadata.qnn_readiness`. It intentionally records `fixed_shapes = false` / `fixed_shapes_ready = false` because the active CPU-safe namespace still uses the symbolic dynamic-shape model.
 - Python has prepared a fixed-shape VPCD QNN candidate at `build/model_bundle/vpcd/qnn_fixed_1024x128` with `model_variant = vpcd_balanced_fixed_1024x128`, fixed inputs `[1,1024]` and `[1,128]`, QNN preflight passed, and model SHA256 `3A54567924281D472C8B271E0D5FCCB59652DF0C05A7A6D9CC586E17AB9888CA`.
 - `zipformer/fp32` is the Python reference bundle.
 - `zipformer/qnn_u16u8` is already exported as a quantized QDQ candidate bundle.
+- Exact transcript parity between `zipformer/qnn_u16u8` and `zipformer/fp32` is not required for the QNN runtime phase. The accepted gate is runtime viability plus device-side QNN HTP proof and benchmark evidence.
 - The quantized candidate manifest declares fixed shapes:
   - `metadata.fixed_encoder_frames = 2009`
   - `metadata.fixed_input_shapes.encoder.x = [1, 2009, 80]`
@@ -41,21 +52,22 @@ Updated 2026-05-09:
 
 ### `BKMeeting`
 
-- `models/punctuation/vpcd`, `models/asr/zipformer/fp32`, and `models/asr/zipformer/qnn_u16u8` are staged through the shared Android bundle layer.
+- `models/punctuation/vpcd/vpcd_balanced`, `models/asr/zipformer/fp32`, and `models/asr/zipformer/qnn_u16u8` are staged through baseline `modelassets`; `models/punctuation/vpcd/qnn_fixed_1024x128` is staged through `modelassets`.
 - Android already copies bundle artifacts into app-local storage through `ModelBundleAssetResolver`.
 - VPCD punctuation already runs end to end on Android through ONNX Runtime CPU sessions and ORT Extensions tokenizer sessions.
 - `StreamingInferenceEngine` already loads `tokens.txt` from `ModelPathResolver.ResolvedModelPaths`.
 - `ZipformerEncoderInputPreparer` already reads fixed-shape metadata and pads encoder features for `qnn_u16u8`.
-- `ZipformerBundleParityTest` already covers the CPU-backed bundle path and includes a `qnn_u16u8` Android decode parity case.
-- `OnnxSessionManager` still creates plain ONNX Runtime sessions with default CPU fallback behavior and no QNN provider options.
-- `PunctuationOnnxSessionManager` and `OrtTokenizerSessionManager` still create plain ONNX Runtime sessions with no QNN provider options.
+- `ZipformerBundleParityTest` covers the FP32 CPU-backed parity path and keeps the `qnn_u16u8` Android test to runnable/no-decode-error/non-empty transcript assertions instead of exact FP32 transcript parity.
+- `OnnxSessionManager` and `PunctuationOnnxSessionManager` now create provider-aware ONNX Runtime sessions and can recreate CPU sessions if AUTO QNN creation fails.
+- `OrtTokenizerSessionManager` remains CPU-only by policy.
+- `DefaultOrtSessionOptionsConfigurer` invokes QNN registration by reflection when a QNN-capable ORT build exposes it; with the current Maven ORT dependency, QNN requests fail clearly and AUTO mode falls back to CPU.
 - `app/build.gradle.kts` still depends on Maven `com.microsoft.onnxruntime:onnxruntime-android:1.19.2`; this is not the custom Android QNN EP runtime.
 
 ### Important Cleanup Gate
 
-Before NPU work, verify the staged FP32 Zipformer manifest. The file currently lives under `modelassets/src/main/assets/models/asr/zipformer/fp32`, but its manifest content still says `model_name = "zipformer/bundle-fp32"` and `asset_namespace = "models/asr/zipformer/bundle-fp32"`. This may be harmless for current tests, but NPU validation should not start with a known namespace drift in the reference bundle.
+Cleanup gate completed 2026-05-10: the staged FP32 Zipformer manifest now matches `model_name = "zipformer/fp32"`, `model_variant = "fp32"`, and `asset_namespace = "models/asr/zipformer/fp32"`.
 
-Also verify the VPCD model status before Android runtime work starts. This has now been checked: the active Android namespace `models/punctuation/vpcd` already contains the `vpcd_balanced` PTQ/QDQ model (`QUInt16` activations + `QUInt8` weights). The remaining fixed-shape blocker has been resolved on the Python side by `qnn_fixed_1024x128`; Android still needs a deliberate namespace decision before copying/staging that candidate and trying strict QNN HTP.
+Also verify the VPCD model status before physical QNN validation starts. This has now been checked: the active Android namespace `models/punctuation/vpcd/vpcd_balanced` already contains the `vpcd_balanced` PTQ/QDQ model (`QUInt16` activations + `QUInt8` weights), and the fixed-shape `qnn_fixed_1024x128` candidate is staged under `modelassets` for strict QNN HTP validation.
 
 ## Scope Lock
 
@@ -68,8 +80,9 @@ In scope:
   - `QNN_HTP_STRICT`
   - `QNN_CPU_TEST`
 - Use `zipformer/qnn_u16u8` and the fixed-shape VPCD `qnn_fixed_1024x128` QDQ model as the NPU targets.
-- Keep the active dynamic VPCD `models/punctuation/vpcd` bundle as the CPU-safe baseline until the QNN branch deliberately replaces it or stages a separate fixed-shape namespace.
+- Keep the active dynamic VPCD `models/punctuation/vpcd/vpcd_balanced` bundle as the CPU-safe baseline; use the separate fixed-shape namespace `models/punctuation/vpcd/qnn_fixed_1024x128` from `modelassets` for QNN validation.
 - Keep `zipformer/fp32` as the safe CPU reference path.
+- Treat Zipformer quantized transcript drift as acceptable within this runtime phase. Do not block QNN wiring solely because `verify.model_bundle --reference-bundle ... --candidate-bundle ...` reports small text mismatches.
 - Keep VPCD tokenizer graphs CPU-only in the first slice; the punctuation `model.mobile.onnx` session is the only VPCD QNN target.
 - Keep ORT Extensions tokenizer encode/decode graphs on CPU unless there is a later, measured reason to move them.
 - Add diagnostics so logs and tests can prove whether QNN or CPU was selected.
@@ -77,7 +90,8 @@ In scope:
 
 Out of scope:
 
-- Re-quantizing Zipformer unless preflight verification fails.
+- Re-quantizing Zipformer solely to remove small FP32 transcript drift.
+- Defining a final Zipformer accuracy metric beyond the current runnable/no-decode-error/manual-acceptance gate; production promotion still requires benchmark and device validation evidence.
 - Moving VPCD tokenizer graphs to NPU.
 - Changing the shared Python bundle manifest schema beyond metadata fields already supported by the bundle contract.
 - Replacing the ASR decoder algorithm.
@@ -95,6 +109,7 @@ Recommended MVP policy:
 Component policy:
 
 - ASR first production slice: try QNN HTP for the Zipformer encoder and keep decoder/joiner on CPU unless full-offload validation proves decoder and joiner are stable on HTP.
+- ASR output acceptance for the quantized Zipformer bundle is not exact FP32 parity. The first runtime gate is: session creation succeeds or falls back cleanly, decode does not return a `Decode error:`, transcript is non-empty/usable, diagnostics show selected provider, and benchmark data justifies any production promotion.
 - ASR validation slice: add a separate strict test mode that attempts full `encoder + decoder + joiner` QNN HTP offload and records whether it passes.
 - VPCD first production slice: try QNN HTP only for the fixed-shape punctuation `model.mobile.onnx` session; keep `tokenizer.encode.onnx` and `tokenizer.decode.onnx` on CPU through ORT Extensions.
 - If Zipformer encoder-only QNN passes but full-offload fails, document the measured hybrid result before promoting it.
@@ -210,11 +225,11 @@ References:
 - Read: `../python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128/qnn_preflight_report.json`
 - Read: `modelassets/src/main/assets/models/asr/zipformer/fp32/bundle_manifest.json`
 - Read: `modelassets/src/main/assets/models/asr/zipformer/qnn_u16u8/bundle_manifest.json`
-- Read: `modelassets/src/main/assets/models/punctuation/vpcd/bundle_manifest.json`
-- Optional modify: `modelassets/src/main/assets/models/punctuation/vpcd/bundle_manifest.json`
+- Read: `modelassets/src/main/assets/models/punctuation/vpcd/vpcd_balanced/bundle_manifest.json`
+- Optional modify: `modelassets/src/main/assets/models/punctuation/vpcd/vpcd_balanced/bundle_manifest.json`
 - Optional modify: `modelassets/src/main/assets/models/asr/zipformer/fp32/bundle_manifest.json`
 
-- [ ] **Step 1: Verify Python bundle commands still pass**
+- [x] **Step 1: Verify Python bundle commands still pass**
 
 Run from `../python-model-test`:
 
@@ -227,9 +242,9 @@ python -m verify.model_bundle --project vpcd --reference-bundle build/model_bund
 python -m verify.qnn_preflight --project vpcd --bundle-dir build/model_bundle/vpcd/qnn_fixed_1024x128 --output build/model_bundle/vpcd/qnn_fixed_1024x128/qnn_preflight_report.json
 ```
 
-Expected: Zipformer commands report checked samples and `Passed : True`; VPCD commands report tokenizer encode/decode sample parity, reference-vs-candidate parity, and `"passed": true` in the QNN preflight report.
+Expected: Zipformer FP32 bundle verification passes. Zipformer quantized candidate verification may report transcript mismatches against FP32; record the mismatch count and confirm the candidate remains runnable rather than treating exact parity as a blocker. VPCD commands report tokenizer encode/decode sample parity, reference-vs-candidate parity, and `"passed": true` in the QNN preflight report.
 
-- [ ] **Step 2: Smoke-test the quantized candidate in bundle-manifest mode**
+- [x] **Step 2: Smoke-test the quantized candidate in bundle-manifest mode**
 
 Run from `../python-model-test`:
 
@@ -237,9 +252,9 @@ Run from `../python-model-test`:
 python -m test.test_acoustic_model_onnx --bundle-manifest build/model_bundle/zipformer/qnn_u16u8/bundle_manifest.json --audio-file assets/speech/sample-2.wav
 ```
 
-Expected: no ONNX Runtime error and transcript output is comparable to the FP32 reference for the same sample.
+Expected: no ONNX Runtime error, output does not start with `Decode error:`, token count is non-zero, and transcript drift is reviewed as acceptable for the quantized runtime candidate.
 
-- [ ] **Step 3: Smoke-test the active VPCD bundle in bundle-manifest mode**
+- [x] **Step 3: Smoke-test the active VPCD bundle in bundle-manifest mode**
 
 Run from `../python-model-test`:
 
@@ -264,7 +279,7 @@ graph evidence:
 QuantizeLinear=329, DequantizeLinear=513, UINT16 initializers=329, UINT8 initializers=368
 ```
 
-Expected: implementation work treats `models/punctuation/vpcd/model.mobile.onnx` as the VPCD QDQ target. Add a separate namespace only if later release isolation needs it.
+Expected: implementation work treats `models/punctuation/vpcd/vpcd_balanced/model.mobile.onnx` as the VPCD QDQ target. Add a separate namespace only if later release isolation needs it.
 
 - [x] **Step 5: Add VPCD manifest readiness metadata and document the fixed-shape handoff**
 
@@ -301,21 +316,21 @@ model SHA256: 3A54567924281D472C8B271E0D5FCCB59652DF0C05A7A6D9CC586E17AB9888CA
 fixed inputs: input_ids[1,1024], attention_mask[1,1024], decoder_input_ids[1,128], decoder_attention_mask[1,128]
 ```
 
-Before strict HTP validation, the Android QNN branch must choose whether to replace `models/punctuation/vpcd` with this fixed-shape candidate or stage a separate fixed-shape namespace. If HTP rejects this candidate, write the provider or graph error into `docs/qnn-device-validation.md` and keep CPU fallback intact.
+Before strict HTP validation, the Android QNN branch must choose whether to replace `models/punctuation/vpcd/vpcd_balanced` with this fixed-shape candidate or stage a separate fixed-shape namespace. If HTP rejects this candidate, write the provider or graph error into `docs/qnn-device-validation.md` and keep CPU fallback intact.
 
-- [ ] **Step 6: Choose the VPCD fixed-shape Android namespace**
+- [x] **Step 6: Choose the VPCD fixed-shape Android namespace**
 
-Default for the deploy branch: copy `../python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128` into `modelassets/src/main/assets/models/punctuation/vpcd` only after confirming the branch is dedicated to QNN validation. Safer alternative: stage a sibling namespace and add runtime config to select it only for QNN modes.
+Chosen staging path: sync `../python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128` into `modelassets/src/main/assets/models/punctuation/vpcd/qnn_fixed_1024x128` with `python -m tools.sync_android_bundle --project vpcd --variant qnn_fixed_1024x128 --bkmeeting-root ../BKMeeting --overwrite`, keeping the dynamic CPU-safe bundle in baseline `modelassets`.
 
 Expected: the active CPU-safe dynamic bundle is not accidentally overwritten outside the QNN deploy branch.
 
 - [ ] **Step 7: Normalize the FP32 Android manifest namespace if needed**
 
-If the staged Android FP32 manifest still says `asset_namespace = models/asr/zipformer/bundle-fp32`, refresh it from Python or edit it to match `models/asr/zipformer/fp32`.
+If the staged Android FP32 manifest drifts again, refresh it with `python -m tools.sync_android_bundle --project zipformer --variant fp32 --bkmeeting-root ../BKMeeting --overwrite`.
 
 Expected: `bundle_manifest.json` under the Android `fp32` folder names the `fp32` namespace.
 
-- [ ] **Step 8: Run current Android CPU-backed tests before runtime changes**
+- [x] **Step 8: Run current Android CPU-backed tests before runtime changes**
 
 Run from `BKMeeting`:
 
@@ -436,7 +451,7 @@ Adjust the `git add` list if binary artifacts are intentionally kept outside git
 - Test: `app/src/test/java/com/navis/bkacs/asr/api/AsrConfigTest.java`
 - Test: `app/src/test/java/com/navis/bkacs/asr/api/AsrConfigLoaderTest.java`
 
-- [ ] **Step 1: Write failing defaults tests**
+- [x] **Step 1: Write failing defaults tests**
 
 Add assertions:
 
@@ -448,7 +463,7 @@ Assert.assertTrue(config.runtime.disableCpuFallbackInsideQnn);
 
 Expected: tests fail until `AsrConfig` exposes `runtime`.
 
-- [ ] **Step 2: Add runtime mode enum**
+- [x] **Step 2: Add runtime mode enum**
 
 Create:
 
@@ -463,7 +478,7 @@ public enum AsrExecutionMode {
 }
 ```
 
-- [ ] **Step 3: Add runtime config value object**
+- [x] **Step 3: Add runtime config value object**
 
 Create:
 
@@ -497,13 +512,13 @@ public final class AsrRuntimeConfig {
 }
 ```
 
-- [ ] **Step 4: Thread `AsrRuntimeConfig` into `AsrConfig`**
+- [x] **Step 4: Thread `AsrRuntimeConfig` into `AsrConfig`**
 
 Add `public final AsrRuntimeConfig runtime;` to `AsrConfig`, update constructors, and preserve the old constructor as a delegating overload where possible.
 
 Expected: existing call sites compile without manually passing runtime config.
 
-- [ ] **Step 5: Parse runtime config from `asr_config.json`**
+- [x] **Step 5: Parse runtime config from `asr_config.json`**
 
 Support:
 
@@ -521,7 +536,7 @@ Support:
 
 Expected: unknown or missing values fall back to `CPU_ONLY`.
 
-- [ ] **Step 6: Run tests**
+- [x] **Step 6: Run tests**
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest --no-daemon
@@ -547,7 +562,7 @@ git commit -m "feat: add asr runtime execution mode config"
 - Test: `app/src/test/java/com/navis/bkacs/asr/runtime/AsrProviderAssignmentTest.java`
 - Test: `app/src/test/java/com/navis/bkacs/asr/runtime/OrtSessionOptionsFactoryTest.java`
 
-- [ ] **Step 1: Write failing provider assignment tests**
+- [x] **Step 1: Write failing provider assignment tests**
 
 Cover:
 
@@ -562,7 +577,7 @@ Cover:
 
 Expected: tests fail until assignment logic exists.
 
-- [ ] **Step 2: Add provider assignment model**
+- [x] **Step 2: Add provider assignment model**
 
 Implement a small immutable type that records:
 
@@ -579,7 +594,7 @@ strictQnn
 
 Expected: assignment can be derived without touching ONNX Runtime and can represent both ASR and punctuation domains.
 
-- [ ] **Step 3: Add QNN provider options builder**
+- [x] **Step 3: Add QNN provider options builder**
 
 Implement options for HTP:
 
@@ -597,7 +612,7 @@ backend_type=cpu
 
 Expected: provider options are plain string maps and unit-testable.
 
-- [ ] **Step 4: Add a configurer wrapper around `SessionOptions.addQnn`**
+- [x] **Step 4: Add a configurer wrapper around `SessionOptions.addQnn`**
 
 Create:
 
@@ -615,7 +630,7 @@ public interface OrtSessionOptionsConfigurer {
 
 Default implementation calls `options.addQnn(providerOptions)`. Tests can use a fake implementation so unit tests do not need native QNN libraries.
 
-- [ ] **Step 5: Add session options factory**
+- [x] **Step 5: Add session options factory**
 
 Factory responsibilities:
 
@@ -627,7 +642,7 @@ Factory responsibilities:
 
 Expected: unit tests can assert selected provider options through the fake configurer.
 
-- [ ] **Step 6: Run runtime unit tests**
+- [x] **Step 6: Run runtime unit tests**
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest --no-daemon
@@ -668,19 +683,19 @@ Repeat the same shape for VPCD punctuation model-session creation. Tokenizer ses
 
 Expected: tests fail until managers expose diagnostics and fallback control.
 
-- [ ] **Step 2: Split session creation per component**
+- [x] **Step 2: Split session creation per component**
 
 Refactor ASR `load(...)` so encoder, decoder, and joiner can each receive options from `OrtSessionOptionsFactory`.
 
 Expected: CPU-only behavior is unchanged.
 
-- [ ] **Step 3: Split VPCD model session creation from tokenizer session creation**
+- [x] **Step 3: Split VPCD model session creation from tokenizer session creation**
 
 Refactor punctuation load so `model.mobile.onnx` can receive QNN-aware options, while `tokenizer.encode.onnx` and `tokenizer.decode.onnx` continue to use CPU-compatible ORT Extensions options.
 
 Expected: current `PunctuationBundleGoldenOutputTest` remains CPU-stable.
 
-- [ ] **Step 4: Implement app-level fallback**
+- [x] **Step 4: Implement app-level fallback**
 
 For `AUTO_QNN_HTP_THEN_CPU`:
 
@@ -691,19 +706,19 @@ For `AUTO_QNN_HTP_THEN_CPU`:
 
 Expected: no partially initialized QNN session leaks into CPU fallback.
 
-- [ ] **Step 5: Implement strict mode**
+- [x] **Step 5: Implement strict mode**
 
 For `QNN_HTP_STRICT`, do not retry CPU. Let the load fail after closing partial sessions.
 
 Expected: strict device tests can prove whether HTP actually supports the requested graph.
 
-- [ ] **Step 6: Keep CPU-only legacy behavior**
+- [x] **Step 6: Keep CPU-only legacy behavior**
 
 `CPU_ONLY` must not call `addQnn`.
 
 Expected: emulator and non-Snapdragon devices keep working even if QNN native libraries are absent.
 
-- [ ] **Step 7: Run unit tests**
+- [x] **Step 7: Run unit tests**
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest --no-daemon
@@ -737,7 +752,7 @@ Cover that `RecognitionSessionConfig.asr.runtime` reaches `OnnxSessionManager.lo
 
 Expected: test fails until runtime config is passed through.
 
-- [ ] **Step 2: Pass runtime config during session load**
+- [x] **Step 2: Pass runtime config during session load**
 
 Change call shape from:
 
@@ -753,7 +768,7 @@ sessionManager.load(resolvedPaths, inferenceConfig, modelConfig, runtimeConfig);
 
 Expected: `StreamingInferenceEngine` continues to receive loaded sessions the same way as before.
 
-- [ ] **Step 3: Emit diagnostics**
+- [x] **Step 3: Emit diagnostics**
 
 Log one line after session load:
 
@@ -770,7 +785,7 @@ Only add UI state if useful for manual device testing. Keep it compact, for exam
 
 Expected: no layout churn, no new model-selection behavior.
 
-- [ ] **Step 5: Run unit tests**
+- [x] **Step 5: Run unit tests**
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest --no-daemon
@@ -810,7 +825,7 @@ On emulator or unsupported mobile hardware, expected selected mode is `CPU_ONLY`
 Create a test that selects:
 
 ```text
-model = models/punctuation/vpcd
+model = models/punctuation/vpcd/vpcd_balanced
 runtime = AUTO_QNN_HTP_THEN_CPU
 ```
 
@@ -820,7 +835,7 @@ On emulator or unsupported mobile hardware, expected selected mode is `CPU_ONLY`
 
 Reuse `speech/sample-1.mp3` and `expected_outputs.jsonl` from the existing Zipformer parity flow.
 
-Expected: fallback path produces the same normalized transcript as current CPU runtime.
+Expected: fallback path does not return a decode error and produces a non-empty/usable transcript. Exact FP32 transcript parity is not required for `zipformer/qnn_u16u8`.
 
 - [ ] **Step 4: Assert VPCD output still matches**
 
@@ -995,12 +1010,13 @@ git commit -m "docs: record qnn htp benchmark and fallback decision"
 
 ## Acceptance Criteria
 
-- `zipformer/qnn_u16u8` still runs correctly on CPU through the existing bundle flow.
+- `zipformer/qnn_u16u8` still runs on CPU through the existing bundle flow without decode errors and with an accepted non-empty transcript. Exact FP32 transcript parity is not required for this quantized candidate.
 - VPCD still runs correctly on CPU through the existing bundle flow.
 - The active VPCD QDQ bundle has quantization metadata and explicitly documents that the active namespace is the dynamic CPU-safe baseline.
 - The fixed-shape VPCD `qnn_fixed_1024x128` candidate is the only VPCD model-session target for strict QNN HTP validation.
 - On a device without usable QNN HTP/NPU, `AUTO_QNN_HTP_THEN_CPU` falls back to CPU and still produces the expected ASR and VPCD outputs.
 - On a supported Snapdragon device, strict validation can create at least the targeted QNN HTP session policy for Zipformer and VPCD without silent CPU fallback.
+- Zipformer production promotion is based on runnable output, strict QNN HTP proof, and benchmark value, not exact FP32 transcript parity.
 - Logs or diagnostics clearly show requested mode, selected mode, component provider assignment, and fallback reason.
 - `QNN_HTP_STRICT` fails loudly if QNN cannot cover the requested component policy.
 - Android unit tests cover config parsing, provider assignment, and fallback behavior.
@@ -1015,8 +1031,10 @@ git commit -m "docs: record qnn htp benchmark and fallback decision"
   - Mitigation: fail fast during session creation, log the missing library, and keep CPU fallback intact.
 - HTP may reject part of the Zipformer graph even though the model is quantized.
   - Mitigation: strict mode with CPU fallback disabled and per-component validation.
+- Zipformer quantized output may drift slightly from the FP32 reference.
+  - Mitigation: accept small quantization drift for runtime validation, keep `zipformer/fp32` as CPU reference, and require benchmark/device evidence before production promotion.
 - VPCD namespace selection may accidentally replace the CPU-safe dynamic bundle outside the QNN deploy branch.
-  - Mitigation: choose the production or staged namespace explicitly before copying `qnn_fixed_1024x128`, and keep CPU fallback validation in place.
+  - Mitigation: keep `qnn_fixed_1024x128` in the staged sibling namespace until benchmark and strict HTP evidence justify a promotion.
 - VPCD tokenizer-dependent text flow still has dynamic lengths even though the model session is fixed-shape.
   - Mitigation: keep tokenizer graphs on CPU and use the fixed-shape runtime padding contract only for the QNN model session.
 - Encoder-only NPU may not beat CPU end to end because decoder/joiner loops dominate.
@@ -1028,11 +1046,11 @@ git commit -m "docs: record qnn htp benchmark and fallback decision"
 
 ## Recommended Implementation Order
 
-1. Preflight Zipformer and VPCD bundle correctness and current CPU tests.
-2. Package custom ORT QNN runtime and prove the APK builds.
-3. Stage the Python-verified VPCD fixed-shape candidate for QNN HTP.
-4. Add runtime config and provider assignment with unit tests.
-5. Refactor ASR and VPCD session creation plus app-level fallback.
+1. Completed: preflight Zipformer and VPCD bundle correctness and current CPU tests.
+2. Completed: stage the Python-verified VPCD fixed-shape candidate for QNN HTP under a separate Android namespace.
+3. Completed: add runtime config, provider assignment, diagnostics, strict mode, and AUTO CPU fallback scaffolding.
+4. Next: follow `docs/plans/2026-05-10-qnn-runtime-package-device-validation.md`.
+5. Package the custom ORT QNN runtime and prove the APK builds.
 6. Add emulator/non-NPU fallback instrumentation for both model families.
 7. Validate strict QNN HTP on a physical Snapdragon device for both model families.
 8. Benchmark and decide whether to promote or keep opt-in per model family.

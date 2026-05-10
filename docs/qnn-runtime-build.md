@@ -2,6 +2,26 @@
 
 This note captures the runtime prerequisites for the BKMeeting NPU deploy phase. It does not prove device execution; it defines what must be present before Android can create QNN HTP sessions.
 
+## BKMeeting Status As Of 2026-05-10
+
+Already in the repo:
+
+- runtime modes: `CPU_ONLY`, `AUTO_QNN_HTP_THEN_CPU`, `QNN_HTP_STRICT`, `QNN_CPU_TEST`
+- provider assignment for Zipformer and VPCD punctuation
+- session option factory with strict CPU fallback disablement for QNN validation
+- AUTO mode CPU fallback if QNN session creation fails
+- runtime diagnostics for requested mode, selected mode, component providers, and fallback reason
+- staged VPCD fixed-shape candidate at `models/punctuation/vpcd/qnn_fixed_1024x128`
+
+Still missing before real NPU execution:
+
+- custom QNN-enabled ONNX Runtime Android AAR
+- required Qualcomm/QNN/HTP native libraries under the Android packaging path
+- physical Snapdragon strict HTP validation
+- benchmark data before any production promotion
+
+The current Maven `com.microsoft.onnxruntime:onnxruntime-android:1.19.2` path remains the CPU-capable baseline. It is expected to fail QNN registration because it does not expose the QNN Java API in this repo's current setup.
+
 ## Official Runtime Facts
 
 - ONNX Runtime QNN Execution Provider supports Android and Windows devices with Qualcomm Snapdragon SoCs.
@@ -65,6 +85,7 @@ Linux:
 - Put required QNN/HTP native libraries under `app/src/main/jniLibs/arm64-v8a/` if they are allowed to ship with the APK.
 - Keep `CPU_ONLY` working with the existing runtime before enabling `AUTO_QNN_HTP_THEN_CPU`.
 - Keep `QNN_HTP_STRICT` as a validation-only mode until physical Snapdragon tests pass.
+- Preserve the current runtime scaffolding and swap only the ORT/QNN packaging layer unless the chosen custom ORT Java API requires a narrow adapter change.
 
 ## First Provider Options To Wire
 
@@ -83,7 +104,7 @@ QNN provider should be added before relying on CPU fallback. VPCD tokenizer sess
 ## Model Targets
 
 - ASR: `models/asr/zipformer/qnn_u16u8`, start with encoder on QNN HTP and decoder/joiner on CPU.
-- VPCD: `python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128/model.mobile.onnx`, staged into the chosen Android namespace for the QNN branch.
+- VPCD: `models/punctuation/vpcd/qnn_fixed_1024x128/model.mobile.onnx`, with tokenizer graphs on CPU.
 - VPCD tokenizers: CPU only.
 
 ## Validation Gate
