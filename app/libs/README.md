@@ -30,6 +30,8 @@ Useful commands:
 .\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon
 ```
 
+The helper script resolves repo-owned paths relative to the cloned repo and host-owned paths from environment variables such as `ANDROID_SDK_ROOT`, `ANDROID_NDK_ROOT`, and `JAVA_HOME`. If your machine uses a different layout, pass explicit parameters instead of editing the script.
+
 When a custom AAR is present, these Gradle helpers now also inspect the AAR contents to confirm that:
 
 - `classes.jar` exists

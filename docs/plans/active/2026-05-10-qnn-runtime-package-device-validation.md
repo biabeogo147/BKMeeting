@@ -199,7 +199,8 @@ Local runtime-package checkpoint completed after the original cloud session:
 - vendored ORT source used for the current package: `third_party/onnxruntime-v1.17.1`
 - ORT commit used for the current package: `8f5c79cb63f09ef1302e85081093a3fe4da1bc7d`
 - QAIRT SDK used for the current package: `2.46.0.260424`
-- temporary Windows-host NDK used for the current package: `r30-beta1`
+- exploratory Windows-host NDK used for the first successful package build: `r30-beta1`
+- maintained helper-script baseline for future rebuilds: Windows-host `r26c`
 - repo-local helper scripts now exist:
   - `tools/qnn/build-ort-android-qnn.ps1`
   - `tools/qnn/package-ort-android-qnn-aar.ps1`

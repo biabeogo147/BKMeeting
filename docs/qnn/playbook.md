@@ -2,7 +2,10 @@
 
 This is the maintained end-to-end runbook for getting a model from `python-model-test` into `BKMeeting` and validating it on Qualcomm QNN HTP.
 
-Use this file for the current path. Use `docs/qnn/validation-log.md` for dated results and blockers.
+Use this file for the current path.
+Use `docs/qnn/cpu-to-qnn-migration.md` for the migration story from CPU baseline to the current bring-up state and why each phase was done in that order.
+Use `docs/qnn/validation-log.md` for dated results and blockers.
+Use `docs/qnn/htp-device-create-failure.md` when strict validation fails with `14001`.
 
 ## Scope
 
@@ -62,6 +65,16 @@ Commands below assume:
 - `python`, `adb`, `ssh`, `java`, and `ninja` are available on `PATH`
 - or you replace them locally before running commands
 
+The helper scripts under `tools/qnn/` are designed to be machine-portable:
+
+- repo-owned paths default relative to the cloned repo root
+- host-owned paths prefer environment variables
+- supported environment variables:
+  - `ANDROID_SDK_ROOT` or `ANDROID_HOME`
+  - `ANDROID_NDK_ROOT`
+  - `JAVA_HOME`
+  - `QNN_SDK_ROOT` or `QAIRT_ROOT`
+
 For the Android runtime package, decide these inputs first:
 
 - ORT source tag or commit
@@ -77,7 +90,7 @@ Current repo notes:
 - the maintained helper scripts live under `tools/qnn/`
 - the vendored ORT source snapshot currently used in this repo is `third_party/onnxruntime-v1.17.1`
 - QAIRT `2.46.0.260424` prefers Windows-host NDK `r26c`
-- a temporary bring-up also worked with Windows-host `r30-beta1`, but stable `r26c` is preferred for long-term maintenance
+- the maintained helper-script baseline now targets Windows-host NDK `r26c`
 
 ## Phase A: Build model artifacts in `python-model-test`
 
@@ -229,6 +242,21 @@ The repo-maintained helper flow is:
 ```powershell
 .\tools\qnn\build-ort-android-qnn.ps1 -SkipTests -SkipSubmoduleSync -BuildDir "third_party\onnxruntime-v1.17.1\build\Android-QNN"
 ```
+
+Default resolution order inside the script:
+
+- ORT source:
+  - `third_party/onnxruntime-v1.17.1`
+- Android SDK:
+  - `ANDROID_SDK_ROOT`, then `ANDROID_HOME`
+- Android NDK:
+  - `ANDROID_NDK_ROOT`, then `<ANDROID_SDK_ROOT>/ndk/android-ndk-r26c`, then `<ANDROID_SDK_ROOT>/ndk/26.2.11394342`
+- QAIRT:
+  - `QNN_SDK_ROOT`, then `QAIRT_ROOT`, then `<ANDROID_SDK_ROOT>/qairt/2.46.0.260424`
+- Java:
+  - `JAVA_HOME`
+
+If your machine uses a different layout, pass explicit parameters instead of editing the script.
 
 ### C2. Package the AAR into the app
 
@@ -440,6 +468,7 @@ Do not claim Qualcomm NPU support is complete until all of these are recorded:
 
 ## Related docs
 
+- `docs/qnn/cpu-to-qnn-migration.md`
 - `docs/architecture/overview.md`
 - `docs/architecture/testing.md`
 - `docs/qnn/validation-log.md`

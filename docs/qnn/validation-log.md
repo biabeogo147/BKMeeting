@@ -3,6 +3,7 @@
 This file records dated QNN runtime checkpoints and blockers.
 
 For the maintained runbook, use `docs/qnn/playbook.md`.
+For the canonical troubleshooting checklist for `14001`, use `docs/qnn/htp-device-create-failure.md`.
 
 ## 2026-05-10: physical-device fallback baseline
 

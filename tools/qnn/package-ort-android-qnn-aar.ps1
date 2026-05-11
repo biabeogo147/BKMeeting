@@ -1,17 +1,18 @@
 [CmdletBinding()]
 param(
-    [string]$OrtSourceRoot = "D:\DS-AI\BKMeeting-Research\BKMeeting\third_party\onnxruntime-v1.17.1",
-    [string]$BuildDir = "D:\DS-AI\BKMeeting-Research\BKMeeting\third_party\onnxruntime-v1.17.1\build\Android-QNN-nowarn-clean",
-    [string]$JavaHome = "D:\dev\jdk-17.0.12",
-    [string]$AndroidSdkPath = "D:\dev\android_sdk",
+    [string]$OrtSourceRoot,
+    [string]$BuildDir,
+    [string]$JavaHome,
+    [string]$AndroidSdkPath,
     [int]$MinSdk = 33,
     [int]$TargetSdk = 33,
     [string]$BuildConfig = "Release",
-    [string]$AppLibsDir = "D:\DS-AI\BKMeeting-Research\BKMeeting\app\libs",
+    [string]$AppLibsDir,
     [switch]$StageToApp
 )
 
 $ErrorActionPreference = "Stop"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
 function Assert-PathExists {
     param(
@@ -118,6 +119,54 @@ function Ensure-AarContainsJniLibs {
             Remove-Item -LiteralPath $tempRoot -Recurse -Force
         }
     }
+}
+
+function Get-FirstExistingPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Candidates
+    )
+
+    foreach ($candidate in $Candidates) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) {
+            continue
+        }
+        if (Test-Path -LiteralPath $candidate) {
+            return (Resolve-Path -LiteralPath $candidate).Path
+        }
+    }
+
+    return $null
+}
+
+$OrtSourceRoot = if ($OrtSourceRoot) {
+    $OrtSourceRoot
+} else {
+    Join-Path $RepoRoot "third_party\onnxruntime-v1.17.1"
+}
+
+$BuildDir = if ($BuildDir) {
+    $BuildDir
+} else {
+    Join-Path $OrtSourceRoot "build\Android-QNN"
+}
+
+$JavaHome = if ($JavaHome) {
+    $JavaHome
+} else {
+    Get-FirstExistingPath -Candidates @($env:JAVA_HOME, $env:JDK_HOME)
+}
+
+$AndroidSdkPath = if ($AndroidSdkPath) {
+    $AndroidSdkPath
+} else {
+    Get-FirstExistingPath -Candidates @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME)
+}
+
+$AppLibsDir = if ($AppLibsDir) {
+    $AppLibsDir
+} else {
+    Join-Path $RepoRoot "app\libs"
 }
 
 Assert-PathExists -Path $OrtSourceRoot -Label "ORT source root"

@@ -1,11 +1,12 @@
 [CmdletBinding()]
 param(
-    [string]$QnnHome = "D:\dev\android_sdk\qairt\2.46.0.260424",
-    [string]$SourceLibDir = "D:\dev\android_sdk\qairt\2.46.0.260424\lib\aarch64-android",
-    [string]$DestinationDir = "D:\DS-AI\BKMeeting-Research\BKMeeting\app\src\main\jniLibs\arm64-v8a"
+    [string]$QnnHome,
+    [string]$SourceLibDir,
+    [string]$DestinationDir
 )
 
 $ErrorActionPreference = "Stop"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
 function Assert-PathExists {
     param(
@@ -18,6 +19,48 @@ function Assert-PathExists {
     if (-not (Test-Path -LiteralPath $Path)) {
         throw "$Label not found: $Path"
     }
+}
+
+function Get-FirstExistingPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Candidates
+    )
+
+    foreach ($candidate in $Candidates) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) {
+            continue
+        }
+        if (Test-Path -LiteralPath $candidate) {
+            return (Resolve-Path -LiteralPath $candidate).Path
+        }
+    }
+
+    return $null
+}
+
+$AndroidSdkPath = Get-FirstExistingPath -Candidates @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME)
+
+$QnnHome = if ($QnnHome) {
+    $QnnHome
+} else {
+    Get-FirstExistingPath -Candidates @(
+        $env:QNN_SDK_ROOT,
+        $env:QAIRT_ROOT,
+        $(if ($AndroidSdkPath) { Join-Path $AndroidSdkPath "qairt\2.46.0.260424" })
+    )
+}
+
+$SourceLibDir = if ($SourceLibDir) {
+    $SourceLibDir
+} else {
+    Join-Path $QnnHome "lib\aarch64-android"
+}
+
+$DestinationDir = if ($DestinationDir) {
+    $DestinationDir
+} else {
+    Join-Path $RepoRoot "app\src\main\jniLibs\arm64-v8a"
 }
 
 Assert-PathExists -Path $QnnHome -Label "QNN SDK root"

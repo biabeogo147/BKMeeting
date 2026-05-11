@@ -1,25 +1,26 @@
 [CmdletBinding()]
 param(
-    [string]$OrtSourceRoot = "D:\DS-AI\BKMeeting-Research\BKMeeting\third_party\onnxruntime-v1.17.1",
-    [string]$QnnHome = "D:\dev\android_sdk\qairt\2.46.0.260424",
-    [string]$AndroidSdkPath = "D:\dev\android_sdk",
-    [string]$AndroidNdkPath = "D:\dev\android_sdk\ndk\30.0.14904198",
-    [string]$JavaHome = "D:\dev\jdk-17.0.12",
-    [string]$PythonExe = "D:\dev\android_sdk\qairt\2.46.0.260424\venv\Scripts\python.exe",
-    [string]$CmakeExe = "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe",
-    [string]$NinjaExe = "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe",
-    [string]$GitUsrBin = "C:\Program Files\Git\usr\bin",
-    [string]$EigenSourcePath = "D:\DS-AI\BKMeeting-Research\BKMeeting\third_party\eigen-e7248b26",
+    [string]$OrtSourceRoot,
+    [string]$QnnHome,
+    [string]$AndroidSdkPath,
+    [string]$AndroidNdkPath,
+    [string]$JavaHome,
+    [string]$PythonExe,
+    [string]$CmakeExe,
+    [string]$NinjaExe,
+    [string]$GitUsrBin,
+    [string]$EigenSourcePath,
     [string]$BuildConfig = "Release",
     [string]$AndroidAbi = "arm64-v8a",
     [int]$AndroidApi = 33,
-    [string]$BuildDir = "D:\DS-AI\BKMeeting-Research\BKMeeting\third_party\onnxruntime-v1.17.1\build\Android-QNN",
+    [string]$BuildDir,
     [switch]$SkipTests,
     [switch]$SkipSubmoduleSync,
     [switch]$CompileNoWarningAsError = $true
 )
 
 $ErrorActionPreference = "Stop"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
 function Assert-PathExists {
     param(
@@ -32,6 +33,142 @@ function Assert-PathExists {
     if (-not (Test-Path -LiteralPath $Path)) {
         throw "$Label not found: $Path"
     }
+}
+
+function Get-FirstExistingPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Candidates
+    )
+
+    foreach ($candidate in $Candidates) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) {
+            continue
+        }
+        if (Test-Path -LiteralPath $candidate) {
+            return (Resolve-Path -LiteralPath $candidate).Path
+        }
+    }
+
+    return $null
+}
+
+function Resolve-CommandPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$CommandName,
+        [string[]]$ExtraCandidates = @()
+    )
+
+    $command = Get-Command $CommandName -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($command) {
+        return $command.Source
+    }
+
+    return Get-FirstExistingPath -Candidates $ExtraCandidates
+}
+
+function Resolve-GitUsrBin {
+    if (-not [string]::IsNullOrWhiteSpace($GitUsrBin)) {
+        return $GitUsrBin
+    }
+
+    $gitCommand = Get-Command git -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($gitCommand) {
+        $gitCommandDir = Split-Path -Parent $gitCommand.Source
+        $gitInstallRoot = Split-Path -Parent $gitCommandDir
+        $derivedUsrBin = Join-Path $gitInstallRoot "usr\bin"
+        if (Test-Path -LiteralPath $derivedUsrBin) {
+            return (Resolve-Path -LiteralPath $derivedUsrBin).Path
+        }
+    }
+
+    return Get-FirstExistingPath -Candidates @(
+        (Join-Path ${env:ProgramFiles} "Git\usr\bin"),
+        (Join-Path ${env:ProgramFiles(x86)} "Git\usr\bin")
+    )
+}
+
+$OrtSourceRoot = if ($OrtSourceRoot) {
+    $OrtSourceRoot
+} else {
+    Join-Path $RepoRoot "third_party\onnxruntime-v1.17.1"
+}
+
+$AndroidSdkPath = if ($AndroidSdkPath) {
+    $AndroidSdkPath
+} else {
+    Get-FirstExistingPath -Candidates @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME)
+}
+
+$QnnHome = if ($QnnHome) {
+    $QnnHome
+} else {
+    Get-FirstExistingPath -Candidates @(
+        $env:QNN_SDK_ROOT,
+        $env:QAIRT_ROOT,
+        $(if ($AndroidSdkPath) { Join-Path $AndroidSdkPath "qairt\2.46.0.260424" })
+    )
+}
+
+$AndroidNdkPath = if ($AndroidNdkPath) {
+    $AndroidNdkPath
+} else {
+    Get-FirstExistingPath -Candidates @(
+        $env:ANDROID_NDK_ROOT,
+        $(if ($AndroidSdkPath) { Join-Path $AndroidSdkPath "ndk\android-ndk-r26c" }),
+        $(if ($AndroidSdkPath) { Join-Path $AndroidSdkPath "ndk\26.2.11394342" })
+    )
+}
+
+$JavaHome = if ($JavaHome) {
+    $JavaHome
+} else {
+    Get-FirstExistingPath -Candidates @($env:JAVA_HOME, $env:JDK_HOME)
+}
+
+$PythonExe = if ($PythonExe) {
+    $PythonExe
+} else {
+    Get-FirstExistingPath -Candidates @(
+        $(if ($QnnHome) { Join-Path $QnnHome "venv\Scripts\python.exe" })
+    )
+}
+
+if (-not $PythonExe) {
+    $PythonExe = Resolve-CommandPath -CommandName "python"
+}
+
+$CmakeExe = if ($CmakeExe) {
+    $CmakeExe
+} else {
+    Resolve-CommandPath -CommandName "cmake" -ExtraCandidates @(
+        (Join-Path ${env:ProgramFiles} "Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"),
+        (Join-Path ${env:ProgramFiles} "Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe")
+    )
+}
+
+$NinjaExe = if ($NinjaExe) {
+    $NinjaExe
+} else {
+    Resolve-CommandPath -CommandName "ninja" -ExtraCandidates @(
+        (Join-Path ${env:ProgramFiles} "Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"),
+        (Join-Path ${env:ProgramFiles} "Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe")
+    )
+}
+
+$GitUsrBin = Resolve-GitUsrBin
+
+$EigenSourcePath = if ($EigenSourcePath) {
+    $EigenSourcePath
+} else {
+    Join-Path $RepoRoot "third_party\eigen-e7248b26"
+}
+
+$BuildDir = if ($BuildDir) {
+    $BuildDir
+} else {
+    Join-Path $OrtSourceRoot "build\Android-QNN"
 }
 
 Assert-PathExists -Path $OrtSourceRoot -Label "ORT source root"

@@ -34,4 +34,6 @@ Repo-local helper:
 .\tools\qnn\stage-qairt-runtime.ps1
 ```
 
+The staging helper resolves the destination directory relative to the cloned repo and resolves the QAIRT root from `QNN_SDK_ROOT`, `QAIRT_ROOT`, or `<ANDROID_SDK_ROOT>/qairt/2.46.0.260424`. Override parameters only when your local SDK layout differs.
+
 Current QAIRT staging note: the SDK inventory used in this repo provided `libQnnSystem.so`, `libQnnHtp.so`, `libQnnHtpPrepare.so`, and versioned `libQnnHtpV*.so`, but did not provide `libcdsprpc.so` explicitly. If strict HTP validation later fails on a missing RPC bridge, inspect device image libraries and logcat before changing BKMeeting runtime code.
