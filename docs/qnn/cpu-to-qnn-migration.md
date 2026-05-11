@@ -51,8 +51,6 @@ These are the important versions for the current repo state.
   - `33`
 - Preferred NDK for long-term maintenance:
   - `r26c`
-- Maintained helper-script baseline:
-  - Windows-host `r26c`
 
 ### Why the versions look mixed
 

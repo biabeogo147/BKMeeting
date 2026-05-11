@@ -4,6 +4,7 @@ This is the maintained end-to-end runbook for getting a model from `python-model
 
 Use this file for the current path.
 Use `docs/qnn/cpu-to-qnn-migration.md` for the migration story from CPU baseline to the current bring-up state and why each phase was done in that order.
+Use `docs/qnn/qualcomm-official-pipeline-options.md` when you want the Qualcomm-official path options before choosing or revising the repo workflow.
 Use `docs/qnn/validation-log.md` for dated results and blockers.
 Use `docs/qnn/htp-device-create-failure.md` when strict validation fails with `14001`.
 
@@ -469,6 +470,7 @@ Do not claim Qualcomm NPU support is complete until all of these are recorded:
 ## Related docs
 
 - `docs/qnn/cpu-to-qnn-migration.md`
+- `docs/qnn/qualcomm-official-pipeline-options.md`
 - `docs/architecture/overview.md`
 - `docs/architecture/testing.md`
 - `docs/qnn/validation-log.md`
