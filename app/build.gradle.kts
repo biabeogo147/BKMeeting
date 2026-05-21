@@ -8,8 +8,10 @@ import java.nio.charset.StandardCharsets
 import java.util.jar.JarInputStream
 import java.util.zip.ZipFile
 
-// Local debug tasks need modelassets inside the base APK so the app can run from IDE/emulator
-// without bundletool. Bundle tasks must keep those assets only inside the install-time asset pack.
+// Local debug workflows need modelassets inside the base APK so the app can run from IDE/emulator
+// without bundletool. IDE "Run" may package via tasks like package<Variant>Debug rather than
+// assemble/install, so mirror modelassets for every non-bundle debug build. Bundle workflows must
+// keep those assets only inside the install-time asset pack split.
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.lowercase() }
 val usesInstallTimeAssetPack = requestedTaskNames.any { taskName ->
     val normalized = taskName.lowercase()
@@ -18,14 +20,7 @@ val usesInstallTimeAssetPack = requestedTaskNames.any { taskName ->
             || normalized.contains("makeapkfrombundle")
             || normalized.contains("extractapksfrombundle")
 }
-val includeModelAssetsInBaseDebugApk = !usesInstallTimeAssetPack && requestedTaskNames.any { taskName ->
-    val normalized = taskName.lowercase()
-    normalized.contains("debug")
-            && (normalized.contains("assemble")
-            || normalized.contains("install")
-            || normalized.contains("connected")
-            || normalized.contains("androidtest"))
-}
+val includeModelAssetsInBaseDebugApk = !usesInstallTimeAssetPack
 
 val customOrtRuntimeAars = fileTree("libs") {
     include("onnxruntime*.aar")
