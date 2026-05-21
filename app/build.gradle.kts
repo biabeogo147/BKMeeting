@@ -47,6 +47,14 @@ fun qnnNativeLibFiles(): List<File> {
             ?: emptyList()
 }
 
+fun qnnHexagonSkelAssetFiles(): List<File> {
+    val directory = file("src/main/qnnassets/qnn/hexagon")
+    return directory.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("libQnnHtpV") && it.name.endsWith("Skel.so") }
+            ?.sortedBy(File::getName)
+            ?: emptyList()
+}
+
 data class OrtAarInspection(
         val hasClassesJar: Boolean,
         val hasSessionOptionsClass: Boolean,
@@ -100,6 +108,7 @@ tasks.register("printQnnRuntimePackageStatus") {
     description = "Print the current custom ORT AAR/native library packaging status for QNN validation."
     doLast {
         val nativeLibs = qnnNativeLibFiles()
+        val hexagonSkels = qnnHexagonSkelAssetFiles()
         val aarInspection = customOrtAarInspection
         val ortSource = customOrtRuntimeAars.singleOrNull()?.name
                 ?: "Maven com.microsoft.onnxruntime:onnxruntime-android:1.19.2"
@@ -124,7 +133,13 @@ tasks.register("printQnnRuntimePackageStatus") {
         } else {
             nativeLibs.forEach { println("  Native QNN lib: ${it.name}") }
         }
-        println("  Ready for custom runtime validation: ${customOrtRuntimeAars.size == 1 && nativeLibs.isNotEmpty() && aarInspection?.exposesQnnJavaApi == true}")
+        println("  Hexagon skel asset count: ${hexagonSkels.size}")
+        if (hexagonSkels.isEmpty()) {
+            println("  Hexagon skel assets: (none staged under app/src/main/qnnassets/qnn/hexagon)")
+        } else {
+            hexagonSkels.forEach { println("  Hexagon skel asset: ${it.name}") }
+        }
+        println("  Ready for custom runtime validation: ${customOrtRuntimeAars.size == 1 && nativeLibs.isNotEmpty() && hexagonSkels.isNotEmpty() && aarInspection?.exposesQnnJavaApi == true}")
     }
 }
 
@@ -133,6 +148,7 @@ tasks.register("verifyQnnRuntimePackageInputs") {
     description = "Fail if the custom ORT AAR and native QNN runtime libraries are not staged for validation."
     doLast {
         val nativeLibs = qnnNativeLibFiles()
+        val hexagonSkels = qnnHexagonSkelAssetFiles()
         val aarInspection = customOrtAarInspection
         val failures = mutableListOf<String>()
         if (customOrtRuntimeAars.isEmpty()) {
@@ -150,6 +166,9 @@ tasks.register("verifyQnnRuntimePackageInputs") {
         }
         if (nativeLibs.isEmpty()) {
             failures.add("missing native QNN/HTP libraries under app/src/main/jniLibs/arm64-v8a")
+        }
+        if (hexagonSkels.isEmpty()) {
+            failures.add("missing Hexagon HTP skel assets under app/src/main/qnnassets/qnn/hexagon")
         }
         if (failures.isNotEmpty()) {
             throw GradleException(
@@ -209,9 +228,17 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // QNN HTP loads companion native libraries at runtime, so keep .so files extracted
+            // onto the filesystem instead of relying on in-APK loading paths.
+            useLegacyPackaging = true
+        }
+    }
+
     sourceSets {
         getByName("main") {
-            assets.setSrcDirs(listOf("src/main/baseassets"))
+            assets.setSrcDirs(listOf("src/main/baseassets", "src/main/qnnassets"))
         }
         getByName("debug") {
             if (includeModelAssetsInBaseDebugApk) {

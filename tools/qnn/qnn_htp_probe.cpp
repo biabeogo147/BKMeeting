@@ -9,6 +9,14 @@ namespace {
 
 #define QNN_IFACE(qnn) ((qnn)->QNN_INTERFACE_VER_NAME)
 
+void DefaultQnnLogCallback(const char* fmt, QnnLog_Level_t level, uint64_t timestamp, va_list args) {
+  printf("[qnn][level=%d][ts=%llu] ",
+         static_cast<int>(level),
+         static_cast<unsigned long long>(timestamp));
+  vprintf(fmt, args);
+  printf("\n");
+}
+
 void PrintQnnResult(const char* label, const QnnInterface_t* qnn, Qnn_ErrorHandle_t result) {
   const char* message = nullptr;
   if (qnn != nullptr && QNN_IFACE(qnn).errorGetMessage != nullptr) {
@@ -53,10 +61,11 @@ void PrintDeviceInfo(const QnnDevice_HardwareDeviceInfo_t& hw_device) {
 void AttemptDeviceCreate(
     const char* label,
     const QnnInterface_t* qnn,
+    Qnn_LogHandle_t log_handle,
     const QnnDevice_Config_t** configs
 ) {
   Qnn_DeviceHandle_t device = nullptr;
-  Qnn_ErrorHandle_t result = QNN_IFACE(qnn).deviceCreate(nullptr, configs, &device);
+  Qnn_ErrorHandle_t result = QNN_IFACE(qnn).deviceCreate(log_handle, configs, &device);
   PrintQnnResult(label, qnn, result);
   if (result == QNN_SUCCESS && device != nullptr && QNN_IFACE(qnn).deviceFree != nullptr) {
     Qnn_ErrorHandle_t free_result = QNN_IFACE(qnn).deviceFree(device);
@@ -100,7 +109,7 @@ int main(int argc, char** argv) {
   const char* backend_library = argc > 1 ? argv[1] : "libQnnHtp.so";
   printf("backend_library=%s\n", backend_library);
 
-  void* handle = dlopen(backend_library, RTLD_NOW | RTLD_LOCAL);
+  void* handle = dlopen(backend_library, RTLD_NOW | RTLD_GLOBAL);
   if (handle == nullptr) {
     printf("dlopen failed: %s\n", dlerror());
     return 1;
@@ -140,6 +149,14 @@ int main(int argc, char** argv) {
          static_cast<unsigned>(qnn->apiVersion.backendApiVersion.minor),
          static_cast<unsigned>(qnn->apiVersion.backendApiVersion.patch));
 
+  Qnn_LogHandle_t log_handle = nullptr;
+  if (QNN_IFACE(qnn).logCreate != nullptr) {
+    result = QNN_IFACE(qnn).logCreate(DefaultQnnLogCallback, QNN_LOG_LEVEL_VERBOSE, &log_handle);
+    PrintQnnResult("logCreate", qnn, result);
+  } else {
+    printf("logCreate unavailable on selected provider\n");
+  }
+
   if (QNN_IFACE(qnn).backendGetBuildId != nullptr) {
     const char* build_id = nullptr;
     result = QNN_IFACE(qnn).backendGetBuildId(&build_id);
@@ -149,9 +166,25 @@ int main(int argc, char** argv) {
     }
   }
 
+  Qnn_BackendHandle_t backend = nullptr;
+  if (QNN_IFACE(qnn).backendCreate != nullptr) {
+    result = QNN_IFACE(qnn).backendCreate(log_handle, nullptr, &backend);
+    PrintQnnResult("backendCreate", qnn, result);
+    if (result != QNN_SUCCESS) {
+      if (QNN_IFACE(qnn).logFree != nullptr && log_handle != nullptr) {
+        Qnn_ErrorHandle_t free_log_result = QNN_IFACE(qnn).logFree(log_handle);
+        PrintQnnResult("logFree", qnn, free_log_result);
+      }
+      dlclose(handle);
+      return 5;
+    }
+  } else {
+    printf("backendCreate unavailable on selected provider\n");
+  }
+
   const QnnDevice_PlatformInfo_t* platform_info = nullptr;
   if (QNN_IFACE(qnn).deviceGetPlatformInfo != nullptr) {
-    result = QNN_IFACE(qnn).deviceGetPlatformInfo(nullptr, &platform_info);
+    result = QNN_IFACE(qnn).deviceGetPlatformInfo(log_handle, &platform_info);
     PrintQnnResult("deviceGetPlatformInfo", qnn, result);
   }
 
@@ -183,10 +216,10 @@ int main(int argc, char** argv) {
     platform_info_config.option = QNN_DEVICE_CONFIG_OPTION_PLATFORM_INFO;
     platform_info_config.hardwareInfo = const_cast<QnnDevice_PlatformInfo_t*>(platform_info);
     const QnnDevice_Config_t* platform_info_configs[] = {&platform_info_config, nullptr};
-    AttemptDeviceCreate("deviceCreate(platformInfo)", qnn, platform_info_configs);
+    AttemptDeviceCreate("deviceCreate(platformInfo)", qnn, log_handle, platform_info_configs);
   }
 
-  AttemptDeviceCreate("deviceCreate(null)", qnn, nullptr);
+  AttemptDeviceCreate("deviceCreate(null)", qnn, log_handle, nullptr);
 
   QnnHtpDevice_CustomConfig_t soc_custom = {};
   QnnDevice_Config_t soc_config = QNN_DEVICE_CONFIG_INIT;
@@ -196,7 +229,7 @@ int main(int argc, char** argv) {
     soc_custom.socModel = first_soc_model;
     soc_config.option = QNN_DEVICE_CONFIG_OPTION_CUSTOM;
     soc_config.customConfig = &soc_custom;
-    AttemptDeviceCreate("deviceCreate(soc)", qnn, soc_configs);
+    AttemptDeviceCreate("deviceCreate(soc)", qnn, log_handle, soc_configs);
   }
 
   QnnHtpDevice_CustomConfig_t arch_custom = {};
@@ -208,7 +241,7 @@ int main(int argc, char** argv) {
     arch_custom.arch.arch = first_arch;
     arch_config.option = QNN_DEVICE_CONFIG_OPTION_CUSTOM;
     arch_config.customConfig = &arch_custom;
-    AttemptDeviceCreate("deviceCreate(arch)", qnn, arch_configs);
+    AttemptDeviceCreate("deviceCreate(arch)", qnn, log_handle, arch_configs);
   }
 
   QnnHtpDevice_CustomConfig_t soc_and_arch_custom[2] = {};
@@ -227,7 +260,7 @@ int main(int argc, char** argv) {
     soc_and_arch_config[1].option = QNN_DEVICE_CONFIG_OPTION_CUSTOM;
     soc_and_arch_config[1].customConfig = &soc_and_arch_custom[1];
 
-    AttemptDeviceCreate("deviceCreate(soc+arch)", qnn, soc_and_arch_configs);
+    AttemptDeviceCreate("deviceCreate(soc+arch)", qnn, log_handle, soc_and_arch_configs);
   }
 
   QnnHtpDevice_CustomConfig_t signed_pd_custom = {};
@@ -238,11 +271,11 @@ int main(int argc, char** argv) {
   signed_pd_custom.useSignedProcessDomain.useSignedProcessDomain = false;
   signed_pd_config.option = QNN_DEVICE_CONFIG_OPTION_CUSTOM;
   signed_pd_config.customConfig = &signed_pd_custom;
-  AttemptDeviceCreate("deviceCreate(signedPd=false)", qnn, signed_pd_configs);
+  AttemptDeviceCreate("deviceCreate(signedPd=false)", qnn, log_handle, signed_pd_configs);
 
   if (signed_pd_supported) {
     signed_pd_custom.useSignedProcessDomain.useSignedProcessDomain = true;
-    AttemptDeviceCreate("deviceCreate(signedPd=true)", qnn, signed_pd_configs);
+    AttemptDeviceCreate("deviceCreate(signedPd=true)", qnn, log_handle, signed_pd_configs);
   } else {
     printf("signedPdSupport=false on first device\n");
   }
@@ -250,6 +283,16 @@ int main(int argc, char** argv) {
   if (platform_info != nullptr && QNN_IFACE(qnn).deviceFreePlatformInfo != nullptr) {
     result = QNN_IFACE(qnn).deviceFreePlatformInfo(nullptr, platform_info);
     PrintQnnResult("deviceFreePlatformInfo", qnn, result);
+  }
+
+  if (backend != nullptr && QNN_IFACE(qnn).backendFree != nullptr) {
+    result = QNN_IFACE(qnn).backendFree(backend);
+    PrintQnnResult("backendFree", qnn, result);
+  }
+
+  if (log_handle != nullptr && QNN_IFACE(qnn).logFree != nullptr) {
+    result = QNN_IFACE(qnn).logFree(log_handle);
+    PrintQnnResult("logFree", qnn, result);
   }
 
   dlclose(handle);

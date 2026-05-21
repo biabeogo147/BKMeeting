@@ -69,9 +69,34 @@ function Invoke-LoggedCommand {
     Write-Host ""
     Write-Host ("==> {0}" -f $Label)
     Write-Host ("    {0} {1}" -f $Command, ($Arguments -join " "))
-    & $Command @Arguments 2>&1 | Tee-Object -FilePath $OutputPath
-    if ($LASTEXITCODE -ne 0) {
-        throw ("{0} failed with exit code {1}. See {2}" -f $Label, $LASTEXITCODE, $OutputPath)
+
+    $previousErrorActionPreference = $ErrorActionPreference
+    $hasNativePreferenceVariable = $null -ne (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue)
+    $previousNativePreference = $null
+    try {
+        $ErrorActionPreference = "Continue"
+        if ($hasNativePreferenceVariable) {
+            $previousNativePreference = $PSNativeCommandUseErrorActionPreference
+            $PSNativeCommandUseErrorActionPreference = $false
+        }
+
+        $combinedOutput = @(& $Command @Arguments 2>&1)
+        $exitCode = $LASTEXITCODE
+
+        if ($combinedOutput.Count -gt 0) {
+            $combinedOutput | ForEach-Object { $_.ToString() } | Tee-Object -FilePath $OutputPath
+        } else {
+            Set-Content -LiteralPath $OutputPath -Value $null
+        }
+
+        if ($exitCode -ne 0) {
+            throw ("{0} failed with exit code {1}. See {2}" -f $Label, $exitCode, $OutputPath)
+        }
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+        if ($hasNativePreferenceVariable) {
+            $PSNativeCommandUseErrorActionPreference = $previousNativePreference
+        }
     }
 }
 
@@ -113,6 +138,8 @@ $ProbeBinary = Resolve-FirstExistingPath -Candidates @(
     (Join-Path $RepoRoot "tools\qnn\build\arm64-v8a\qnn_htp_probe")
 )
 $QnnLibDir = Join-Path $RepoRoot "app\src\main\jniLibs\arm64-v8a"
+$RemoteProbeRoot = "/data/local/tmp/qnn_probe"
+$RemoteProbeLibDir = "$RemoteProbeRoot/arm64-v8a"
 $Timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $ResolvedLogRoot = if ([string]::IsNullOrWhiteSpace($LogRoot)) {
     Join-Path $RepoRoot "artifacts\qnn-device-validation\$Timestamp"
@@ -197,11 +224,11 @@ if ($RunProbeOnly -or $RunRetainedStrict -or $RunPrecompiledStrict) {
         throw "Missing staged QNN libs directory: $QnnLibDir"
     }
 
-    Invoke-LoggedCommand -Label "adb prepare probe directory" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "shell", "mkdir", "-p", "/data/local/tmp/qnn_probe") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "04-probe-mkdir")
-    Invoke-LoggedCommand -Label "adb push qnn_htp_probe" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "push", $ProbeBinary, "/data/local/tmp/qnn_probe/qnn_htp_probe") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "05-probe-push-binary")
-    Invoke-LoggedCommand -Label "adb push staged QNN libs" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "push", $QnnLibDir, "/data/local/tmp/qnn_probe/") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "06-probe-push-libs")
-    Invoke-LoggedCommand -Label "adb chmod qnn_htp_probe" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "shell", "chmod", "755", "/data/local/tmp/qnn_probe/qnn_htp_probe") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "07-probe-chmod")
-    Invoke-LoggedCommand -Label "direct QAIRT probe" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "shell", "sh", "-c", "cd /data/local/tmp/qnn_probe && LD_LIBRARY_PATH=/data/local/tmp/qnn_probe ./qnn_htp_probe") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "08-qairt-probe")
+    Invoke-LoggedCommand -Label "adb prepare probe directory" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "shell", "mkdir", "-p", $RemoteProbeRoot) -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "04-probe-mkdir")
+    Invoke-LoggedCommand -Label "adb push qnn_htp_probe" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "push", $ProbeBinary, "$RemoteProbeRoot/qnn_htp_probe") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "05-probe-push-binary")
+    Invoke-LoggedCommand -Label "adb push staged QNN libs" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "push", $QnnLibDir, "$RemoteProbeRoot/") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "06-probe-push-libs")
+    Invoke-LoggedCommand -Label "adb chmod qnn_htp_probe" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "shell", "chmod", "755", "$RemoteProbeRoot/qnn_htp_probe") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "07-probe-chmod")
+    Invoke-LoggedCommand -Label "direct QAIRT probe" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "shell", "sh", "-c", "cd $RemoteProbeRoot && LD_LIBRARY_PATH=${RemoteProbeLibDir}:${RemoteProbeRoot} /system/bin/linker64 $RemoteProbeRoot/qnn_htp_probe") -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "08-qairt-probe")
 }
 
 if ($RunRetainedStrict) {

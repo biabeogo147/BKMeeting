@@ -40,8 +40,8 @@ public class OrtSessionOptionsFactoryTest {
 
         Assert.assertNotNull(options);
         Assert.assertTrue(configurer.addQnnCalled);
-        Assert.assertEquals("htp", configurer.providerOptions.get("backend_type"));
         Assert.assertEquals("libQnnHtp.so", configurer.providerOptions.get("backend_path"));
+        Assert.assertFalse(configurer.providerOptions.containsKey("backend_type"));
         Assert.assertEquals("balanced", configurer.providerOptions.get("htp_performance_mode"));
     }
 

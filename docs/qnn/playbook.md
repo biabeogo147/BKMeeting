@@ -650,7 +650,27 @@ Suggested flow:
 3. run it with:
 
 ```bash
-LD_LIBRARY_PATH=/data/local/tmp/qnn_probe ./qnn_htp_probe
+LD_LIBRARY_PATH=/data/local/tmp/qnn_probe/arm64-v8a:/data/local/tmp/qnn_probe \
+  /system/bin/linker64 /data/local/tmp/qnn_probe/qnn_htp_probe
+```
+
+Windows-host reference build for the current frozen toolchain:
+
+```powershell
+$Clang = "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\Llvm\x64\bin\clang++.exe"
+$Sysroot = "D:\dev\android_sdk\android-ndk-r26c\toolchains\llvm\prebuilt\linux-x86_64\sysroot"
+$ResourceDir = "D:\dev\android_sdk\android-ndk-r26c\toolchains\llvm\prebuilt\linux-x86_64\lib\clang\17"
+$QairtInclude = "D:\dev\android_sdk\qairt\2.46.0.260424\include"
+
+New-Item -ItemType Directory -Force tools\qnn\build\arm64-v8a | Out-Null
+
+& $Clang --target=aarch64-linux-android33 --sysroot=$Sysroot -std=c++17 -fPIE -fno-exceptions -fno-rtti `
+  -I $QairtInclude -I "$QairtInclude\QNN" -I "$QairtInclude\QNN\HTP" `
+  -c tools\qnn\qnn_htp_probe.cpp -o tools\qnn\build\arm64-v8a\qnn_htp_probe.o
+
+& $Clang --target=aarch64-linux-android33 --sysroot=$Sysroot -resource-dir $ResourceDir `
+  -L "$ResourceDir\lib\linux\aarch64" -fPIE -pie -fno-exceptions -fno-rtti -nostdlib++ -unwindlib=none `
+  tools\qnn\build\arm64-v8a\qnn_htp_probe.o -ldl -o tools\qnn\build\arm64-v8a\qnn_htp_probe
 ```
 
 Use this probe to answer a narrower question:

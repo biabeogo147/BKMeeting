@@ -153,6 +153,29 @@ libQnnSystem.so
   - `com.navis.bkacs.asr.runtime.AiHubZipformerQnnHtpStrictDeviceTest`
   - `com.navis.bkacs.postprocess.runtime.AiHubVpcdQnnHtpStrictDeviceTest`
 
+### Session-ready local checkpoint
+
+- local preflight pass:
+  - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts`
+- local build freeze pass:
+  - `.\gradlew.bat :app:verifyQnnRuntimePackageInputs :app:testDebugUnitTest :app:assembleQnnArm64Debug :app:assembleQnnArm64DebugAndroidTest --no-daemon`
+- install-ready hosted-device artifacts:
+  - `app/build/outputs/apk/qnnArm64/debug/app-qnnArm64-debug.apk`
+  - `app/build/outputs/apk/androidTest/qnnArm64/debug/app-qnnArm64-debug-androidTest.apk`
+- direct QAIRT probe binary is now rebuilt and staged at:
+  - `tools/qnn/build/arm64-v8a/qnn_htp_probe`
+- current probe host-build recipe:
+  - host compiler: `C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\Llvm\x64\bin\clang++.exe`
+  - target triple: `aarch64-linux-android33`
+  - NDK sysroot: `D:\dev\android_sdk\android-ndk-r26c\toolchains\llvm\prebuilt\linux-x86_64\sysroot`
+  - NDK resource dir: `D:\dev\android_sdk\android-ndk-r26c\toolchains\llvm\prebuilt\linux-x86_64\lib\clang\17`
+- hosted-session stop and pivot order is frozen before the next rerun:
+  - run `probe -> retained strict -> precompiled strict` on the first tunneled target
+  - if the direct probe still returns `14001`, stop app-level strict debugging on that target
+  - first pivot: alternate QDC image on a Snapdragon target
+  - second pivot: alternate hosted Snapdragon device if the image swap is unavailable
+  - final pivot: local retail or dev-board target if hosted targets continue to reject `QnnDevice_create(...)`
+
 ### Emulator UI caveat on this host
 
 The current headless `Pixel_8` emulator session is usable for instrumentation and view-hierarchy inspection, but not for trustworthy host-side tap/video evidence:
@@ -166,6 +189,68 @@ Interpretation:
 
 - the repo-local emulator UI gate should remain the instrumentation smoke test, not raw host-side input injection on this machine
 - this is not evidence against the app's `Test Sample` path, because the in-process smoke and sample-flow instrumentation are green again
+
+### 2026-05-21: QDC probe-first rerun on `Taro for arm64`
+
+The next hosted-device session used the frozen `qnnArm64` artifacts and stopped at the direct QAIRT probe gate, exactly as the current ladder requires.
+
+Target and logs:
+
+- device visibility:
+  - `adb -H 127.0.0.1 -P 15037 devices -l`
+  - `f9ed680c device product:taro model:Taro_for_arm64 device:taro`
+- model check:
+  - `adb -H 127.0.0.1 -P 15037 shell getprop ro.product.model`
+  - `Taro for arm64`
+- log root:
+  - `artifacts/qnn-device-validation/20260521-taro-probe-first-rerun5/`
+
+What succeeded before the probe:
+
+- `app/build/outputs/apk/qnnArm64/debug/app-qnnArm64-debug.apk` installed successfully through the tunnel
+- `app/build/outputs/apk/androidTest/qnnArm64/debug/app-qnnArm64-debug-androidTest.apk` installed successfully through the tunnel
+- staged runtime package and rebuilt probe binary both pushed successfully to `/data/local/tmp/qnn_probe`
+
+Automation fixes validated during this rerun:
+
+- `tools/qnn/run-qnn-device-validation.ps1` now captures native stdout/stderr without aborting on harmless `adb push` stderr noise
+- the same script now launches the probe via `/system/bin/linker64`
+- `LD_LIBRARY_PATH` now includes both:
+  - `/data/local/tmp/qnn_probe/arm64-v8a`
+  - `/data/local/tmp/qnn_probe`
+
+Observed direct QAIRT probe result on this target:
+
+```text
+backendBuildId=v2.46.0.260424121129
+deviceGetPlatformInfo => QNN_SUCCESS
+socModel=36 arch=69 signedPdSupport=true dlbcSupport=true vtcmSizeMb=8
+deviceCreate(platformInfo) => 14001
+deviceCreate(null) => 14001
+deviceCreate(soc) => 14001
+deviceCreate(arch) => 14001
+deviceCreate(soc+arch) => 14001
+deviceCreate(signedPd=false) => 14001
+deviceCreate(signedPd=true) => 14001
+```
+
+Interpretation:
+
+- this rerun reproduces the same blocker on a fresh `Taro for arm64` hosted target
+- the blocker is still below ORT session wiring:
+  - backend load succeeds
+  - platform info succeeds
+  - HTP device creation still fails for every tested config shape
+- the current ladder stop condition is now triggered again on this target
+
+Action taken:
+
+- stopped before retained strict tests
+- stopped before precompiled strict tests
+- next session must pivot target first:
+  - alternate QDC image on Snapdragon
+  - alternate hosted Snapdragon device
+  - local retail or dev-board fallback if hosted images still reject `QnnDevice_create(...)`
 
 ## 2026-05-10: physical-device fallback baseline
 

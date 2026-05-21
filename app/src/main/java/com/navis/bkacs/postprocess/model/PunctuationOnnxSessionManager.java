@@ -12,6 +12,7 @@ import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.runtime.ExecutionMode;
 import com.navis.bkacs.runtime.OrtSessionOptionsFactory;
 import com.navis.bkacs.runtime.PunctuationProviderAssignment;
+import com.navis.bkacs.runtime.QnnHtpRuntimeEnvironment;
 import com.navis.bkacs.runtime.RuntimeConfig;
 import com.navis.bkacs.runtime.RuntimeDiagnostics;
 
@@ -45,12 +46,16 @@ public class PunctuationOnnxSessionManager {
         if (session != null) {
             return;
         }
+        RuntimeConfig activeRuntime = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
+        try {
+            QnnHtpRuntimeEnvironment.prepare(activeRuntime);
+        } catch (java.io.IOException error) {
+            throw new OrtException("Failed to prepare QNN HTP runtime: " + error.getMessage());
+        }
         if (environment == null) {
             environment = OrtEnvironment.getEnvironment();
         }
         ioContract = paths == null ? AiHubIoContract.none() : paths.aiHubIoContract;
-
-        RuntimeConfig activeRuntime = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
         String modelName = modelConfig == null ? null : modelConfig.modelName;
         PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
                 modelName,
