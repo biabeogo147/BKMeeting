@@ -31,8 +31,10 @@ public class AsrViewModel extends AndroidViewModel {
 
     private final SpeechRecognizerEngine engine;
     private final ExecutorService engineExecutor = Executors.newSingleThreadExecutor();
+    private final Object stateLock = new Object();
     private final MutableLiveData<AsrUiState> uiState = new MutableLiveData<>(new AsrUiState());
     private final MutableLiveData<AsrUiEffect> uiEffect = new MutableLiveData<>();
+    private AsrUiState currentState = new AsrUiState();
 
     private final RecognitionSessionConfig baseConfig;
     private final List<AsrModelCatalog.ModelOption> asrModelOptions;
@@ -190,11 +192,11 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     private void reduce(RecognitionEvent event) {
-        AsrUiState current = uiState.getValue() == null ? new AsrUiState() : uiState.getValue();
+        AsrUiState current = snapshotState();
 
         if (event instanceof RecognitionEvent.PartialResult) {
             RecognitionEvent.PartialResult partial = (RecognitionEvent.PartialResult) event;
-            uiState.postValue(new AsrUiState(
+            postUiState(new AsrUiState(
                     current.state,
                     partial.getText(),
                     current.finalText,
@@ -213,7 +215,7 @@ public class AsrViewModel extends AndroidViewModel {
 
         if (event instanceof RecognitionEvent.FinalResult) {
             RecognitionEvent.FinalResult result = (RecognitionEvent.FinalResult) event;
-            uiState.postValue(new AsrUiState(
+            postUiState(new AsrUiState(
                     current.state,
                     "",
                     result.getText(),
@@ -232,7 +234,7 @@ public class AsrViewModel extends AndroidViewModel {
 
         if (event instanceof RecognitionEvent.StateChanged) {
             RecognizerState state = ((RecognitionEvent.StateChanged) event).getState();
-            uiState.postValue(new AsrUiState(
+            postUiState(new AsrUiState(
                     state,
                     current.realtimeText,
                     current.finalText,
@@ -252,7 +254,7 @@ public class AsrViewModel extends AndroidViewModel {
         if (event instanceof RecognitionEvent.Error) {
             RecognitionEvent.Error error = (RecognitionEvent.Error) event;
             String message = error.getCode() + ": " + error.getMessage();
-            uiState.postValue(new AsrUiState(
+            postUiState(new AsrUiState(
                     current.state,
                     current.realtimeText,
                     current.finalText,
@@ -292,8 +294,20 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     private void updateState(StateTransformer transformer) {
-        AsrUiState current = uiState.getValue() == null ? new AsrUiState() : uiState.getValue();
-        uiState.postValue(transformer.transform(current));
+        postUiState(transformer.transform(snapshotState()));
+    }
+
+    private AsrUiState snapshotState() {
+        synchronized (stateLock) {
+            return currentState == null ? new AsrUiState() : currentState;
+        }
+    }
+
+    private void postUiState(AsrUiState nextState) {
+        synchronized (stateLock) {
+            currentState = nextState == null ? new AsrUiState() : nextState;
+        }
+        uiState.postValue(currentState);
     }
 
     private String getSelectedAsrModelName() {

@@ -29,6 +29,10 @@ public final class QnnInstrumentationTestSupport {
     private static final String ARG_QNN_DEVICE_ID = "qnn.ort.deviceId";
     private static final String ZIPFORMER_QNN_NAMESPACE = "models/asr/zipformer/qnn_u16u8";
     private static final String VPCD_QNN_NAMESPACE = "models/punctuation/vpcd/qnn_fixed_1024x128";
+    private static final String ZIPFORMER_PRECOMPILED_NAMESPACE =
+            "models/asr/zipformer/precompiled_qnn_onnx";
+    private static final String VPCD_PRECOMPILED_NAMESPACE =
+            "models/punctuation/vpcd/precompiled_qnn_onnx";
 
     private QnnInstrumentationTestSupport() {
     }
@@ -82,12 +86,31 @@ public final class QnnInstrumentationTestSupport {
         );
     }
 
+    public static AsrConfig.ModelConfig zipformerPrecompiledQnnModelConfig() {
+        return new AsrConfig.ModelConfig(
+                "zipformer/precompiled_qnn_onnx",
+                ZIPFORMER_PRECOMPILED_NAMESPACE,
+                "bundle_manifest.json",
+                ZIPFORMER_PRECOMPILED_NAMESPACE
+        );
+    }
+
     public static PostProcessConfig.ModelConfig vpcdQnnModelConfig() {
         return new PostProcessConfig.ModelConfig(
                 "tourmii/vietnamese-punc-cap-denorm-v1",
                 VPCD_QNN_NAMESPACE,
                 "bundle_manifest.json",
                 VPCD_QNN_NAMESPACE,
+                false
+        );
+    }
+
+    public static PostProcessConfig.ModelConfig vpcdPrecompiledQnnModelConfig() {
+        return new PostProcessConfig.ModelConfig(
+                "tourmii/vietnamese-punc-cap-denorm-v1",
+                VPCD_PRECOMPILED_NAMESPACE,
+                "bundle_manifest.json",
+                VPCD_PRECOMPILED_NAMESPACE,
                 false
         );
     }

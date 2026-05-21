@@ -106,6 +106,72 @@ Current repo notes:
 - QAIRT `2.46.0.260424` prefers Windows-host NDK `r26c`
 - the maintained helper-script baseline now targets Windows-host NDK `r26c`
 
+## Frozen validation inputs
+
+Freeze these exact inputs before any hosted-device rerun.
+
+### Runtime package identity
+
+- ORT commit:
+  - `8f5c79cb63f09ef1302e85081093a3fe4da1bc7d`
+- ORT AAR SHA256:
+  - `DBCD1A3FA5AA88AEFDBFB24B59C49AEDFB95800978FAFB1D1252E2CE74CCE62E`
+- QAIRT version:
+  - `2.46.0.260424`
+- Android SDK root:
+  - `D:\dev\android_sdk`
+- Android NDK root:
+  - `D:\dev\android_sdk\android-ndk-r26c`
+- Java runtime version:
+  - `openjdk version "21" 2023-09-19`
+  - `OpenJDK Runtime Environment (build 21+35-2513)`
+  - `OpenJDK 64-Bit Server VM (build 21+35-2513, mixed mode, sharing)`
+- ADB version:
+  - `Android Debug Bridge version 1.0.41`
+  - `Version 36.0.2-14143358`
+- QAIRT library inventory:
+  - see `docs/qnn/validation-log.md` for the fully pinned host-side `lib/aarch64-android` inventory captured on `2026-05-21`
+- staged arm64 runtime inventory in the app:
+  - `libQnnHtp.so`
+  - `libQnnHtpPrepare.so`
+  - `libQnnHtpV68CalculatorStub.so`
+  - `libQnnHtpV68Stub.so`
+  - `libQnnHtpV69CalculatorStub.so`
+  - `libQnnHtpV69Stub.so`
+  - `libQnnHtpV73CalculatorStub.so`
+  - `libQnnHtpV73Stub.so`
+  - `libQnnHtpV75CalculatorStub.so`
+  - `libQnnHtpV75Stub.so`
+  - `libQnnHtpV79CalculatorStub.so`
+  - `libQnnHtpV79Stub.so`
+  - `libQnnHtpV81CalculatorStub.so`
+  - `libQnnHtpV81Stub.so`
+  - `libQnnSystem.so`
+
+### Validation lanes
+
+- retained ASR lane:
+  - `models/asr/zipformer/qnn_u16u8`
+- retained punctuation lane:
+  - `models/punctuation/vpcd/qnn_fixed_1024x128`
+- precompiled ASR lane:
+  - `models/asr/zipformer/precompiled_qnn_onnx`
+- precompiled punctuation lane:
+  - `models/punctuation/vpcd/precompiled_qnn_onnx`
+
+### Validation order
+
+- `probe -> retained strict -> precompiled strict -> benchmark`
+
+### Helper scripts
+
+- local preflight:
+  - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts`
+- tunnel setup:
+  - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\open-qdc-adb-tunnel.ps1 -PrivateKeyFile <KEY> -RemoteHost <QDC_HOST> -LocalAdbPort 15037`
+- hosted-device ladder runner:
+  - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037`
+
 ## Phase A: Build model artifacts in `python-model-test`
 
 Run these commands from the sibling `python-model-test/` repo.
@@ -405,12 +471,24 @@ This confirms:
 - emulator path uses the maintained `cpuCompat` surface
 - translated `arm64-v8a` is not misclassified as a QNN lane
 - `Test Sample` runs end-to-end on emulator before Snapdragon-only work begins
+- on this host, trust instrumentation/UI-state evidence over raw `adb input tap` or `screenrecord`
+  - the current headless Pixel 8 emulator can expose the view hierarchy while still reporting the main window as non-touchable/non-visible to `dumpsys input`
+  - use `com.navis.bkacs.runtime.CpuCompatLaneSmokeTest` as the authoritative local UI smoke gate here
 
 ## Phase E: Validate on a Snapdragon device
 
 ### E1. Open the QDC tunnel
 
-Keep the tunnel alive in a dedicated terminal:
+Prefer the repo-owned script so the SSH flags and port-forward shape stay stable:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\open-qdc-adb-tunnel.ps1 `
+  -PrivateKeyFile <PRIVATE_KEY_FILE> `
+  -RemoteHost <QDC_SESSION_REMOTE_HOST> `
+  -LocalAdbPort 15037
+```
+
+Equivalent raw SSH command if you need to debug outside the script:
 
 ```bash
 ssh -i <PRIVATE_KEY_FILE> \
@@ -441,20 +519,46 @@ adb -H 127.0.0.1 -P 15037 shell getprop ro.product.model
 
 ### E3. Install the app and test APK
 
+Run local preflight first:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts
+```
+
 Build if needed:
 
 ```powershell
-.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+.\gradlew.bat :app:assembleQnnArm64Debug :app:assembleQnnArm64DebugAndroidTest --no-daemon
 ```
 
 Install:
 
 ```bash
-adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/debug/app-debug.apk
-adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/qnnArm64/debug/app-qnnArm64-debug.apk
+adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/androidTest/qnnArm64/debug/app-qnnArm64-debug-androidTest.apk
 ```
 
 ### E4. Prefer direct instrumentation over Gradle UTP
+
+If you want the whole ladder with timestamped logs, use:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037
+```
+
+The script runs:
+
+- direct QAIRT probe
+- retained strict ASR and VPCD tests
+- precompiled strict ASR and VPCD tests
+
+You can narrow the run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037 -RunProbeOnly
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037 -RunRetainedStrict
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037 -RunPrecompiledStrict
+```
 
 ASR strict HTP:
 
@@ -471,6 +575,24 @@ VPCD strict HTP:
 adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
   -e qnn.htp.required true \
   -e class com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+ASR strict HTP for the AI Hub precompiled lane:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.asr.runtime.AiHubZipformerQnnHtpStrictDeviceTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+VPCD strict HTP for the AI Hub precompiled lane:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.postprocess.runtime.AiHubVpcdQnnHtpStrictDeviceTest \
   com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 

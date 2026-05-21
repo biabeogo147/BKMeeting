@@ -5,6 +5,168 @@ This file records dated QNN runtime checkpoints and blockers.
 For the maintained runbook, use `docs/qnn/playbook.md`.
 For the canonical troubleshooting checklist for `14001`, use `docs/qnn/htp-device-create-failure.md`.
 
+## 2026-05-21: local ladder freeze and emulator-safe readiness reset
+
+This checkpoint resets the local baseline so the next hosted-device session starts from a deterministic build, tunnel, and validation surface.
+
+### Frozen runtime-package identity
+
+- ORT commit:
+  - `8f5c79cb63f09ef1302e85081093a3fe4da1bc7d`
+- ORT AAR SHA256:
+  - `DBCD1A3FA5AA88AEFDBFB24B59C49AEDFB95800978FAFB1D1252E2CE74CCE62E`
+- QAIRT version:
+  - `2.46.0.260424`
+- Android SDK root:
+  - `D:\dev\android_sdk`
+- Android NDK root:
+  - `D:\dev\android_sdk\android-ndk-r26c`
+- Java runtime version:
+  - `openjdk version "21" 2023-09-19`
+  - `OpenJDK Runtime Environment (build 21+35-2513)`
+  - `OpenJDK 64-Bit Server VM (build 21+35-2513, mixed mode, sharing)`
+- ADB version:
+  - `Android Debug Bridge version 1.0.41`
+  - `Version 36.0.2-14143358`
+
+### Frozen lane matrix and ladder order
+
+- retained ASR lane:
+  - `models/asr/zipformer/qnn_u16u8`
+- retained punctuation lane:
+  - `models/punctuation/vpcd/qnn_fixed_1024x128`
+- precompiled ASR lane:
+  - `models/asr/zipformer/precompiled_qnn_onnx`
+- precompiled punctuation lane:
+  - `models/punctuation/vpcd/precompiled_qnn_onnx`
+- chosen ladder:
+  - `probe -> retained strict -> precompiled strict -> benchmark`
+
+### QAIRT inventory frozen on the Windows host
+
+Host source directory:
+
+- `D:\dev\android_sdk\qairt\2.46.0.260424\lib\aarch64-android`
+
+Inventory:
+
+```text
+libcalculator.so
+libGenie.so
+libhta_hexagon_runtime_qnn.so
+libhta_hexagon_runtime_snpe.so
+libPlatformValidatorShared.so
+libQnnChrometraceProfilingReader.so
+libQnnCpu.so
+libQnnCpuNetRunExtensions.so
+libQnnDsp.so
+libQnnDspNetRunExtensions.so
+libQnnDspV66CalculatorStub.so
+libQnnDspV66Stub.so
+libQnnGenAiTransformer.so
+libQnnGenAiTransformerModel.so
+libQnnGpu.so
+libQnnGpuNetRunExtensions.so
+libQnnGpuProfilingReader.so
+libQnnHta.so
+libQnnHtaNetRunExtensions.so
+libQnnHtp.so
+libQnnHtpNetRunExtensions.so
+libQnnHtpOptraceProfilingReader.so
+libQnnHtpPrepare.so
+libQnnHtpProfilingReader.so
+libQnnHtpV68CalculatorStub.so
+libQnnHtpV68Stub.so
+libQnnHtpV69CalculatorStub.so
+libQnnHtpV69Stub.so
+libQnnHtpV73CalculatorStub.so
+libQnnHtpV73Stub.so
+libQnnHtpV75CalculatorStub.so
+libQnnHtpV75Stub.so
+libQnnHtpV79CalculatorStub.so
+libQnnHtpV79Stub.so
+libQnnHtpV81CalculatorStub.so
+libQnnHtpV81Stub.so
+libQnnIr.so
+libQnnJsonProfilingReader.so
+libQnnLpai.so
+libQnnLpaiNetRunExtensions.so
+libQnnLpaiProfilingReader.so
+libQnnLpaiStub.so
+libQnnModelDlc.so
+libQnnNetRunDirectV68Stub.so
+libQnnNetRunDirectV69Stub.so
+libQnnNetRunDirectV73Stub.so
+libQnnNetRunDirectV75Stub.so
+libQnnNetRunDirectV79Stub.so
+libQnnNetRunDirectV81Stub.so
+libQnnSaver.so
+libQnnSystem.so
+libQnnTFLiteDelegate.so
+libSNPE.so
+libSnpeDspV66Stub.so
+libSnpeHta.so
+libSnpeHtpPrepare.so
+libSnpeHtpV68CalculatorStub.so
+libSnpeHtpV68Stub.so
+libSnpeHtpV69CalculatorStub.so
+libSnpeHtpV69Stub.so
+libSnpeHtpV73CalculatorStub.so
+libSnpeHtpV73Stub.so
+libSnpeHtpV75CalculatorStub.so
+libSnpeHtpV75Stub.so
+libSnpeHtpV79CalculatorStub.so
+libSnpeHtpV79Stub.so
+libSnpeHtpV81CalculatorStub.so
+libSnpeHtpV81Stub.so
+```
+
+Staged arm64 runtime package inside the app:
+
+```text
+libQnnHtp.so
+libQnnHtpPrepare.so
+libQnnHtpV68CalculatorStub.so
+libQnnHtpV68Stub.so
+libQnnHtpV69CalculatorStub.so
+libQnnHtpV69Stub.so
+libQnnHtpV73CalculatorStub.so
+libQnnHtpV73Stub.so
+libQnnHtpV75CalculatorStub.so
+libQnnHtpV75Stub.so
+libQnnHtpV79CalculatorStub.so
+libQnnHtpV79Stub.so
+libQnnHtpV81CalculatorStub.so
+libQnnHtpV81Stub.so
+libQnnSystem.so
+```
+
+### Local readiness results
+
+- `com.navis.bkacs.runtime.CpuCompatLaneSmokeTest` passes again on the emulator-safe `cpuCompat` surface
+- the failure was a UI-state race in `AsrViewModel` that could clear `tv_final` after `FinalResult`
+- new local strict surface preparation is now present:
+  - `tools/qnn/check-local-qnn-prereqs.ps1`
+  - `tools/qnn/open-qdc-adb-tunnel.ps1`
+  - `tools/qnn/run-qnn-device-validation.ps1`
+- precompiled strict device tests now exist:
+  - `com.navis.bkacs.asr.runtime.AiHubZipformerQnnHtpStrictDeviceTest`
+  - `com.navis.bkacs.postprocess.runtime.AiHubVpcdQnnHtpStrictDeviceTest`
+
+### Emulator UI caveat on this host
+
+The current headless `Pixel_8` emulator session is usable for instrumentation and view-hierarchy inspection, but not for trustworthy host-side tap/video evidence:
+
+- `adb shell input tap` against the visually correct `uiautomator` bounds was rejected by `InputDispatcher` with `No new touched window`
+- `dumpsys input` reported `com.navis.bkacs/.MainActivity` with `NO_INPUT_CHANNEL | NOT_VISIBLE`
+- `screencap` returned a black frame
+- `screenrecord` failed during mux finalization with `I/O error`
+
+Interpretation:
+
+- the repo-local emulator UI gate should remain the instrumentation smoke test, not raw host-side input injection on this machine
+- this is not evidence against the app's `Test Sample` path, because the in-process smoke and sample-flow instrumentation are green again
+
 ## 2026-05-10: physical-device fallback baseline
 
 Observed on a Qualcomm Device Cloud Snapdragon session:
