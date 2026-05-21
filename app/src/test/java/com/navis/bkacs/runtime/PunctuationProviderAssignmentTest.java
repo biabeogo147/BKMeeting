@@ -60,6 +60,19 @@ public class PunctuationProviderAssignmentTest {
         Assert.assertTrue(strictProbe.strictQnn);
     }
 
+    @Test
+    public void autoAssignsPrecompiledVpcdModelToQnnAndKeepsTokenizersOnCpu() {
+        PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
+                "tourmii/vietnamese-punc-cap-denorm-v1",
+                precompiledVpcdManifest(),
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.QNN_HTP, assignment.modelProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.tokenizerProvider);
+        Assert.assertFalse(assignment.strictQnn);
+    }
+
     private static ModelBundleManifest fixedVpcdManifest() {
         return manifest("{"
                 + "\"bundle_version\":1,"
@@ -87,6 +100,20 @@ public class PunctuationProviderAssignmentTest {
                 + "\"artifacts\":{\"model\":\"model.mobile.onnx\"},"
                 + "\"metadata\":{\"quantization\":{\"format\":\"QDQ\",\"fixed_shapes\":false},"
                 + "\"qnn_readiness\":{\"model_session_candidate\":true,\"fixed_shapes_ready\":false}}"
+                + "}");
+    }
+
+    private static ModelBundleManifest precompiledVpcdManifest() {
+        return manifest("{"
+                + "\"bundle_version\":1,"
+                + "\"project\":\"vpcd\","
+                + "\"model_family\":\"bartpho-seq2seq\","
+                + "\"model_name\":\"tourmii/vietnamese-punc-cap-denorm-v1\","
+                + "\"model_variant\":\"precompiled_qnn_onnx\","
+                + "\"asset_namespace\":\"models/punctuation/vpcd/precompiled_qnn_onnx\","
+                + "\"runtime_kind\":\"onnx\","
+                + "\"artifacts\":{\"model\":\"model.mobile.onnx\",\"model_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
+                + "\"metadata\":{\"aihub\":{\"target_runtime\":\"precompiled_qnn_onnx\",\"components\":{\"model\":{\"target_runtime\":\"precompiled_qnn_onnx\"},\"tokenizer_encode\":{\"target_runtime\":\"cpu_onnx\"},\"tokenizer_decode\":{\"target_runtime\":\"cpu_onnx\"}}}}"
                 + "}");
     }
 

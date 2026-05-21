@@ -30,6 +30,8 @@ public class MainActivity extends AppCompatActivity {
 
     private AsrViewModel viewModel;
     private TextView tvState;
+    private TextView tvRuntimeLane;
+    private TextView tvLastError;
     private TextView tvRealtime;
     private TextView tvFinal;
     private TextView tvTokens;
@@ -54,6 +56,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void initViews() {
         tvState = findViewById(R.id.tv_state);
+        tvRuntimeLane = findViewById(R.id.tv_runtime_lane);
+        tvLastError = findViewById(R.id.tv_last_error);
         tvRealtime = findViewById(R.id.tv_realtime);
         tvFinal = findViewById(R.id.tv_final);
         tvTokens = findViewById(R.id.tv_tokens);
@@ -122,6 +126,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         tvState.setText(state.state.name());
+        tvRuntimeLane.setText(state.runtimeLaneSummary);
+        tvLastError.setText(state.lastError == null ? "" : state.lastError);
         tvRealtime.setText(state.realtimeText);
         tvFinal.setText(state.finalText);
         displayWordTimestamps(state.tokens);

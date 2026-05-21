@@ -3,6 +3,7 @@ package com.navis.bkacs.asr.storage;
 import android.content.Context;
 
 import com.navis.bkacs.asr.api.AsrConfig;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.modelbundle.ModelBundleAssetResolver;
 import com.navis.bkacs.modelbundle.ModelBundleConfig;
 import com.navis.bkacs.modelbundle.ModelBundleManifest;
@@ -88,6 +89,9 @@ public class ModelPathResolver {
         public final String decoderPath;
         public final String joinerPath;
         public final String tokensPath;
+        public final String encoderExternalDataPath;
+        public final String ioContractPath;
+        public final AiHubIoContract aiHubIoContract;
 
         public ResolvedModelPaths(
                 String bundleManifestPath,
@@ -97,12 +101,39 @@ public class ModelPathResolver {
                 String joinerPath,
                 String tokensPath
         ) {
+            this(
+                    bundleManifestPath,
+                    bundleManifest,
+                    encoderPath,
+                    decoderPath,
+                    joinerPath,
+                    tokensPath,
+                    null,
+                    null,
+                    AiHubIoContract.none()
+            );
+        }
+
+        public ResolvedModelPaths(
+                String bundleManifestPath,
+                ModelBundleManifest bundleManifest,
+                String encoderPath,
+                String decoderPath,
+                String joinerPath,
+                String tokensPath,
+                String encoderExternalDataPath,
+                String ioContractPath,
+                AiHubIoContract aiHubIoContract
+        ) {
             this.bundleManifestPath = bundleManifestPath;
             this.bundleManifest = bundleManifest;
             this.encoderPath = encoderPath;
             this.decoderPath = decoderPath;
             this.joinerPath = joinerPath;
             this.tokensPath = tokensPath;
+            this.encoderExternalDataPath = encoderExternalDataPath;
+            this.ioContractPath = ioContractPath;
+            this.aiHubIoContract = aiHubIoContract == null ? AiHubIoContract.none() : aiHubIoContract;
         }
 
         static ResolvedModelPaths fromBundlePaths(ModelBundlePaths bundlePaths) {
@@ -115,7 +146,10 @@ public class ModelPathResolver {
                     bundlePaths.requireArtifactPath("encoder"),
                     bundlePaths.requireArtifactPath("decoder"),
                     bundlePaths.requireArtifactPath("joiner"),
-                    bundlePaths.requireArtifactPath("tokens")
+                    bundlePaths.requireArtifactPath("tokens"),
+                    bundlePaths.findArtifactPath("encoder_external_data"),
+                    bundlePaths.findArtifactPath("io_contract"),
+                    bundlePaths.aiHubIoContract
             );
         }
     }

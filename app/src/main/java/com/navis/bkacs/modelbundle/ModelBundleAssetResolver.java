@@ -85,7 +85,8 @@ public final class ModelBundleAssetResolver {
             artifactPaths.put(artifactEntry.getKey(), localFile.getAbsolutePath());
         }
 
-        return new ModelBundlePaths(localDir, manifestFile.getAbsolutePath(), manifest, artifactPaths);
+        AiHubIoContract aiHubIoContract = AiHubIoContract.fromOptionalPath(artifactPaths.get("io_contract"));
+        return new ModelBundlePaths(localDir, manifestFile.getAbsolutePath(), manifest, artifactPaths, aiHubIoContract);
     }
 
     private void synchronizeAssetCache(File localDir) throws Exception {

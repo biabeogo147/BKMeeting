@@ -95,8 +95,10 @@ This shared flow is already used by:
 
 - `models/punctuation/vpcd/vpcd_balanced`
 - `models/punctuation/vpcd/qnn_fixed_1024x128`
+- `models/punctuation/vpcd/precompiled_qnn_onnx`
 - `models/asr/zipformer/fp32`
 - `models/asr/zipformer/qnn_u16u8`
+- `models/asr/zipformer/precompiled_qnn_onnx`
 
 ### Provider-aware session scaffolding
 
@@ -110,7 +112,9 @@ The app now has runtime modes shared by ASR and punctuation:
 The runtime layer can assign providers per component:
 
 - Zipformer `qnn_u16u8`: encoder is the first QNN HTP target; decoder and joiner stay CPU in AUTO mode.
+- Zipformer `precompiled_qnn_onnx`: encoder is also treated as a QNN-capable first-slice lane, with `io_contract.json` driving `x_lens` narrowing to `int32`.
 - VPCD `qnn_fixed_1024x128`: punctuation `model.mobile.onnx` is the QNN HTP target; tokenizer graphs stay CPU.
+- VPCD `precompiled_qnn_onnx`: punctuation `model.mobile.onnx` is also treated as a QNN-capable first-slice lane, with `io_contract.json` driving `int64 -> int32` input narrowing.
 - Dynamic VPCD `models/punctuation/vpcd/vpcd_balanced` stays CPU because its manifest marks `fixed_shapes_ready = false`.
 
 `AUTO_QNN_HTP_THEN_CPU` attempts QNN only for quantized fixed-shape candidates and recreates CPU sessions if QNN setup fails. `QNN_HTP_STRICT` disables ORT CPU EP fallback for validation and must fail loudly when QNN cannot cover the requested component policy.
@@ -157,7 +161,7 @@ Run commands from `BKMeeting/`.
 ### Debug APK
 
 ```bash
-./gradlew :app:assembleDebug --no-daemon
+./gradlew :app:assembleCpuCompatDebug --no-daemon
 ```
 
 ### Debug AAB
@@ -165,6 +169,47 @@ Run commands from `BKMeeting/`.
 ```bash
 ./gradlew :app:bundleDebug --no-daemon
 ```
+
+### Dual-target packaging surfaces
+
+Use these two maintained app surfaces:
+
+- `cpuCompatDebug`
+  - emulator-safe
+  - CPU-safe local sanity path
+  - uses the standard Maven ORT Android runtime
+- `qnnArm64Debug`
+  - physical Snapdragon path
+  - uses the custom QNN-enabled ORT AAR plus staged QAIRT native libraries
+
+Typical build commands:
+
+```bash
+./gradlew :app:assembleCpuCompatDebug --no-daemon
+./gradlew :app:assembleCpuCompatDebugAndroidTest --no-daemon
+./gradlew :app:assembleQnnArm64Debug --no-daemon
+```
+
+### Emulator smoke baseline
+
+The maintained local sanity check before any Snapdragon/QDC session is:
+
+```bash
+adb install -r app/build/outputs/apk/cpuCompat/debug/app-cpuCompat-debug.apk
+adb install -r app/build/outputs/apk/androidTest/cpuCompat/debug/app-cpuCompat-debug-androidTest.apk
+adb shell am instrument -w -r \
+  -e class com.navis.bkacs.runtime.CpuCompatLaneSmokeTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+What this proves:
+
+- the app opens on emulator without the arm64-only QNN ORT JNI crash
+- translated `arm64-v8a` on an `x86_64` emulator is still classified as the CPU-safe lane
+- default model selection becomes:
+  - ASR `zipformer/fp32`
+  - punctuation `models/punctuation/vpcd/vpcd_balanced`
+- `Test Sample` completes end-to-end on emulator
 
 ## What has already been verified
 
@@ -220,7 +265,9 @@ That playbook ties together:
 In local debug workflows:
 
 - debug builds mirror `modelassets/src/main/assets` into the base debug APK
-- this lets the app run directly from the IDE or emulator
+- `:app:assembleDebug`, `:app:installDebug`, and instrumentation debug tasks intentionally do not attach the install-time asset pack
+- this lets the app run directly from the IDE or emulator without bundletool split install
+- this also avoids local `INSTALL_PARSE_FAILED_NO_CERTIFICATES` failures when the `modelassets` split grows large enough to trip Android's APK Signature Scheme v3 parser during `install-multiple`
 
 In bundle workflows:
 
@@ -230,8 +277,10 @@ The app always resolves models from the same logical namespace:
 
 - `models/punctuation/vpcd/vpcd_balanced`
 - `models/punctuation/vpcd/qnn_fixed_1024x128`
+- `models/punctuation/vpcd/precompiled_qnn_onnx`
 - `models/asr/zipformer/fp32`
 - `models/asr/zipformer/qnn_u16u8`
+- `models/asr/zipformer/precompiled_qnn_onnx`
 
 So the runtime code stays consistent between debug APK and bundled delivery.
 
@@ -261,7 +310,6 @@ What is still missing:
 - a custom ONNX Runtime Android build with QNN Execution Provider
 - Qualcomm AI Runtime / QNN SDK integration in the Android native packaging layer
 - proof that inference is really offloaded to HTP rather than silently falling back to CPU
-- emulator/non-NPU fallback instrumentation for the new AUTO mode
 - strict physical-device instrumentation for Zipformer and VPCD QNN HTP
 - device-side performance and stability validation on a real Snapdragon target
 
@@ -312,14 +360,18 @@ Completed in the Android repo:
 - strict QNN validation mode that disables ORT CPU EP fallback for requested QNN sessions
 - runtime diagnostics for ASR and punctuation startup
 - VPCD fixed-shape candidate staged under `models/punctuation/vpcd/qnn_fixed_1024x128`
+- AI Hub precompiled ONNX lanes staged under `models/asr/zipformer/precompiled_qnn_onnx` and `models/punctuation/vpcd/precompiled_qnn_onnx`
+- Android-side `io_contract.json` parsing for typed-input narrowing on the precompiled lane
 - relaxed Zipformer quantized acceptance so exact FP32 transcript parity is no longer required
 
 Last local verification:
 
 ```bash
+./gradlew :app:verifyQnnRuntimePackageInputs --no-daemon
 ./gradlew :app:testDebugUnitTest --no-daemon
 ./gradlew :app:assembleDebug --no-daemon
 ./gradlew :app:assembleDebugAndroidTest --no-daemon
+./gradlew :app:bundleDebug --no-daemon
 ```
 
 These passed after the runtime scaffolding and documentation updates.

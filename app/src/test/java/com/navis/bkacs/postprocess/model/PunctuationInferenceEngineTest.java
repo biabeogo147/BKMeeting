@@ -4,6 +4,7 @@ import ai.onnxruntime.NodeInfo;
 import ai.onnxruntime.TensorInfo;
 
 import com.navis.bkacs.asr.model.DecodedTokensResult;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.tokenizer.PunctuationTokenizer;
 
@@ -79,11 +80,12 @@ public class PunctuationInferenceEngineTest {
                 new PostProcessConfig(),
                 tokenizer,
                 fixedShapeInputInfo,
+                AiHubIoContract.none(),
                 inputs -> {
-                    long[][] inputIds = inputs.get("input_ids");
-                    long[][] attentionMask = inputs.get("attention_mask");
-                    long[][] decoderInputIds = inputs.get("decoder_input_ids");
-                    long[][] decoderAttentionMask = inputs.get("decoder_attention_mask");
+                    long[][] inputIds = (long[][]) inputs.get("input_ids");
+                    long[][] attentionMask = (long[][]) inputs.get("attention_mask");
+                    long[][] decoderInputIds = (long[][]) inputs.get("decoder_input_ids");
+                    long[][] decoderAttentionMask = (long[][]) inputs.get("decoder_attention_mask");
 
                     Assert.assertArrayEquals(new long[]{11L, 12L, 0L, 0L}, inputIds[0]);
                     Assert.assertArrayEquals(new long[]{1L, 1L, 0L, 0L}, attentionMask[0]);
@@ -107,6 +109,60 @@ public class PunctuationInferenceEngineTest {
         Assert.assertEquals(List.of(7, 2), tokenizer.lastDecodedIds);
     }
 
+    @Test
+    public void process_usesInt32InputsWhenAiHubIoContractRequestsTruncate64BitIo() throws Exception {
+        Map<String, NodeInfo> fixedShapeInputInfo = new LinkedHashMap<>();
+        fixedShapeInputInfo.put("input_ids", new NodeInfo("input_ids", createTensorInfo(new long[]{1, 4}, 8)));
+        fixedShapeInputInfo.put("attention_mask", new NodeInfo("attention_mask", createTensorInfo(new long[]{1, 4}, 8)));
+        fixedShapeInputInfo.put("decoder_input_ids", new NodeInfo("decoder_input_ids", createTensorInfo(new long[]{1, 3}, 8)));
+        fixedShapeInputInfo.put("decoder_attention_mask", new NodeInfo("decoder_attention_mask", createTensorInfo(new long[]{1, 3}, 8)));
+        RecordingTokenizer tokenizer = new RecordingTokenizer();
+        PunctuationInferenceEngine engine = createEngine(
+                new PostProcessConfig(),
+                tokenizer,
+                fixedShapeInputInfo,
+                AiHubIoContract.fromJson("{"
+                        + "\"inputs\":["
+                        + "{\"name\":\"input_ids\",\"dtype\":\"int32\",\"source_dtype\":\"int64\"},"
+                        + "{\"name\":\"attention_mask\",\"dtype\":\"int32\",\"source_dtype\":\"int64\"},"
+                        + "{\"name\":\"decoder_input_ids\",\"dtype\":\"int32\",\"source_dtype\":\"int64\"},"
+                        + "{\"name\":\"decoder_attention_mask\",\"dtype\":\"int32\",\"source_dtype\":\"int64\"}"
+                        + "],"
+                        + "\"special_handling\":[\"truncate_64bit_io required\"]"
+                        + "}"),
+                inputs -> {
+                    Assert.assertTrue(inputs.get("input_ids") instanceof int[][]);
+                    Assert.assertTrue(inputs.get("attention_mask") instanceof int[][]);
+                    Assert.assertTrue(inputs.get("decoder_input_ids") instanceof int[][]);
+                    Assert.assertTrue(inputs.get("decoder_attention_mask") instanceof int[][]);
+
+                    int[][] inputIds = (int[][]) inputs.get("input_ids");
+                    int[][] attentionMask = (int[][]) inputs.get("attention_mask");
+                    int[][] decoderInputIds = (int[][]) inputs.get("decoder_input_ids");
+                    int[][] decoderAttentionMask = (int[][]) inputs.get("decoder_attention_mask");
+
+                    Assert.assertArrayEquals(new int[]{11, 12, 0, 0}, inputIds[0]);
+                    Assert.assertArrayEquals(new int[]{1, 1, 0, 0}, attentionMask[0]);
+
+                    if (decoderInputIds[0][1] == 0) {
+                        Assert.assertArrayEquals(new int[]{9, 0, 0}, decoderInputIds[0]);
+                        Assert.assertArrayEquals(new int[]{1, 0, 0}, decoderAttentionMask[0]);
+                        return logitsWithTokenAtPosition(0, 7);
+                    }
+
+                    Assert.assertArrayEquals(new int[]{9, 7, 0}, decoderInputIds[0]);
+                    Assert.assertArrayEquals(new int[]{1, 1, 0}, decoderAttentionMask[0]);
+                    return logitsWithTokenAtPosition(1, 2);
+                },
+                3
+        );
+
+        String result = engine.process(new DecodedTokensResult(Collections.emptyList(), "xin chao", Collections.emptyList()));
+
+        Assert.assertEquals("punctuated", result);
+        Assert.assertEquals(List.of(7, 2), tokenizer.lastDecodedIds);
+    }
+
     private static PunctuationInferenceEngine createEngine(PostProcessConfig config) throws Exception {
         return createEngine(config, new NoopTokenizer(), singleInputInfo());
     }
@@ -114,25 +170,35 @@ public class PunctuationInferenceEngineTest {
     private static PunctuationInferenceEngine createEngine(PostProcessConfig config,
                                                            PunctuationTokenizer tokenizer,
                                                            Map<String, NodeInfo> inputInfo) throws Exception {
-        return createEngine(config, tokenizer, inputInfo, inputs -> new float[][][]{{{1.0f}}});
+        return createEngine(config, tokenizer, inputInfo, AiHubIoContract.none(), inputs -> new float[][][]{{{1.0f}}});
     }
 
     private static PunctuationInferenceEngine createEngine(PostProcessConfig config,
                                                            PunctuationTokenizer tokenizer,
                                                            Map<String, NodeInfo> inputInfo,
                                                            RunDelegate runner) throws Exception {
-        return createEngine(config, tokenizer, inputInfo, runner, 8);
+        return createEngine(config, tokenizer, inputInfo, AiHubIoContract.none(), runner, 8);
     }
 
     private static PunctuationInferenceEngine createEngine(PostProcessConfig config,
                                                            PunctuationTokenizer tokenizer,
                                                            Map<String, NodeInfo> inputInfo,
+                                                           AiHubIoContract aiHubIoContract,
+                                                           RunDelegate runner) throws Exception {
+        return createEngine(config, tokenizer, inputInfo, aiHubIoContract, runner, 8);
+    }
+
+    private static PunctuationInferenceEngine createEngine(PostProcessConfig config,
+                                                           PunctuationTokenizer tokenizer,
+                                                           Map<String, NodeInfo> inputInfo,
+                                                           AiHubIoContract aiHubIoContract,
                                                            RunDelegate runner,
                                                            int maxDecodeLength) throws Exception {
         return new PunctuationInferenceEngine(
                 config,
                 new FixedInputInfoRunner(inputInfo, runner),
                 tokenizer,
+                aiHubIoContract,
                 maxDecodeLength
         );
     }
@@ -159,13 +225,13 @@ public class PunctuationInferenceEngineTest {
         }
 
         @Override
-        public Object run(Map<String, long[][]> inputs) throws Exception {
+        public Object run(Map<String, Object> inputs) throws Exception {
             return delegate.run(inputs);
         }
     }
 
     private interface RunDelegate {
-        Object run(Map<String, long[][]> inputs) throws Exception;
+        Object run(Map<String, Object> inputs) throws Exception;
     }
 
     private static final class NoopTokenizer implements PunctuationTokenizer {

@@ -28,6 +28,12 @@ public class ModelAssetsContractTest {
         );
         assertBundle(
                 assetsRoot,
+                "models/asr/zipformer/precompiled_qnn_onnx",
+                "zipformer/precompiled_qnn_onnx",
+                "precompiled_qnn_onnx"
+        );
+        assertBundle(
+                assetsRoot,
                 "models/punctuation/vpcd/vpcd_balanced",
                 "tourmii/vietnamese-punc-cap-denorm-v1",
                 "vpcd_balanced"
@@ -38,9 +44,15 @@ public class ModelAssetsContractTest {
                 "tourmii/vietnamese-punc-cap-denorm-v1",
                 "vpcd_balanced_fixed_1024x128"
         );
+        assertBundle(
+                assetsRoot,
+                "models/punctuation/vpcd/precompiled_qnn_onnx",
+                "tourmii/vietnamese-punc-cap-denorm-v1",
+                "precompiled_qnn_onnx"
+        );
         assertDirectoryNames(new File(assetsRoot, "models/asr"), "zipformer");
-        assertDirectoryNames(new File(assetsRoot, "models/asr/zipformer"), "fp32", "qnn_u16u8");
-        assertDirectoryNames(new File(assetsRoot, "models/punctuation/vpcd"), "vpcd_balanced", "qnn_fixed_1024x128");
+        assertDirectoryNames(new File(assetsRoot, "models/asr/zipformer"), "fp32", "qnn_u16u8", "precompiled_qnn_onnx");
+        assertDirectoryNames(new File(assetsRoot, "models/punctuation/vpcd"), "vpcd_balanced", "qnn_fixed_1024x128", "precompiled_qnn_onnx");
     }
 
     private static void assertDirectoryNames(File directory, String... expectedNames) {

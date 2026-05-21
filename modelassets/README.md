@@ -12,8 +12,10 @@ The Android app now uses one shared manifest-driven bundle contract. The `modela
 
 - `models/punctuation/vpcd/vpcd_balanced`
 - `models/punctuation/vpcd/qnn_fixed_1024x128`
+- `models/punctuation/vpcd/precompiled_qnn_onnx`
 - `models/asr/zipformer/fp32`
 - `models/asr/zipformer/qnn_u16u8`
+- `models/asr/zipformer/precompiled_qnn_onnx`
 
 Each bundle is expected to contain:
 
@@ -27,8 +29,10 @@ The shared Android runtime reads those bundles through `com.navis.bkacs.modelbun
 
 - `models/punctuation/vpcd/vpcd_balanced`
 - `models/punctuation/vpcd/qnn_fixed_1024x128`
+- `models/punctuation/vpcd/precompiled_qnn_onnx`
 - `models/asr/zipformer/fp32`
 - `models/asr/zipformer/qnn_u16u8`
+- `models/asr/zipformer/precompiled_qnn_onnx`
 
 Only the namespaces listed above are active in the current Android asset packs.
 
@@ -69,6 +73,29 @@ Current status:
 - metadata declares QDQ `QUInt16`/`QUInt8` quantization and fixed model inputs `[1,1024]` and `[1,128]`
 - this namespace is selectable from `PunctuationModelCatalog`, but still falls back to CPU unless runtime config requests QNN and a QNN-capable ORT build is present
 
+### `models/punctuation/vpcd/precompiled_qnn_onnx`
+
+Expected files:
+
+- `bundle_manifest.json`
+- `model.mobile.onnx`
+- `model.bin`
+- `tokenizer.encode.onnx`
+- `tokenizer.decode.onnx`
+- `tokenizer.to_model_id_map.json`
+- `tokenizer.from_model_id_map.json`
+- `io_contract.json`
+- `golden_samples.jsonl`
+
+Current status:
+
+- staged 2026-05-20 from `python-model-test/build/aihub/android_bundle/vpcd/20260519-6pm`
+- `model.mobile.onnx` is the AI Hub compiled precompiled-ONNX artifact renamed into the stable Android model role
+- `model.bin` is required external data and must stay beside `model.mobile.onnx`
+- `io_contract.json` is packaged as an artifact and now drives Android-side `int64 -> int32` narrowing for model-session inputs
+- tokenizer graphs remain CPU-side in this first slice
+- this lane is packaged and selectable, but it is not the default punctuation path and it does not by itself prove Snapdragon HTP execution
+
 ### `models/asr/zipformer/fp32`
 
 Expected files:
@@ -99,6 +126,29 @@ This is a staged bundle-backed option for future QNN/NPU work. It is packaged an
 
 Its manifest currently declares a fixed encoder input shape. Android must pad encoder features to `metadata.fixed_encoder_frames` and still pass the true frame count in `x_lens`.
 
+### `models/asr/zipformer/precompiled_qnn_onnx`
+
+Expected files:
+
+- `bundle_manifest.json`
+- `encoder.onnx`
+- `model.bin`
+- `decoder.onnx`
+- `joiner.onnx`
+- `tokens.txt`
+- `io_contract.json`
+- `sample_manifest.jsonl`
+- `expected_outputs.jsonl`
+
+Current status:
+
+- staged 2026-05-20 from `python-model-test/build/aihub/android_bundle/zipformer/20260519-6pm`
+- `encoder.onnx` is the AI Hub compiled precompiled-ONNX artifact renamed into the stable Android encoder role
+- `model.bin` is required external data and must stay beside `encoder.onnx`
+- `io_contract.json` is packaged as an artifact and now drives Android-side `x_lens` narrowing from `int64` to `int32`
+- decoder and joiner remain CPU-side in this first slice
+- this lane is packaged and selectable, but it is not the default ASR runtime and it does not by itself prove Snapdragon HTP execution
+
 ## Export and sync from `python-model-test`
 
 Run export, verify, and sync commands from the `python-model-test` repo root.
@@ -108,7 +158,7 @@ Run export, verify, and sync commands from the `python-model-test` repo root.
 Export from `python-model-test`:
 
 ```bash
-python -m src.export.model_bundle \
+python -m tools.bundle_export \
   --project vpcd \
   --model-dir assets/vietnamese-punc-cap-denorm-v1 \
   --output-dir build/model_bundle/vpcd/vpcd_balanced \
@@ -119,7 +169,7 @@ python -m src.export.model_bundle \
 Verify:
 
 ```bash
-python -m src.verify.model_bundle \
+python -m verify.model_bundle \
   --project vpcd \
   --model-dir assets/vietnamese-punc-cap-denorm-v1 \
   --bundle-dir build/model_bundle/vpcd/vpcd_balanced
@@ -152,7 +202,7 @@ The sync command writes this candidate into `modelassets` and patches the staged
 Export from `python-model-test`:
 
 ```bash
-python -m src.export.model_bundle \
+python -m tools.bundle_export \
   --project zipformer \
   --model-dir assets/zipformer \
   --output-dir build/model_bundle/zipformer/fp32 \
@@ -163,7 +213,7 @@ python -m src.export.model_bundle \
 Verify:
 
 ```bash
-python -m src.verify.model_bundle \
+python -m verify.model_bundle \
   --project zipformer \
   --model-dir assets/zipformer \
   --bundle-dir build/model_bundle/zipformer/fp32
@@ -191,6 +241,40 @@ python -m tools.sync_android_bundle \
   --overwrite
 ```
 
+### AI Hub precompiled ONNX bundles
+
+First synthesize Android-ready bundles from the Step 5 deployment packages:
+
+```bash
+python -m aihub.android_bundle \
+  --project all \
+  --run-label 20260519-6pm \
+  --repo-root . \
+  --device-name "Samsung Galaxy S24 (Family)" \
+  --qairt-version 2.46.0 \
+  --overwrite
+```
+
+Then sync them into BKMeeting:
+
+```bash
+python -m tools.sync_android_bundle \
+  --project zipformer \
+  --variant precompiled_qnn_onnx \
+  --source-bundle build/aihub/android_bundle/zipformer/20260519-6pm \
+  --bkmeeting-root ../BKMeeting \
+  --overwrite
+```
+
+```bash
+python -m tools.sync_android_bundle \
+  --project vpcd \
+  --variant precompiled_qnn_onnx \
+  --source-bundle build/aihub/android_bundle/vpcd/20260519-6pm \
+  --bkmeeting-root ../BKMeeting \
+  --overwrite
+```
+
 ## Build and verification
 
 Run from `bkmeeting`:
@@ -214,5 +298,8 @@ Run from `bkmeeting`:
 ## Notes
 
 - Local debug tasks mirror `modelassets/src/main/assets` into the base debug APK so IDE and emulator runs can load the same `models/...` paths without bundletool.
+- `:app:assembleDebug`, `:app:installDebug`, and debug instrumentation tasks now avoid attaching the `:modelassets` asset pack entirely; local runs should install the base debug APK rather than extracted bundle splits.
+- This guard exists because the generated `modelassets-master.apk` can exceed 2 GiB and trigger `INSTALL_PARSE_FAILED_NO_CERTIFICATES` with `APK Signature Scheme v3: integer overflow` during local split installs.
 - Bundle tasks keep those files in the install-time asset pack only.
 - If a bundle namespace changes in Python, update the Android config/catalog and `tools.sync_android_bundle` mapping before syncing into BKMeeting.
+- The precompiled AI Hub lane must always ship `model.bin` and `io_contract.json` beside the compiled ONNX file.

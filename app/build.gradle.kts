@@ -11,12 +11,20 @@ import java.util.zip.ZipFile
 // Local debug tasks need modelassets inside the base APK so the app can run from IDE/emulator
 // without bundletool. Bundle tasks must keep those assets only inside the install-time asset pack.
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.lowercase() }
-val includeModelAssetsInBaseDebugApk = !requestedTaskNames.any { it.contains("bundle") } && requestedTaskNames.any { taskName ->
+val usesInstallTimeAssetPack = requestedTaskNames.any { taskName ->
     val normalized = taskName.lowercase()
-    normalized.contains("assembledebug")
-            || normalized.contains("installdebug")
-            || normalized.contains("connecteddebugandroidtest")
-            || normalized.contains("debugandroidtest")
+    normalized.contains("bundle")
+            || normalized.contains("assetpack")
+            || normalized.contains("makeapkfrombundle")
+            || normalized.contains("extractapksfrombundle")
+}
+val includeModelAssetsInBaseDebugApk = !usesInstallTimeAssetPack && requestedTaskNames.any { taskName ->
+    val normalized = taskName.lowercase()
+    normalized.contains("debug")
+            && (normalized.contains("assemble")
+            || normalized.contains("install")
+            || normalized.contains("connected")
+            || normalized.contains("androidtest"))
 }
 
 val customOrtRuntimeAars = fileTree("libs") {
@@ -30,6 +38,11 @@ if (customOrtRuntimeAars.size > 1) {
                     + customOrtRuntimeAars.joinToString(", ") { it.name }
     )
 }
+
+val customOrtAarInspection = customOrtRuntimeAars.singleOrNull()?.let(::inspectOrtAar)
+val qnnRuntimePackaged = customOrtRuntimeAars.size == 1
+        && customOrtAarInspection?.exposesQnnJavaApi == true
+        && qnnNativeLibFiles().isNotEmpty()
 
 fun qnnNativeLibFiles(): List<File> {
     val directory = file("src/main/jniLibs/arm64-v8a")
@@ -92,7 +105,7 @@ tasks.register("printQnnRuntimePackageStatus") {
     description = "Print the current custom ORT AAR/native library packaging status for QNN validation."
     doLast {
         val nativeLibs = qnnNativeLibFiles()
-        val aarInspection = customOrtRuntimeAars.singleOrNull()?.let(::inspectOrtAar)
+        val aarInspection = customOrtAarInspection
         val ortSource = customOrtRuntimeAars.singleOrNull()?.name
                 ?: "Maven com.microsoft.onnxruntime:onnxruntime-android:1.19.2"
         println("BKMeeting QNN runtime package status")
@@ -125,7 +138,7 @@ tasks.register("verifyQnnRuntimePackageInputs") {
     description = "Fail if the custom ORT AAR and native QNN runtime libraries are not staged for validation."
     doLast {
         val nativeLibs = qnnNativeLibFiles()
-        val aarInspection = customOrtRuntimeAars.singleOrNull()?.let(::inspectOrtAar)
+        val aarInspection = customOrtAarInspection
         val failures = mutableListOf<String>()
         if (customOrtRuntimeAars.isEmpty()) {
             failures.add("missing custom ORT Android AAR under app/libs (expected onnxruntime*.aar)")
@@ -155,7 +168,15 @@ android {
     namespace = "com.navis.bkacs"
     compileSdk = 36
 
-    assetPacks += listOf(":modelassets")
+    if (usesInstallTimeAssetPack) {
+        assetPacks += listOf(":modelassets")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    flavorDimensions += "runtimeSurface"
 
     defaultConfig {
         applicationId = "com.navis.bkacs"
@@ -165,6 +186,25 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    productFlavors {
+        create("cpuCompat") {
+            dimension = "runtimeSurface"
+            buildConfigField("String", "RUNTIME_SURFACE", "\"cpuCompat\"")
+            buildConfigField("boolean", "QNN_RUNTIME_PACKAGED", "false")
+            ndk {
+                abiFilters += listOf("x86_64", "arm64-v8a")
+            }
+        }
+        create("qnnArm64") {
+            dimension = "runtimeSurface"
+            buildConfigField("String", "RUNTIME_SURFACE", "\"qnnArm64\"")
+            buildConfigField("boolean", "QNN_RUNTIME_PACKAGED", qnnRuntimePackaged.toString())
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
+        }
     }
 
     buildTypes {
@@ -204,10 +244,11 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.4")
     implementation("androidx.lifecycle:lifecycle-livedata:2.8.4")
+    add("cpuCompatImplementation", "com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
     if (customOrtRuntimeAars.isEmpty()) {
-        implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+        add("qnnArm64Implementation", "com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
     } else {
-        implementation(files(customOrtRuntimeAars.single()))
+        add("qnnArm64Implementation", files(customOrtRuntimeAars.single()))
     }
     implementation("com.microsoft.onnxruntime:onnxruntime-extensions-android:0.13.0")
     implementation("com.github.gkonovalov.android-vad:webrtc:2.0.10")
@@ -220,5 +261,6 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.11.1")
     testImplementation("androidx.test:core:1.5.0")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    androidTestImplementation("androidx.test:core:1.5.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }

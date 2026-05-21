@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import com.navis.bkacs.modelbundle.ModelBundleManifest;
 
 final class ModelBundleQnnCapability {
+    private static final String PRECOMPILED_QNN_ONNX = "precompiled_qnn_onnx";
+
     private ModelBundleQnnCapability() {
     }
 
@@ -30,6 +32,36 @@ final class ModelBundleQnnCapability {
                 && booleanValue(qnnReadiness, "fixed_shapes_ready", false);
     }
 
+    static boolean isZipformerEncoderQnnCandidate(ModelBundleManifest manifest) {
+        if (manifest == null) {
+            return false;
+        }
+        if (isAiHubComponentTargetRuntime(manifest, "encoder")) {
+            return true;
+        }
+        return "zipformer".equals(manifest.project)
+                && "qnn_u16u8".equals(manifest.modelVariant)
+                && isQuantizedFixedShape(manifest);
+    }
+
+    static boolean isVpcdModelQnnCandidate(ModelBundleManifest manifest) {
+        return isFixedShapeVpcdQnnCandidate(manifest) || isAiHubComponentTargetRuntime(manifest, "model");
+    }
+
+    private static boolean isAiHubComponentTargetRuntime(ModelBundleManifest manifest, String componentKey) {
+        JsonObject aiHub = manifest == null ? null : manifest.metadataObject("aihub");
+        if (aiHub == null) {
+            return false;
+        }
+        if (!PRECOMPILED_QNN_ONNX.equalsIgnoreCase(stringValue(aiHub, "target_runtime", ""))) {
+            return false;
+        }
+        JsonObject components = objectValue(aiHub, "components");
+        JsonObject component = objectValue(components, componentKey);
+        return component != null
+                && PRECOMPILED_QNN_ONNX.equalsIgnoreCase(stringValue(component, "target_runtime", ""));
+    }
+
     private static String stringValue(JsonObject object, String key, String defaultValue) {
         JsonElement value = object.get(key);
         return value == null || !value.isJsonPrimitive() ? defaultValue : value.getAsString();
@@ -38,5 +70,10 @@ final class ModelBundleQnnCapability {
     private static boolean booleanValue(JsonObject object, String key, boolean defaultValue) {
         JsonElement value = object.get(key);
         return value == null || !value.isJsonPrimitive() ? defaultValue : value.getAsBoolean();
+    }
+
+    private static JsonObject objectValue(JsonObject object, String key) {
+        JsonElement value = object == null ? null : object.get(key);
+        return value == null || !value.isJsonObject() ? null : value.getAsJsonObject();
     }
 }

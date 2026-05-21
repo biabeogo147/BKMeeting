@@ -2,6 +2,7 @@ package com.navis.bkacs.asr.storage;
 
 import com.google.gson.JsonObject;
 import com.navis.bkacs.asr.api.AsrConfig;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.modelbundle.ModelBundleManifest;
 import com.navis.bkacs.modelbundle.ModelBundlePaths;
 
@@ -66,6 +67,42 @@ public class ModelPathResolverJavaTest {
         Assert.assertEquals("/tmp/asr/zipformer/decoder.onnx", resolved.decoderPath);
         Assert.assertEquals("/tmp/asr/zipformer/joiner.onnx", resolved.joinerPath);
         Assert.assertEquals("/tmp/asr/zipformer/tokens.txt", resolved.tokensPath);
+        Assert.assertNull(resolved.encoderExternalDataPath);
+        Assert.assertNull(resolved.ioContractPath);
+    }
+
+    @Test
+    public void resolveModelPaths_preservesAiHubArtifactsAndIoContract() throws Exception {
+        AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
+                "zipformer/precompiled_qnn_onnx",
+                "models/asr/zipformer/precompiled_qnn_onnx",
+                "bundle_manifest.json",
+                "models/asr/zipformer/precompiled_qnn_onnx"
+        );
+        Map<String, String> artifactPaths = buildArtifactPaths();
+        artifactPaths.put("encoder_external_data", "/tmp/asr/zipformer/model.bin");
+        artifactPaths.put("io_contract", "/tmp/asr/zipformer/io_contract.json");
+        ModelBundlePaths bundlePaths = new ModelBundlePaths(
+                new File("runtime/asr/zipformer/precompiled_qnn_onnx"),
+                "/tmp/asr/zipformer/precompiled_qnn_onnx/bundle_manifest.json",
+                buildManifest(),
+                artifactPaths,
+                AiHubIoContract.fromJson("{"
+                        + "\"target_runtime\":\"precompiled_qnn_onnx\","
+                        + "\"inputs\":[{\"name\":\"x_lens\",\"dtype\":\"int32\",\"source_dtype\":\"int64\"}],"
+                        + "\"special_handling\":[\"truncate_64bit_io required\"]"
+                        + "}")
+        );
+
+        ModelPathResolver.ResolvedModelPaths resolved = new ModelPathResolver(
+                null,
+                config,
+                () -> bundlePaths
+        ).resolveModelPaths();
+
+        Assert.assertEquals("/tmp/asr/zipformer/model.bin", resolved.encoderExternalDataPath);
+        Assert.assertEquals("/tmp/asr/zipformer/io_contract.json", resolved.ioContractPath);
+        Assert.assertTrue(resolved.aiHubIoContract.requiresInt32Input("x_lens"));
     }
 
     private static ModelBundleManifest buildManifest() {

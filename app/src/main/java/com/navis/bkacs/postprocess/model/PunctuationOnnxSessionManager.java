@@ -8,6 +8,7 @@ import ai.onnxruntime.OrtSession;
 
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.storage.PunctuationModelPathResolver;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.runtime.ExecutionMode;
 import com.navis.bkacs.runtime.OrtSessionOptionsFactory;
 import com.navis.bkacs.runtime.PunctuationProviderAssignment;
@@ -19,6 +20,7 @@ public class PunctuationOnnxSessionManager {
     private OrtEnvironment environment;
     private OrtSession session;
     private final OrtSessionOptionsFactory sessionOptionsFactory;
+    private AiHubIoContract ioContract = AiHubIoContract.none();
     private RuntimeDiagnostics diagnostics = RuntimeDiagnostics.builder("punctuation").build();
 
     public PunctuationOnnxSessionManager() {
@@ -46,6 +48,7 @@ public class PunctuationOnnxSessionManager {
         if (environment == null) {
             environment = OrtEnvironment.getEnvironment();
         }
+        ioContract = paths == null ? AiHubIoContract.none() : paths.aiHubIoContract;
 
         RuntimeConfig activeRuntime = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
         String modelName = modelConfig == null ? null : modelConfig.modelName;
@@ -137,6 +140,10 @@ public class PunctuationOnnxSessionManager {
         return environment;
     }
 
+    public synchronized AiHubIoContract getIoContract() {
+        return ioContract == null ? AiHubIoContract.none() : ioContract;
+    }
+
     public synchronized RuntimeDiagnostics getDiagnostics() {
         return diagnostics;
     }
@@ -150,6 +157,7 @@ public class PunctuationOnnxSessionManager {
         } catch (Exception ignored) {
         }
         environment = null;
+        ioContract = AiHubIoContract.none();
     }
 
     private void closeSessionOnly() {

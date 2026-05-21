@@ -1,0 +1,118 @@
+package com.navis.bkacs.runtime;
+
+import android.os.SystemClock;
+import android.widget.Button;
+import android.widget.Spinner;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import com.navis.bkacs.MainActivity;
+import com.navis.bkacs.R;
+
+import org.junit.After;
+import org.junit.Assert;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+@RunWith(AndroidJUnit4.class)
+public class CpuCompatLaneSmokeTest {
+    private static final long DEFAULT_TIMEOUT_MS = 120_000L;
+
+    private ActivityScenario<MainActivity> scenario;
+
+    @After
+    public void tearDown() {
+        if (scenario != null) {
+            scenario.close();
+        }
+    }
+
+    @Test
+    public void cpuCompatBuild_autoDetectsCpuLane_andRunsSample() {
+        scenario = ActivityScenario.launch(MainActivity.class);
+
+        waitUntil("engine initialization", activity ->
+                "INITIALIZED".equals(text(activity, R.id.tv_state))
+        );
+
+        scenario.onActivity(activity -> {
+            Spinner asrSpinner = activity.findViewById(R.id.spinner_model);
+            Spinner punctuationSpinner = activity.findViewById(R.id.spinner_punctuation_model);
+            Button sampleButton = activity.findViewById(R.id.btn_test_sample);
+
+            Assert.assertEquals(2, asrSpinner.getAdapter().getCount());
+            Assert.assertEquals(2, punctuationSpinner.getAdapter().getCount());
+            Assert.assertEquals("zipformer/fp32", String.valueOf(asrSpinner.getSelectedItem()));
+            Assert.assertEquals(
+                    "vietnamese-punc-cap-denorm-v1 (vpcd balanced)",
+                    String.valueOf(punctuationSpinner.getSelectedItem())
+            );
+
+            String laneSummary = text(activity, R.id.tv_runtime_lane);
+            Assert.assertTrue(laneSummary, laneSummary.contains("CPU baseline"));
+            Assert.assertTrue(laneSummary, laneSummary.contains("ASR=zipformer/fp32"));
+            Assert.assertTrue(
+                    laneSummary,
+                    laneSummary.contains("Punc=vietnamese-punc-cap-denorm-v1 (vpcd balanced)")
+            );
+            Assert.assertTrue(laneSummary, laneSummary.contains("Mode=CPU_ONLY"));
+
+            Assert.assertTrue(text(activity, R.id.tv_last_error), text(activity, R.id.tv_last_error).trim().isEmpty());
+            Assert.assertTrue("sample button should be enabled after init", sampleButton.isEnabled());
+            sampleButton.performClick();
+        });
+
+        waitUntil("sample inference completion", activity -> {
+            String state = text(activity, R.id.tv_state);
+            String finalText = text(activity, R.id.tv_final).trim();
+            return "STOPPED".equals(state) && !finalText.isEmpty();
+        });
+
+        scenario.onActivity(activity -> {
+            String finalText = text(activity, R.id.tv_final).trim();
+            String lastError = text(activity, R.id.tv_last_error).trim();
+
+            Assert.assertFalse(finalText, finalText.startsWith("Model not ready"));
+            Assert.assertFalse(finalText, finalText.startsWith("Decode error:"));
+            Assert.assertFalse(finalText, finalText.isEmpty());
+            Assert.assertTrue(lastError, lastError.isEmpty());
+        });
+    }
+
+    private void waitUntil(String description, ActivityCondition condition) {
+        long deadline = SystemClock.elapsedRealtime() + DEFAULT_TIMEOUT_MS;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            final boolean[] matched = {false};
+            scenario.onActivity(activity -> matched[0] = condition.matches(activity));
+            if (matched[0]) {
+                return;
+            }
+            SystemClock.sleep(250L);
+        }
+
+        Assert.fail("Timed out waiting for " + description + ". Last UI snapshot: " + snapshot());
+    }
+
+    private String snapshot() {
+        final String[] snapshot = {""};
+        scenario.onActivity(activity -> snapshot[0] =
+                "state=" + text(activity, R.id.tv_state)
+                        + ", lane=" + text(activity, R.id.tv_runtime_lane)
+                        + ", final=" + text(activity, R.id.tv_final)
+                        + ", error=" + text(activity, R.id.tv_last_error)
+        );
+        return snapshot[0];
+    }
+
+    private static String text(MainActivity activity, int viewId) {
+        TextView textView = activity.findViewById(viewId);
+        CharSequence value = textView == null ? null : textView.getText();
+        return value == null ? "" : value.toString();
+    }
+
+    private interface ActivityCondition {
+        boolean matches(MainActivity activity);
+    }
+}

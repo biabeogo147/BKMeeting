@@ -35,8 +35,9 @@ Use instrumentation tests for:
 Build prerequisites:
 
 ```bash
-./gradlew :app:assembleDebug --no-daemon
-./gradlew :app:assembleDebugAndroidTest --no-daemon
+./gradlew :app:assembleCpuCompatDebug --no-daemon
+./gradlew :app:assembleCpuCompatDebugAndroidTest --no-daemon
+./gradlew :app:assembleQnnArm64Debug --no-daemon
 ```
 
 ### 3. Physical-device validation
@@ -139,6 +140,32 @@ adb -H 127.0.0.1 -P <ADB_PORT> shell am instrument -w -r ...
 ```
 
 Use the exact commands from `docs/qnn/playbook.md`.
+
+## Emulator-safe smoke baseline
+
+Use the `cpuCompat` surface for emulator and CPU-safe local sanity runs.
+
+Install:
+
+```bash
+adb install -r app/build/outputs/apk/cpuCompat/debug/app-cpuCompat-debug.apk
+adb install -r app/build/outputs/apk/androidTest/cpuCompat/debug/app-cpuCompat-debug-androidTest.apk
+```
+
+Run the maintained smoke test:
+
+```bash
+adb shell am instrument -w -r \
+  -e class com.navis.bkacs.runtime.CpuCompatLaneSmokeTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+What this covers:
+
+- app boots on emulator without the arm64-only custom ORT JNI crash
+- runtime detection classifies translated `arm64-v8a` on `x86_64` emulator as the CPU-safe lane
+- default lane selection is `zipformer/fp32` plus `vpcd_balanced`
+- `Test Sample` completes end-to-end on emulator
 
 ## Test policy notes
 

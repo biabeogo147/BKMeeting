@@ -1,5 +1,6 @@
 package com.navis.bkacs.asr.decoder;
 
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.modelbundle.ModelBundleManifest;
 
 import org.junit.Assert;
@@ -45,6 +46,27 @@ public class ZipformerEncoderInputPreparerTest {
         Assert.assertArrayEquals(features[1], prepared.encoderInput[0][1], 0.0001f);
         Assert.assertArrayEquals(features[2], prepared.encoderInput[0][2], 0.0001f);
         Assert.assertArrayEquals(new long[]{3L}, prepared.xLens);
+    }
+
+    @Test
+    public void prepare_precompiledIoContractDowncastsXLensToInt32TensorData() {
+        float[][] features = new float[][]{
+                new float[]{1.0f, 2.0f},
+                new float[]{3.0f, 4.0f},
+        };
+
+        ZipformerEncoderInputPreparer.PreparedEncoderInput prepared =
+                ZipformerEncoderInputPreparer.prepare(
+                        features,
+                        4,
+                        AiHubIoContract.fromJson("{"
+                                + "\"inputs\":[{\"name\":\"x_lens\",\"dtype\":\"int32\",\"source_dtype\":\"int64\"}]"
+                                + "}")
+                );
+
+        Assert.assertArrayEquals(new long[]{2L}, prepared.xLens);
+        Assert.assertTrue(prepared.xLensTensorData instanceof int[]);
+        Assert.assertArrayEquals(new int[]{2}, (int[]) prepared.xLensTensorData);
     }
 
     @Test

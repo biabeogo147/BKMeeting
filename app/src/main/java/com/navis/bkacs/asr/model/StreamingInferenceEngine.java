@@ -11,6 +11,7 @@ import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
 import com.navis.bkacs.asr.decoder.ZipformerEncoderInputPreparer;
 import com.navis.bkacs.asr.storage.ModelPathResolver;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -59,6 +60,9 @@ public class StreamingInferenceEngine {
             int fixedEncoderFrames = ZipformerEncoderInputPreparer.resolveFixedEncoderFrames(
                     modelPaths == null ? null : modelPaths.bundleManifest
             );
+            AiHubIoContract encoderIoContract = modelPaths == null
+                    ? AiHubIoContract.none()
+                    : modelPaths.aiHubIoContract;
             
             this.decoder = new BeamSearchTransducerDecoder(
                     OrtEnvironment.getEnvironment(),
@@ -67,7 +71,8 @@ public class StreamingInferenceEngine {
                     sessionManager.getJoinerSession(),
                     ioSpec,
                     BEAM_SIZE,
-                    fixedEncoderFrames
+                    fixedEncoderFrames,
+                    encoderIoContract
             );
 
             if (modelPaths == null || modelPaths.tokensPath == null || modelPaths.tokensPath.trim().isEmpty()) {

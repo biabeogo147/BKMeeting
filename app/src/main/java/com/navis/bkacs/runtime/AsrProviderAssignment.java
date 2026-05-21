@@ -44,7 +44,7 @@ public final class AsrProviderAssignment {
     ) {
         RuntimeConfig config = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
         ExecutionMode mode = config.executionMode;
-        boolean qnnCapable = isZipformerQnnModel(modelName) && ModelBundleQnnCapability.isQuantizedFixedShape(manifest);
+        boolean qnnCapable = ModelBundleQnnCapability.isZipformerEncoderQnnCandidate(manifest);
         if (!qnnCapable || mode == ExecutionMode.CPU_ONLY) {
             return cpuOnly(mode, modelName);
         }
@@ -86,7 +86,4 @@ public final class AsrProviderAssignment {
         );
     }
 
-    private static boolean isZipformerQnnModel(String modelName) {
-        return modelName != null && modelName.contains("zipformer/qnn_u16u8");
-    }
 }

@@ -7,6 +7,7 @@ import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 
 import com.navis.bkacs.asr.model.OnnxModelInspector;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,6 +32,7 @@ public class BeamSearchTransducerDecoder {
     private final OnnxModelInspector.ModelIoSpec ioSpec;
     private final int beamSize;
     private final int fixedEncoderFrames;
+    private final AiHubIoContract encoderIoContract;
     
     private float[][] encoderOutput; // [time][encoderDim]
     private int encoderOutputLen;
@@ -44,7 +46,8 @@ public class BeamSearchTransducerDecoder {
             OrtSession joinerSession,
             OnnxModelInspector.ModelIoSpec ioSpec,
             int beamSize,
-            int fixedEncoderFrames) throws OrtException {
+            int fixedEncoderFrames,
+            AiHubIoContract encoderIoContract) throws OrtException {
         this.environment = environment;
         this.encoderSession = encoderSession;
         this.decoderSession = decoderSession;
@@ -52,6 +55,7 @@ public class BeamSearchTransducerDecoder {
         this.ioSpec = ioSpec;
         this.beamSize = beamSize > 0 ? beamSize : BEAM_SIZE_DEFAULT;
         this.fixedEncoderFrames = fixedEncoderFrames;
+        this.encoderIoContract = encoderIoContract == null ? AiHubIoContract.none() : encoderIoContract;
         reset();
     }
     
@@ -66,10 +70,10 @@ public class BeamSearchTransducerDecoder {
         }
         
         ZipformerEncoderInputPreparer.PreparedEncoderInput preparedInput =
-                ZipformerEncoderInputPreparer.prepare(features, fixedEncoderFrames);
+                ZipformerEncoderInputPreparer.prepare(features, fixedEncoderFrames, encoderIoContract);
 
         OnnxTensor xTensor = OnnxTensor.createTensor(environment, preparedInput.encoderInput);
-        OnnxTensor xLensTensor = OnnxTensor.createTensor(environment, preparedInput.xLens);
+        OnnxTensor xLensTensor = createTensor(environment, preparedInput.xLensTensorData);
         
         // Run encoder
         Map<String, OnnxTensor> encoderInputs = new HashMap<>();
@@ -277,6 +281,16 @@ public class BeamSearchTransducerDecoder {
         
         // Keep top beams
         return allBeams.subList(0, Math.min(keepSize, allBeams.size()));
+    }
+
+    private static OnnxTensor createTensor(OrtEnvironment environment, Object value) throws OrtException {
+        if (value instanceof int[]) {
+            return OnnxTensor.createTensor(environment, (int[]) value);
+        }
+        if (value instanceof long[]) {
+            return OnnxTensor.createTensor(environment, (long[]) value);
+        }
+        throw new IllegalArgumentException("Unsupported encoder tensor input type: " + (value == null ? "null" : value.getClass()));
     }
     
     /**

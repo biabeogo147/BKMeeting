@@ -2,6 +2,7 @@ package com.navis.bkacs.postprocess.storage;
 
 import android.content.Context;
 
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.modelbundle.ModelBundleAssetResolver;
 import com.navis.bkacs.modelbundle.ModelBundleConfig;
 import com.navis.bkacs.modelbundle.ModelBundleManifest;
@@ -59,6 +60,9 @@ public class PunctuationModelPathResolver {
         public final String tokenizerDecodePath;
         public final String tokenizerToModelIdMapPath;
         public final String modelToTokenizerIdMapPath;
+        public final String modelExternalDataPath;
+        public final String ioContractPath;
+        public final AiHubIoContract aiHubIoContract;
 
         public ResolvedModelPaths(
                 String bundleManifestPath,
@@ -69,6 +73,32 @@ public class PunctuationModelPathResolver {
                 String tokenizerToModelIdMapPath,
                 String modelToTokenizerIdMapPath
         ) {
+            this(
+                    bundleManifestPath,
+                    bundleManifest,
+                    modelPath,
+                    tokenizerEncodePath,
+                    tokenizerDecodePath,
+                    tokenizerToModelIdMapPath,
+                    modelToTokenizerIdMapPath,
+                    null,
+                    null,
+                    AiHubIoContract.none()
+            );
+        }
+
+        public ResolvedModelPaths(
+                String bundleManifestPath,
+                ModelBundleManifest bundleManifest,
+                String modelPath,
+                String tokenizerEncodePath,
+                String tokenizerDecodePath,
+                String tokenizerToModelIdMapPath,
+                String modelToTokenizerIdMapPath,
+                String modelExternalDataPath,
+                String ioContractPath,
+                AiHubIoContract aiHubIoContract
+        ) {
             this.bundleManifestPath = bundleManifestPath;
             this.bundleManifest = bundleManifest;
             this.modelPath = modelPath;
@@ -76,6 +106,9 @@ public class PunctuationModelPathResolver {
             this.tokenizerDecodePath = tokenizerDecodePath;
             this.tokenizerToModelIdMapPath = tokenizerToModelIdMapPath;
             this.modelToTokenizerIdMapPath = modelToTokenizerIdMapPath;
+            this.modelExternalDataPath = modelExternalDataPath;
+            this.ioContractPath = ioContractPath;
+            this.aiHubIoContract = aiHubIoContract == null ? AiHubIoContract.none() : aiHubIoContract;
         }
 
         static ResolvedModelPaths fromBundlePaths(ModelBundlePaths bundlePaths) {
@@ -90,7 +123,10 @@ public class PunctuationModelPathResolver {
                     bundlePaths.requireArtifactPath("tokenizer_encode"),
                     bundlePaths.requireArtifactPath("tokenizer_decode"),
                     bundlePaths.requireArtifactPath("tokenizer_to_model_id_map"),
-                    bundlePaths.requireArtifactPath("model_to_tokenizer_id_map")
+                    bundlePaths.requireArtifactPath("model_to_tokenizer_id_map"),
+                    bundlePaths.findArtifactPath("model_external_data"),
+                    bundlePaths.findArtifactPath("io_contract"),
+                    bundlePaths.aiHubIoContract
             );
         }
     }

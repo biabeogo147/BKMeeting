@@ -1,5 +1,7 @@
 package com.navis.bkacs.asr.catalog;
 
+import com.navis.bkacs.runtime.RuntimeTargetProfile;
+
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -10,9 +12,27 @@ public class AsrModelCatalogTest {
     public void all_containsOnlyZipformerBundleBackedOptions() {
         List<AsrModelCatalog.ModelOption> options = AsrModelCatalog.all();
 
+        Assert.assertEquals(3, options.size());
+        assertOption(options.get(0), "zipformer/fp32", "models/asr/zipformer/fp32");
+        assertOption(options.get(1), "zipformer/qnn_u16u8", "models/asr/zipformer/qnn_u16u8");
+        assertOption(options.get(2), "zipformer/precompiled_qnn_onnx", "models/asr/zipformer/precompiled_qnn_onnx");
+    }
+
+    @Test
+    public void forTarget_hidesPrecompiledLaneOnEmulator() {
+        List<AsrModelCatalog.ModelOption> options = AsrModelCatalog.forTarget(RuntimeTargetProfile.EMULATOR_TRANSLATED_ARM64);
+
         Assert.assertEquals(2, options.size());
         assertOption(options.get(0), "zipformer/fp32", "models/asr/zipformer/fp32");
         assertOption(options.get(1), "zipformer/qnn_u16u8", "models/asr/zipformer/qnn_u16u8");
+    }
+
+    @Test
+    public void require_returnsNamedOption() {
+        Assert.assertEquals(
+                "models/asr/zipformer/precompiled_qnn_onnx",
+                AsrModelCatalog.require("zipformer/precompiled_qnn_onnx").config.assetsBundleDir
+        );
     }
 
     private static void assertOption(AsrModelCatalog.ModelOption option, String name, String namespace) {

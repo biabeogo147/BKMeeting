@@ -1,6 +1,7 @@
 package com.navis.bkacs.postprocess.storage;
 
 import com.google.gson.JsonObject;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.modelbundle.ModelBundleManifest;
 import com.navis.bkacs.modelbundle.ModelBundlePaths;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
@@ -41,6 +42,40 @@ public class PunctuationModelPathResolverTest {
         Assert.assertEquals("/tmp/punctuation/tokenizer.decode.onnx", resolved.tokenizerDecodePath);
         Assert.assertEquals("/tmp/punctuation/tokenizer.to_model_id_map.json", resolved.tokenizerToModelIdMapPath);
         Assert.assertEquals("/tmp/punctuation/tokenizer.from_model_id_map.json", resolved.modelToTokenizerIdMapPath);
+        Assert.assertNull(resolved.modelExternalDataPath);
+        Assert.assertNull(resolved.ioContractPath);
+    }
+
+    @Test
+    public void resolveModelPaths_preservesAiHubModelExternalDataAndIoContract() throws Exception {
+        Map<String, String> artifactPaths = buildArtifactPaths();
+        artifactPaths.put("model_external_data", "/tmp/punctuation/model.bin");
+        artifactPaths.put("io_contract", "/tmp/punctuation/io_contract.json");
+        ModelBundlePaths bundlePaths = new ModelBundlePaths(
+                new File("runtime/punctuation/vpcd/precompiled_qnn_onnx"),
+                "/tmp/punctuation/precompiled_qnn_onnx/bundle_manifest.json",
+                buildManifest(),
+                artifactPaths,
+                AiHubIoContract.fromJson("{"
+                        + "\"target_runtime\":\"precompiled_qnn_onnx\","
+                        + "\"inputs\":[{\"name\":\"input_ids\",\"dtype\":\"int32\",\"source_dtype\":\"int64\"}],"
+                        + "\"special_handling\":[\"truncate_64bit_io required\"]"
+                        + "}")
+        );
+
+        PunctuationModelPathResolver.ResolvedModelPaths resolved = new PunctuationModelPathResolver(
+                new PostProcessConfig.ModelConfig(
+                        "tourmii/vietnamese-punc-cap-denorm-v1",
+                        "models/punctuation/vpcd/precompiled_qnn_onnx",
+                        "bundle_manifest.json",
+                        "models/punctuation/vpcd/precompiled_qnn_onnx"
+                ),
+                () -> bundlePaths
+        ).resolveModelPaths();
+
+        Assert.assertEquals("/tmp/punctuation/model.bin", resolved.modelExternalDataPath);
+        Assert.assertEquals("/tmp/punctuation/io_contract.json", resolved.ioContractPath);
+        Assert.assertTrue(resolved.aiHubIoContract.requiresInt32Input("input_ids"));
     }
 
     private static ModelBundleManifest buildManifest() {

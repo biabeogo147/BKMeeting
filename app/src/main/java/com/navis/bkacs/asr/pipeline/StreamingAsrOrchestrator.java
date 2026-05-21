@@ -21,6 +21,7 @@ import com.navis.bkacs.asr.vad.WebRtcVadProcessor;
 import com.navis.bkacs.asr.storage.ModelPathResolver;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.runtime.PunctuationRuntime;
+import com.navis.bkacs.runtime.OrtRuntimeAvailabilityChecker;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -47,6 +48,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private PunctuationRuntime punctuationRuntime;
     private ModelPathResolver modelPathResolver;
     private final OnnxSessionManager sessionManager = new OnnxSessionManager();
+    private final OrtRuntimeAvailabilityChecker ortRuntimeAvailabilityChecker = new OrtRuntimeAvailabilityChecker();
 
     private ExecutorService pipelineExecutor;
     private Queue<AudioFrame> queue;
@@ -65,8 +67,25 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         this.vad = new WebRtcVadProcessor(config.asr.vad);
         this.segmentAssembler = new SegmentAssembler();
         this.modelPathResolver = new ModelPathResolver(appContext, config.asr.model);
-        this.punctuationRuntime = new PunctuationRuntime(appContext, config.postProcess);
         this.queue = new ArrayDeque<>(config.asr.inference.maxBufferedChunks);
+
+        OrtRuntimeAvailabilityChecker.Availability ortAvailability = ortRuntimeAvailabilityChecker.check();
+        Log.i(TAG, "ORT_RUNTIME available=" + ortAvailability.available + " reason=" + ortAvailability.reason);
+        if (!ortAvailability.available) {
+            this.punctuationRuntime = null;
+            emit(new RecognitionEvent.Error("ORT_RUNTIME_UNAVAILABLE", ortAvailability.reason, null));
+            try {
+                this.inference = new StreamingInferenceEngine(config.asr.inference, config.asr.model, null, false, sessionManager);
+            } catch (Exception e) {
+                this.inference = null;
+                Log.e(TAG, "Failed to create inference engine after ORT availability failure", e);
+            }
+            startPipelineWorker();
+            emit(new RecognitionEvent.StateChanged(RecognizerState.INITIALIZED));
+            return;
+        }
+
+        this.punctuationRuntime = new PunctuationRuntime(appContext, config.postProcess);
 
         try {
             ModelPathResolver.ResolvedModelPaths paths = modelPathResolver.resolveModelPaths();

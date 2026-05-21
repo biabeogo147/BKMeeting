@@ -75,6 +75,20 @@ public class AsrProviderAssignmentTest {
     }
 
     @Test
+    public void autoAssignsPrecompiledZipformerEncoderToQnnHtp() {
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                "zipformer/precompiled_qnn_onnx",
+                precompiledZipformerManifest(),
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.QNN_HTP, assignment.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
+        Assert.assertFalse(assignment.strictQnn);
+    }
+
+    @Test
     public void strictProbeKeepsQnnProvidersAndForcesStrictFallbackDisabled() {
         AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
                 "zipformer/qnn_u16u8",
@@ -116,6 +130,20 @@ public class AsrProviderAssignmentTest {
                 + "\"runtime_kind\":\"rnnt_greedy\","
                 + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\"},"
                 + "\"metadata\":{}"
+                + "}");
+    }
+
+    private static ModelBundleManifest precompiledZipformerManifest() {
+        return manifest("{"
+                + "\"bundle_version\":1,"
+                + "\"project\":\"zipformer\","
+                + "\"model_family\":\"zipformer-rnnt\","
+                + "\"model_name\":\"zipformer/precompiled_qnn_onnx\","
+                + "\"model_variant\":\"precompiled_qnn_onnx\","
+                + "\"asset_namespace\":\"models/asr/zipformer/precompiled_qnn_onnx\","
+                + "\"runtime_kind\":\"onnx\","
+                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\",\"encoder_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
+                + "\"metadata\":{\"aihub\":{\"target_runtime\":\"precompiled_qnn_onnx\",\"components\":{\"encoder\":{\"target_runtime\":\"precompiled_qnn_onnx\"},\"decoder\":{\"target_runtime\":\"cpu_onnx\"},\"joiner\":{\"target_runtime\":\"cpu_onnx\"}}}}"
                 + "}");
     }
 

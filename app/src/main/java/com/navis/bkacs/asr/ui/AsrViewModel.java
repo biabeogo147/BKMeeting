@@ -17,6 +17,10 @@ import com.navis.bkacs.asr.catalog.AsrModelCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
+import com.navis.bkacs.runtime.DefaultLaneSelector;
+import com.navis.bkacs.runtime.RuntimeLaneDecision;
+import com.navis.bkacs.runtime.RuntimeTargetProfile;
+import com.navis.bkacs.runtime.RuntimeEnvironmentDetector;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -33,6 +37,8 @@ public class AsrViewModel extends AndroidViewModel {
     private final RecognitionSessionConfig baseConfig;
     private final List<AsrModelCatalog.ModelOption> asrModelOptions;
     private final List<PunctuationModelCatalog.ModelOption> punctuationModelOptions;
+    private final RuntimeTargetProfile runtimeTargetProfile;
+    private final RuntimeLaneDecision defaultLaneDecision;
 
     private AsrModelCatalog.ModelOption selectedAsrModel;
     private PunctuationModelCatalog.ModelOption selectedPunctuationModel;
@@ -42,10 +48,12 @@ public class AsrViewModel extends AndroidViewModel {
         this.engine = AsrEngineFactory.create(application);
         this.engine.setListener(this::reduce);
         this.baseConfig = AsrConfigLoader.loadFromAssets(application, "asr_config.json", new RecognitionSessionConfig());
-        this.asrModelOptions = AsrModelCatalog.all();
-        this.punctuationModelOptions = PunctuationModelCatalog.all();
-        this.selectedAsrModel = asrModelOptions.isEmpty() ? null : asrModelOptions.get(0);
-        this.selectedPunctuationModel = punctuationModelOptions.isEmpty() ? null : punctuationModelOptions.get(0);
+        this.runtimeTargetProfile = new RuntimeEnvironmentDetector().detect();
+        this.defaultLaneDecision = DefaultLaneSelector.select(runtimeTargetProfile);
+        this.asrModelOptions = AsrModelCatalog.forTarget(runtimeTargetProfile);
+        this.punctuationModelOptions = PunctuationModelCatalog.forTarget(runtimeTargetProfile);
+        this.selectedAsrModel = resolveInitialAsrModel();
+        this.selectedPunctuationModel = resolveInitialPunctuationModel();
         publishSelectionState(false, false, false, null);
         initializeEngine(false);
     }
@@ -112,6 +120,8 @@ public class AsrViewModel extends AndroidViewModel {
                 current.isInitializing,
                 current.isSwitchingModel,
                 true,
+                current.runtimeTargetProfile,
+                current.runtimeLaneSummary,
                 null
         ));
         engineExecutor.execute(() -> engine.runSample(SAMPLE_ASSET_PATH));
@@ -139,6 +149,8 @@ public class AsrViewModel extends AndroidViewModel {
                 true,
                 isSwitchingModel,
                 current.isRunningSampleTest,
+                current.runtimeTargetProfile,
+                buildLaneSummary(),
                 null
         ));
         RecognitionSessionConfig sessionConfig = buildSessionConfig();
@@ -159,7 +171,8 @@ public class AsrViewModel extends AndroidViewModel {
         PostProcessConfig postProcessConfig = new PostProcessConfig(
                 baseConfig.postProcess.enabled,
                 baseConfig.postProcess.windowTokenCount,
-                postModelConfig
+                postModelConfig,
+                defaultLaneDecision.runtimeConfig
         );
 
         return new RecognitionSessionConfig(
@@ -169,7 +182,8 @@ public class AsrViewModel extends AndroidViewModel {
                         baseConfig.asr.pipeline,
                         baseConfig.asr.vad,
                         baseConfig.asr.inference,
-                        selectedAsrModel != null ? selectedAsrModel.config : baseConfig.asr.model
+                        selectedAsrModel != null ? selectedAsrModel.config : baseConfig.asr.model,
+                        defaultLaneDecision.runtimeConfig
                 ),
                 postProcessConfig
         );
@@ -190,6 +204,8 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     current.isRunningSampleTest,
+                    current.runtimeTargetProfile,
+                    current.runtimeLaneSummary,
                     null
             ));
             return;
@@ -207,6 +223,8 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     false,
+                    current.runtimeTargetProfile,
+                    current.runtimeLaneSummary,
                     null
             ));
             return;
@@ -224,6 +242,8 @@ public class AsrViewModel extends AndroidViewModel {
                     state == RecognizerState.INITIALIZED ? false : current.isInitializing,
                     state == RecognizerState.INITIALIZED ? false : current.isSwitchingModel,
                     state == RecognizerState.STOPPED ? false : current.isRunningSampleTest,
+                    current.runtimeTargetProfile,
+                    current.runtimeLaneSummary,
                     current.lastError
             ));
             return;
@@ -242,6 +262,8 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     false,
+                    current.runtimeTargetProfile,
+                    current.runtimeLaneSummary,
                     message
             ));
             emitEffect(message);
@@ -259,6 +281,8 @@ public class AsrViewModel extends AndroidViewModel {
                 isInitializing,
                 isSwitchingModel,
                 isRunningSampleTest,
+                runtimeTargetProfile.label,
+                buildLaneSummary(),
                 lastError
         ));
     }
@@ -278,6 +302,53 @@ public class AsrViewModel extends AndroidViewModel {
 
     private String getSelectedPunctuationModelName() {
         return selectedPunctuationModel == null ? "" : selectedPunctuationModel.displayName;
+    }
+
+    private AsrModelCatalog.ModelOption resolveInitialAsrModel() {
+        AsrModelCatalog.ModelOption preferred = findAsrModelOption(defaultLaneDecision.asrModelName);
+        if (preferred != null) {
+            return preferred;
+        }
+        return asrModelOptions.isEmpty() ? null : asrModelOptions.get(0);
+    }
+
+    private PunctuationModelCatalog.ModelOption resolveInitialPunctuationModel() {
+        PunctuationModelCatalog.ModelOption preferred = findPunctuationOption(defaultLaneDecision.punctuationNamespace);
+        if (preferred != null) {
+            return preferred;
+        }
+        return punctuationModelOptions.isEmpty() ? null : punctuationModelOptions.get(0);
+    }
+
+    private AsrModelCatalog.ModelOption findAsrModelOption(String modelName) {
+        if (modelName == null) {
+            return null;
+        }
+        for (AsrModelCatalog.ModelOption option : asrModelOptions) {
+            if (option.name.equals(modelName)) {
+                return option;
+            }
+        }
+        return null;
+    }
+
+    private PunctuationModelCatalog.ModelOption findPunctuationOption(String namespace) {
+        if (namespace == null) {
+            return null;
+        }
+        for (PunctuationModelCatalog.ModelOption option : punctuationModelOptions) {
+            if (option.config.assetsBundleDir.equals(namespace)) {
+                return option;
+            }
+        }
+        return null;
+    }
+
+    private String buildLaneSummary() {
+        return defaultLaneDecision.summary
+                + " | ASR=" + getSelectedAsrModelName()
+                + " | Punc=" + getSelectedPunctuationModelName()
+                + " | Mode=" + defaultLaneDecision.runtimeConfig.executionMode.name();
     }
 
     private interface StateTransformer {

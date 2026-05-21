@@ -9,6 +9,7 @@ public final class ModelBundlePaths {
     public final File localBundleDir;
     public final String manifestPath;
     public final ModelBundleManifest manifest;
+    public final AiHubIoContract aiHubIoContract;
     private final Map<String, String> artifactPaths;
 
     public ModelBundlePaths(
@@ -17,9 +18,20 @@ public final class ModelBundlePaths {
             ModelBundleManifest manifest,
             Map<String, String> artifactPaths
     ) {
+        this(localBundleDir, manifestPath, manifest, artifactPaths, AiHubIoContract.none());
+    }
+
+    public ModelBundlePaths(
+            File localBundleDir,
+            String manifestPath,
+            ModelBundleManifest manifest,
+            Map<String, String> artifactPaths,
+            AiHubIoContract aiHubIoContract
+    ) {
         this.localBundleDir = localBundleDir;
         this.manifestPath = manifestPath;
         this.manifest = manifest;
+        this.aiHubIoContract = aiHubIoContract == null ? AiHubIoContract.none() : aiHubIoContract;
         this.artifactPaths = Collections.unmodifiableMap(new LinkedHashMap<>(artifactPaths));
     }
 

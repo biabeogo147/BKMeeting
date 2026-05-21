@@ -14,10 +14,12 @@ The current target slice is:
 
 - ASR
   - `models/asr/zipformer/qnn_u16u8`
+  - `models/asr/zipformer/precompiled_qnn_onnx`
   - first QNN target: encoder
   - CPU in the first slice: decoder and joiner
 - punctuation
   - `models/punctuation/vpcd/qnn_fixed_1024x128`
+  - `models/punctuation/vpcd/precompiled_qnn_onnx`
   - first QNN target: `model.mobile.onnx`
   - CPU in the first slice: tokenizer encode and decode graphs
 
@@ -25,6 +27,16 @@ The CPU baselines remain:
 
 - `models/asr/zipformer/fp32`
 - `models/punctuation/vpcd/vpcd_balanced`
+
+For local sanity and emulator work, keep these packaging surfaces separate:
+
+- `cpuCompat`
+  - emulator-safe
+  - CPU-safe local sanity path
+  - translated `arm64-v8a` on `x86_64` emulator must still stay on this lane
+- `qnnArm64`
+  - physical Snapdragon path only
+  - custom QNN-enabled ORT runtime plus staged QAIRT native libraries
 
 ## What "NPU-ready" means in this repo
 
@@ -48,6 +60,7 @@ Quantized alone is not enough.
 - fixed-shape candidate preparation
 - bundle verification
 - QNN preflight verification
+- AI Hub Android-bundle synthesis from retained deployment packages
 - Android bundle sync handoff
 
 ### `BKMeeting` owns
@@ -102,7 +115,7 @@ Run these commands from the sibling `python-model-test/` repo.
 VPCD:
 
 ```bash
-python -m export.model_bundle \
+python -m tools.bundle_export \
   --project vpcd \
   --model-dir assets/vietnamese-punc-cap-denorm-v1 \
   --output-dir build/model_bundle/vpcd/vpcd_balanced \
@@ -113,7 +126,7 @@ python -m export.model_bundle \
 Zipformer FP32:
 
 ```bash
-python -m export.model_bundle \
+python -m tools.bundle_export \
   --project zipformer \
   --model-dir assets/zipformer \
   --output-dir build/model_bundle/zipformer/fp32 \
@@ -188,6 +201,33 @@ Use `verify.model_bundle` for:
 
 For the quantized Zipformer candidate, exact FP32 transcript parity is not required. The candidate must still be runnable, avoid `Decode error:`, and remain usable enough for device validation and benchmark work.
 
+### A7. Materialize AI Hub precompiled Android bundles
+
+If Step 5 deployment packages already exist, build the Android-ready precompiled lane without reopening AI Hub:
+
+```bash
+python -m aihub.android_bundle \
+  --project all \
+  --run-label 20260519-6pm \
+  --repo-root . \
+  --device-name "Samsung Galaxy S24 (Family)" \
+  --qairt-version 2.46.0 \
+  --overwrite
+```
+
+Expected outputs:
+
+- `build/aihub/android_bundle/zipformer/20260519-6pm`
+- `build/aihub/android_bundle/vpcd/20260519-6pm`
+
+Each synthesized bundle keeps the stable Android-facing artifact roles, plus:
+
+- compiled ONNX file in the expected role
+- adjacent `model.bin`
+- `io_contract.json`
+
+This is the Phase 6 handoff boundary. It does not by itself prove QNN HTP execution on device.
+
 ## Phase B: Sync verified bundles into `BKMeeting`
 
 Run these commands from `python-model-test/`.
@@ -228,6 +268,28 @@ Zipformer QNN candidate:
 python -m tools.sync_android_bundle \
   --project zipformer \
   --variant qnn_u16u8 \
+  --bkmeeting-root ../BKMeeting \
+  --overwrite
+```
+
+Zipformer precompiled AI Hub lane:
+
+```bash
+python -m tools.sync_android_bundle \
+  --project zipformer \
+  --variant precompiled_qnn_onnx \
+  --source-bundle build/aihub/android_bundle/zipformer/20260519-6pm \
+  --bkmeeting-root ../BKMeeting \
+  --overwrite
+```
+
+VPCD precompiled AI Hub lane:
+
+```bash
+python -m tools.sync_android_bundle \
+  --project vpcd \
+  --variant precompiled_qnn_onnx \
+  --source-bundle build/aihub/android_bundle/vpcd/20260519-6pm \
   --bkmeeting-root ../BKMeeting \
   --overwrite
 ```
@@ -310,9 +372,10 @@ This matches the vendored ORT QNN test pattern on non-Windows targets and avoids
 ```powershell
 .\gradlew.bat :app:printQnnRuntimePackageStatus --no-daemon
 .\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon
-.\gradlew.bat :app:testDebugUnitTest --no-daemon
-.\gradlew.bat :app:assembleDebug --no-daemon
-.\gradlew.bat :app:assembleDebugAndroidTest --no-daemon
+.\gradlew.bat :app:testCpuCompatDebugUnitTest --no-daemon
+.\gradlew.bat :app:assembleCpuCompatDebug --no-daemon
+.\gradlew.bat :app:assembleCpuCompatDebugAndroidTest --no-daemon
+.\gradlew.bat :app:assembleQnnArm64Debug --no-daemon
 ```
 
 Do not spend cloud-device time until `verifyQnnRuntimePackageInputs` passes.
@@ -324,6 +387,24 @@ Success conditions for readiness:
 - embedded JNI libs are present inside the AAR
 - native QNN library count is greater than zero
 - local baseline build and test tasks pass
+- precompiled AI Hub bundles still package `model.bin` beside the compiled ONNX file
+- Android runtime can resolve `io_contract.json` from the staged local bundle
+
+Before opening QDC, also keep the emulator smoke baseline green:
+
+```bash
+adb install -r app/build/outputs/apk/cpuCompat/debug/app-cpuCompat-debug.apk
+adb install -r app/build/outputs/apk/androidTest/cpuCompat/debug/app-cpuCompat-debug-androidTest.apk
+adb shell am instrument -w -r \
+  -e class com.navis.bkacs.runtime.CpuCompatLaneSmokeTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+This confirms:
+
+- emulator path uses the maintained `cpuCompat` surface
+- translated `arm64-v8a` is not misclassified as a QNN lane
+- `Test Sample` runs end-to-end on emulator before Snapdragon-only work begins
 
 ## Phase E: Validate on a Snapdragon device
 
@@ -463,6 +544,7 @@ Do not claim Qualcomm NPU support is complete until all of these are recorded:
 
 - strict ASR QNN HTP result on a real Snapdragon target
 - strict VPCD QNN HTP result on a real Snapdragon target
+- precompiled AI Hub lanes are integrated locally but still marked as staged unless the strict-device proof exists
 - fallback still works when QNN is unavailable
 - diagnostics clearly distinguish CPU vs QNN selection
 - benchmark data supports the production decision

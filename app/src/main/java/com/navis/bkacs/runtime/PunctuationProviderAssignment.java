@@ -40,7 +40,7 @@ public final class PunctuationProviderAssignment {
     ) {
         RuntimeConfig config = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
         ExecutionMode mode = config.executionMode;
-        boolean qnnCapable = ModelBundleQnnCapability.isFixedShapeVpcdQnnCandidate(manifest);
+        boolean qnnCapable = ModelBundleQnnCapability.isVpcdModelQnnCandidate(manifest);
         if (!qnnCapable || mode == ExecutionMode.CPU_ONLY) {
             return cpuOnly(mode, modelName);
         }

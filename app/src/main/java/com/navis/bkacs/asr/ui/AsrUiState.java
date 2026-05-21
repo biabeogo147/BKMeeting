@@ -16,6 +16,8 @@ public class AsrUiState {
     public final boolean isInitializing;
     public final boolean isSwitchingModel;
     public final boolean isRunningSampleTest;
+    public final String runtimeTargetProfile;
+    public final String runtimeLaneSummary;
     public final String lastError;
 
     public AsrUiState() {
@@ -29,6 +31,8 @@ public class AsrUiState {
                 false,
                 false,
                 false,
+                "",
+                "",
                 null
         );
     }
@@ -45,6 +49,36 @@ public class AsrUiState {
             boolean isRunningSampleTest,
             String lastError
     ) {
+        this(
+                state,
+                realtimeText,
+                finalText,
+                tokens,
+                selectedAsrModelName,
+                selectedPunctuationModelName,
+                isInitializing,
+                isSwitchingModel,
+                isRunningSampleTest,
+                "",
+                "",
+                lastError
+        );
+    }
+
+    public AsrUiState(
+            RecognizerState state,
+            String realtimeText,
+            String finalText,
+            List<TokenTimestamp> tokens,
+            String selectedAsrModelName,
+            String selectedPunctuationModelName,
+            boolean isInitializing,
+            boolean isSwitchingModel,
+            boolean isRunningSampleTest,
+            String runtimeTargetProfile,
+            String runtimeLaneSummary,
+            String lastError
+    ) {
         this.state = state;
         this.realtimeText = realtimeText;
         this.finalText = finalText;
@@ -54,6 +88,8 @@ public class AsrUiState {
         this.isInitializing = isInitializing;
         this.isSwitchingModel = isSwitchingModel;
         this.isRunningSampleTest = isRunningSampleTest;
+        this.runtimeTargetProfile = runtimeTargetProfile == null ? "" : runtimeTargetProfile;
+        this.runtimeLaneSummary = runtimeLaneSummary == null ? "" : runtimeLaneSummary;
         this.lastError = lastError;
     }
 }

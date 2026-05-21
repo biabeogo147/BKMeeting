@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 
 import com.navis.bkacs.asr.model.DecodedTokensResult;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.tokenizer.PunctuationTokenizer;
 
@@ -26,25 +27,34 @@ public class PunctuationInferenceEngine {
     private final SessionRunner sessionRunner;
     private final PunctuationTokenizer tokenizer;
     private final SessionBinding sessionBinding;
+    private final AiHubIoContract aiHubIoContract;
     private final int maxSourceLength;
     private final int maxDecodeLength;
 
     public PunctuationInferenceEngine(PostProcessConfig config,
                                       PunctuationOnnxSessionManager sessionManager,
                                       PunctuationTokenizer tokenizer) throws Exception {
-        this(config, new OrtSessionRunner(sessionManager), tokenizer, DEFAULT_MAX_DECODE_LENGTH);
+        this(
+                config,
+                new OrtSessionRunner(sessionManager),
+                tokenizer,
+                sessionManager == null ? AiHubIoContract.none() : sessionManager.getIoContract(),
+                DEFAULT_MAX_DECODE_LENGTH
+        );
     }
 
     PunctuationInferenceEngine(PostProcessConfig config,
                                SessionRunner sessionRunner,
                                PunctuationTokenizer tokenizer,
+                               AiHubIoContract aiHubIoContract,
                                int maxDecodeLength) throws Exception {
         this.config = config == null ? new PostProcessConfig() : config;
         this.sessionRunner = sessionRunner;
         this.tokenizer = tokenizer;
+        this.aiHubIoContract = aiHubIoContract == null ? AiHubIoContract.none() : aiHubIoContract;
         SessionBinding binding;
         try {
-            binding = SessionBinding.tryCreate(sessionRunner.getInputInfo());
+            binding = SessionBinding.tryCreate(sessionRunner.getInputInfo(), this.aiHubIoContract);
         } catch (Exception e) {
             binding = null;
         }
@@ -202,7 +212,7 @@ public class PunctuationInferenceEngine {
 
     interface SessionRunner {
         Map<String, NodeInfo> getInputInfo() throws Exception;
-        Object run(Map<String, long[][]> inputs) throws Exception;
+        Object run(Map<String, Object> inputs) throws Exception;
     }
 
     private static final class OrtSessionRunner implements SessionRunner {
@@ -218,13 +228,13 @@ public class PunctuationInferenceEngine {
         }
 
         @Override
-        public Object run(Map<String, long[][]> inputs) throws Exception {
+        public Object run(Map<String, Object> inputs) throws Exception {
             OrtSession session = sessionManager.getSession();
             List<OnnxTensor> tensors = new ArrayList<>();
             Map<String, OnnxTensor> runtimeInputs = new LinkedHashMap<>();
             try {
-                for (Map.Entry<String, long[][]> entry : inputs.entrySet()) {
-                    OnnxTensor tensor = OnnxTensor.createTensor(sessionManager.getEnvironment(), entry.getValue());
+                for (Map.Entry<String, Object> entry : inputs.entrySet()) {
+                    OnnxTensor tensor = createTensor(sessionManager.getEnvironment(), entry.getValue());
                     tensors.add(tensor);
                     runtimeInputs.put(entry.getKey(), tensor);
                 }
@@ -237,6 +247,16 @@ public class PunctuationInferenceEngine {
                 }
             }
         }
+
+        private static OnnxTensor createTensor(ai.onnxruntime.OrtEnvironment environment, Object value) throws Exception {
+            if (value instanceof int[][]) {
+                return OnnxTensor.createTensor(environment, (int[][]) value);
+            }
+            if (value instanceof long[][]) {
+                return OnnxTensor.createTensor(environment, (long[][]) value);
+            }
+            throw new IllegalArgumentException("Unsupported punctuation tensor input type: " + (value == null ? "null" : value.getClass()));
+        }
     }
 
     static final class SessionBinding {
@@ -246,22 +266,25 @@ public class PunctuationInferenceEngine {
         private final String decoderAttentionMaskName;
         private final int fixedInputIdsLength;
         private final int fixedDecoderInputIdsLength;
+        private final AiHubIoContract aiHubIoContract;
 
         private SessionBinding(String inputIdsName,
                                String attentionMaskName,
                                String decoderInputIdsName,
                                String decoderAttentionMaskName,
                                int fixedInputIdsLength,
-                               int fixedDecoderInputIdsLength) {
+                               int fixedDecoderInputIdsLength,
+                               AiHubIoContract aiHubIoContract) {
             this.inputIdsName = inputIdsName;
             this.attentionMaskName = attentionMaskName;
             this.decoderInputIdsName = decoderInputIdsName;
             this.decoderAttentionMaskName = decoderAttentionMaskName;
             this.fixedInputIdsLength = fixedInputIdsLength;
             this.fixedDecoderInputIdsLength = fixedDecoderInputIdsLength;
+            this.aiHubIoContract = aiHubIoContract == null ? AiHubIoContract.none() : aiHubIoContract;
         }
 
-        static SessionBinding tryCreate(Map<String, NodeInfo> inputInfo) {
+        static SessionBinding tryCreate(Map<String, NodeInfo> inputInfo, AiHubIoContract aiHubIoContract) {
             if (inputInfo == null || inputInfo.isEmpty()) {
                 return null;
             }
@@ -278,7 +301,8 @@ public class PunctuationInferenceEngine {
                     DECODER_INPUT_IDS,
                     DECODER_ATTENTION_MASK,
                     resolveFixedSequenceLength(inputInfo.get(INPUT_IDS)),
-                    resolveFixedSequenceLength(inputInfo.get(DECODER_INPUT_IDS))
+                    resolveFixedSequenceLength(inputInfo.get(DECODER_INPUT_IDS)),
+                    aiHubIoContract
             );
         }
 
@@ -295,12 +319,23 @@ public class PunctuationInferenceEngine {
                     fixedDecoderInputIdsLength,
                     0L
             );
-            Map<String, long[][]> inputs = new LinkedHashMap<>();
-            inputs.put(inputIdsName, new long[][]{preparedInputIds});
-            inputs.put(attentionMaskName, new long[][]{preparedAttentionMask});
-            inputs.put(decoderInputIdsName, new long[][]{preparedDecoderInputIds});
-            inputs.put(decoderAttentionMaskName, new long[][]{preparedDecoderAttentionMask});
+            Map<String, Object> inputs = new LinkedHashMap<>();
+            inputs.put(inputIdsName, wrapBatchTensor(inputIdsName, preparedInputIds));
+            inputs.put(attentionMaskName, wrapBatchTensor(attentionMaskName, preparedAttentionMask));
+            inputs.put(decoderInputIdsName, wrapBatchTensor(decoderInputIdsName, preparedDecoderInputIds));
+            inputs.put(decoderAttentionMaskName, wrapBatchTensor(decoderAttentionMaskName, preparedDecoderAttentionMask));
             return new PreparedInputs(inputs, Math.max(0, decoderInputIds.length - 1));
+        }
+
+        private Object wrapBatchTensor(String inputName, long[] values) {
+            if (aiHubIoContract.requiresInt32Input(inputName)) {
+                int[] narrowed = new int[values.length];
+                for (int index = 0; index < values.length; index++) {
+                    narrowed[index] = Math.toIntExact(values[index]);
+                }
+                return new int[][]{narrowed};
+            }
+            return new long[][]{values};
         }
 
         private static boolean validateTensor(Map<String, NodeInfo> inputInfo, String name) {
@@ -352,10 +387,10 @@ public class PunctuationInferenceEngine {
     }
 
     static final class PreparedInputs {
-        final Map<String, long[][]> inputs;
+        final Map<String, Object> inputs;
         final int activeDecoderIndex;
 
-        private PreparedInputs(Map<String, long[][]> inputs, int activeDecoderIndex) {
+        private PreparedInputs(Map<String, Object> inputs, int activeDecoderIndex) {
             this.inputs = inputs;
             this.activeDecoderIndex = activeDecoderIndex;
         }

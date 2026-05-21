@@ -75,6 +75,32 @@ public class ModelBundleManifestTest {
     }
 
     @Test
+    public void fromJson_preservesAiHubMetadataAndExtraArtifacts() throws Exception {
+        String json = "{"
+                + "\"bundle_version\":1,"
+                + "\"project\":\"zipformer\","
+                + "\"model_family\":\"zipformer-rnnt\","
+                + "\"model_name\":\"zipformer/precompiled_qnn_onnx\","
+                + "\"model_variant\":\"precompiled_qnn_onnx\","
+                + "\"asset_namespace\":\"models/asr/zipformer/precompiled_qnn_onnx\","
+                + "\"runtime_kind\":\"onnx\","
+                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"encoder_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
+                + "\"fixtures\":{},"
+                + "\"metadata\":{\"aihub\":{\"target_runtime\":\"precompiled_qnn_onnx\",\"compiled_artifact_key\":\"encoder\"}}"
+                + "}";
+
+        ModelBundleManifest manifest = ModelBundleManifest.fromJson(json);
+
+        Assert.assertEquals("model.bin", manifest.requireArtifact("encoder_external_data"));
+        Assert.assertEquals("io_contract.json", manifest.requireArtifact("io_contract"));
+
+        JsonObject aiHub = manifest.metadataObject("aihub");
+        Assert.assertNotNull(aiHub);
+        Assert.assertEquals("precompiled_qnn_onnx", aiHub.get("target_runtime").getAsString());
+        Assert.assertEquals("encoder", aiHub.get("compiled_artifact_key").getAsString());
+    }
+
+    @Test
     public void fromJson_missingRequiredField_throws() {
         String json = "{"
                 + "\"bundle_version\":1,"

@@ -3,6 +3,7 @@ package com.navis.bkacs.asr.decoder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.navis.bkacs.modelbundle.AiHubIoContract;
 import com.navis.bkacs.modelbundle.ModelBundleManifest;
 
 public final class ZipformerEncoderInputPreparer {
@@ -38,8 +39,20 @@ public final class ZipformerEncoderInputPreparer {
     }
 
     public static PreparedEncoderInput prepare(float[][] features, int fixedEncoderFrames) {
+        return prepare(features, fixedEncoderFrames, AiHubIoContract.none());
+    }
+
+    public static PreparedEncoderInput prepare(
+            float[][] features,
+            int fixedEncoderFrames,
+            AiHubIoContract aiHubIoContract
+    ) {
         if (features == null || features.length == 0) {
-            return new PreparedEncoderInput(new float[1][0][0], new long[]{0L});
+            return new PreparedEncoderInput(
+                    new float[1][0][0],
+                    new long[]{0L},
+                    requiresInt32XLens(aiHubIoContract) ? new int[]{0} : new long[]{0L}
+            );
         }
 
         int numFrames = features.length;
@@ -61,7 +74,15 @@ public final class ZipformerEncoderInputPreparer {
             System.arraycopy(features[frameIndex], 0, encoderInput[0][frameIndex], 0, numBins);
         }
 
-        return new PreparedEncoderInput(encoderInput, new long[]{numFrames});
+        long[] xLens = new long[]{numFrames};
+        Object xLensTensorData = requiresInt32XLens(aiHubIoContract)
+                ? new int[]{numFrames}
+                : xLens;
+        return new PreparedEncoderInput(encoderInput, xLens, xLensTensorData);
+    }
+
+    private static boolean requiresInt32XLens(AiHubIoContract aiHubIoContract) {
+        return aiHubIoContract != null && aiHubIoContract.requiresInt32Input("x_lens");
     }
 
     private static int requireFeatureDim(float[] row) {
@@ -115,10 +136,12 @@ public final class ZipformerEncoderInputPreparer {
     public static final class PreparedEncoderInput {
         public final float[][][] encoderInput;
         public final long[] xLens;
+        public final Object xLensTensorData;
 
-        public PreparedEncoderInput(float[][][] encoderInput, long[] xLens) {
+        public PreparedEncoderInput(float[][][] encoderInput, long[] xLens, Object xLensTensorData) {
             this.encoderInput = encoderInput;
             this.xLens = xLens;
+            this.xLensTensorData = xLensTensorData;
         }
     }
 }
