@@ -43,6 +43,22 @@ public class OrtSessionOptionsFactoryTest {
         Assert.assertEquals("libQnnHtp.so", configurer.providerOptions.get("backend_path"));
         Assert.assertFalse(configurer.providerOptions.containsKey("backend_type"));
         Assert.assertEquals("balanced", configurer.providerOptions.get("htp_performance_mode"));
+        Assert.assertEquals("0", configurer.providerOptions.get("offload_graph_io_quantization"));
+    }
+
+    @Test
+    public void officialQnnSurfaceUsesDirectBackendSonameWithoutPreparedLibraryPath() throws Exception {
+        CapturingConfigurer configurer = new CapturingConfigurer();
+        OrtSessionOptionsFactory factory = new OrtSessionOptionsFactory(configurer, mockedOptions());
+
+        factory.create(
+                RuntimeProvider.QNN_HTP,
+                true,
+                new RuntimeConfig(ExecutionMode.QNN_HTP_STRICT, "htp", "balanced", false),
+                new AsrConfig.InferenceConfig(false, 200, 80, 2, 1)
+        );
+
+        Assert.assertEquals("libQnnHtp.so", configurer.providerOptions.get("backend_path"));
     }
 
     @Test

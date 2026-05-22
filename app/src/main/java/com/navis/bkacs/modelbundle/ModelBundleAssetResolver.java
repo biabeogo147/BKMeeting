@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
-import com.navis.bkacs.runtime.QnnHtpRuntimeEnvironment;
+import com.navis.bkacs.runtime.QnnRuntimeBootstrap;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -37,7 +37,7 @@ public final class ModelBundleAssetResolver {
 
     public ModelBundleAssetResolver(Context context, ModelBundleConfig config) {
         Context appContext = context == null ? null : context.getApplicationContext();
-        QnnHtpRuntimeEnvironment.registerContext(appContext);
+        QnnRuntimeBootstrap.registerContext(appContext);
         this.config = config;
         this.assetOpener = assetPath -> {
             if (appContext == null) {

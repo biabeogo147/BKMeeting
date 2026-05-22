@@ -4,6 +4,7 @@ param(
     [int]$AdbPort,
     [switch]$SkipInstall,
     [switch]$RunProbeOnly,
+    [switch]$RunDirectProbe,
     [switch]$RunRetainedStrict,
     [switch]$RunPrecompiledStrict,
     [switch]$RunAutoFallback,
@@ -12,6 +13,30 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+
+function Get-LocalPropertiesValue {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$PropertiesPath,
+        [Parameter(Mandatory = $true)]
+        [string]$Key
+    )
+
+    if (-not (Test-Path -LiteralPath $PropertiesPath)) {
+        return $null
+    }
+
+    foreach ($line in Get-Content -LiteralPath $PropertiesPath) {
+        if (-not $line.StartsWith("$Key=")) {
+            continue
+        }
+
+        $value = $line.Substring($Key.Length + 1).Trim()
+        return $value.Replace("\:", ":").Replace("\\", "\")
+    }
+
+    return $null
+}
 
 function Get-AdbCommand {
     $adb = Get-Command adb -ErrorAction SilentlyContinue
@@ -39,6 +64,8 @@ function Get-AdbCommand {
 function Resolve-FirstExistingPath {
     param(
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [AllowEmptyString()]
         [string[]]$Candidates
     )
 
@@ -131,13 +158,32 @@ function Get-InstrumentationCommand {
 }
 
 $AdbCommand = Get-AdbCommand
-$AppApk = Join-Path $RepoRoot "app\build\outputs\apk\qnnArm64\debug\app-qnnArm64-debug.apk"
-$AppTestApk = Join-Path $RepoRoot "app\build\outputs\apk\androidTest\qnnArm64\debug\app-qnnArm64-debug-androidTest.apk"
+$LocalProperties = Join-Path $RepoRoot "local.properties"
+$SdkFromLocalProperties = Get-LocalPropertiesValue -PropertiesPath $LocalProperties -Key "sdk.dir"
+$AndroidSdkRoot = Resolve-FirstExistingPath -Candidates @(
+    $env:ANDROID_SDK_ROOT,
+    $env:ANDROID_HOME,
+    $SdkFromLocalProperties
+)
+$QairtRoot = Resolve-FirstExistingPath -Candidates @(
+    $env:QNN_SDK_ROOT,
+    $env:QAIRT_ROOT,
+    $(if ($AndroidSdkRoot) { Join-Path $AndroidSdkRoot "qairt\2.45.0" }),
+    $(if ($AndroidSdkRoot) { Join-Path $AndroidSdkRoot "qairt\2.46.0.260424" })
+)
+$AppApk = Join-Path $RepoRoot "app\build\outputs\apk\qnnOfficialArm64\debug\app-qnnOfficialArm64-debug.apk"
+$AppTestApk = Join-Path $RepoRoot "app\build\outputs\apk\androidTest\qnnOfficialArm64\debug\app-qnnOfficialArm64-debug-androidTest.apk"
 $ProbeBinary = Resolve-FirstExistingPath -Candidates @(
     (Join-Path $RepoRoot "tools\qnn\build\qnn_htp_probe"),
     (Join-Path $RepoRoot "tools\qnn\build\arm64-v8a\qnn_htp_probe")
 )
-$QnnLibDir = Join-Path $RepoRoot "app\src\main\jniLibs\arm64-v8a"
+$QnnLibDir = if ($QairtRoot) {
+    Resolve-FirstExistingPath -Candidates @(
+        (Join-Path $QairtRoot "lib\aarch64-android")
+    )
+} else {
+    $null
+}
 $RemoteProbeRoot = "/data/local/tmp/qnn_probe"
 $RemoteProbeLibDir = "$RemoteProbeRoot/arm64-v8a"
 $Timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -151,12 +197,14 @@ $ResolvedLogRoot = if ([string]::IsNullOrWhiteSpace($LogRoot)) {
     }
 }
 
-if (-not ($RunProbeOnly -or $RunRetainedStrict -or $RunPrecompiledStrict -or $RunAutoFallback)) {
+if (-not ($RunProbeOnly -or $RunDirectProbe -or $RunRetainedStrict -or $RunPrecompiledStrict -or $RunAutoFallback)) {
+    $RunDirectProbe = $true
     $RunRetainedStrict = $true
     $RunPrecompiledStrict = $true
 }
 
 if ($RunProbeOnly) {
+    $RunDirectProbe = $true
     $RunRetainedStrict = $false
     $RunPrecompiledStrict = $false
     $RunAutoFallback = $false
@@ -169,6 +217,7 @@ Write-Host ("  ADB port : {0}" -f $AdbPort)
 Write-Host ("  Log root : {0}" -f $ResolvedLogRoot)
 Write-Host ("  Skip install      : {0}" -f ([bool]$SkipInstall))
 Write-Host ("  Run probe only    : {0}" -f ([bool]$RunProbeOnly))
+Write-Host ("  Run direct probe  : {0}" -f ([bool]$RunDirectProbe))
 Write-Host ("  Run retained      : {0}" -f ([bool]$RunRetainedStrict))
 Write-Host ("  Run precompiled   : {0}" -f ([bool]$RunPrecompiledStrict))
 Write-Host ("  Run auto fallback : {0}" -f ([bool]$RunAutoFallback))
@@ -178,6 +227,7 @@ if (-not $PSCmdlet.ShouldProcess("ADB remote host 127.0.0.1:$AdbPort", "Run BKMe
     Write-Host "Planned commands will target:"
     Write-Host ("  APK         : {0}" -f $AppApk)
     Write-Host ("  AndroidTest : {0}" -f $AppTestApk)
+    Write-Host ("  QAIRT libs  : {0}" -f $QnnLibDir)
     if ($RunRetainedStrict) {
         Write-Host ("  retained ASR strict  : {0}" -f ((Get-InstrumentationCommand -TestClass "com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest" -RequireQnnHtp) -join " "))
         Write-Host ("  retained VPCD strict : {0}" -f ((Get-InstrumentationCommand -TestClass "com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest" -RequireQnnHtp) -join " "))
@@ -205,23 +255,23 @@ Invoke-LoggedCommand -Label "adb getprop ro.product.model" -Command $AdbCommand 
 
 if (-not $SkipInstall) {
     if (-not (Test-Path -LiteralPath $AppApk)) {
-        throw "Missing qnnArm64 app APK: $AppApk"
+        throw "Missing qnnOfficialArm64 app APK: $AppApk"
     }
     if (-not (Test-Path -LiteralPath $AppTestApk)) {
-        throw "Missing qnnArm64 androidTest APK: $AppTestApk"
+        throw "Missing qnnOfficialArm64 androidTest APK: $AppTestApk"
     }
 
     Invoke-LoggedCommand -Label "adb install app APK" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "install", "-r", $AppApk) -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "02-install-app")
     Invoke-LoggedCommand -Label "adb install androidTest APK" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "install", "-r", $AppTestApk) -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "03-install-androidTest")
 }
 
-if ($RunProbeOnly -or $RunRetainedStrict -or $RunPrecompiledStrict) {
+if ($RunDirectProbe) {
     if (-not $ProbeBinary) {
         throw "Missing qnn_htp_probe binary under tools/qnn/build. Build tools/qnn/qnn_htp_probe.cpp for Android first."
     }
 
     if (-not (Test-Path -LiteralPath $QnnLibDir)) {
-        throw "Missing staged QNN libs directory: $QnnLibDir"
+        throw "Missing QAIRT Android runtime libs directory: $QnnLibDir"
     }
 
     Invoke-LoggedCommand -Label "adb prepare probe directory" -Command $AdbCommand -Arguments @("-H", "127.0.0.1", "-P", $AdbPort.ToString(), "shell", "mkdir", "-p", $RemoteProbeRoot) -OutputPath (New-LogFilePath -BaseDirectory $ResolvedLogRoot -Stem "04-probe-mkdir")

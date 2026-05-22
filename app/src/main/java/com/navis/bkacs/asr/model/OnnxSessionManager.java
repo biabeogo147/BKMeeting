@@ -9,9 +9,9 @@ import com.navis.bkacs.asr.storage.ModelPathResolver;
 import com.navis.bkacs.runtime.AsrProviderAssignment;
 import com.navis.bkacs.runtime.ExecutionMode;
 import com.navis.bkacs.runtime.OrtSessionOptionsFactory;
+import com.navis.bkacs.runtime.QnnRuntimeBootstrap;
 import com.navis.bkacs.runtime.RuntimeConfig;
 import com.navis.bkacs.runtime.RuntimeDiagnostics;
-import com.navis.bkacs.runtime.QnnHtpRuntimeEnvironment;
 
 public class OnnxSessionManager {
     private OrtEnvironment environment;
@@ -47,7 +47,7 @@ public class OnnxSessionManager {
 
         RuntimeConfig activeRuntime = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
         try {
-            QnnHtpRuntimeEnvironment.prepare(activeRuntime);
+            QnnRuntimeBootstrap.prepare(activeRuntime);
         } catch (java.io.IOException error) {
             throw new OrtException("Failed to prepare QNN HTP runtime: " + error.getMessage());
         }

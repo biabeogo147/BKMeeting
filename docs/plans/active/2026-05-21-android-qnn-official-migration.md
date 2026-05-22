@@ -92,6 +92,46 @@ The Phase 2 migration must follow this order:
 4. Prove strict HTP on the precompiled AI Hub lane on the current Snapdragon device.
 5. Delete the legacy lane only after the new lane is green.
 
+## Phase 2.5 Escalation Rule
+
+If Phase 2 hits any of these blockers:
+
+- runtime-version mismatch between app and precompiled context
+- retained strict failing because the graph cannot stay fully on QNN
+- hosted-device memory instability obscuring device-proof results
+
+stop normal Phase 2 execution and switch to:
+
+- `docs/plans/active/2026-05-22-qnn-official-phase-2_5-unblock.md`
+
+Phase 3 remains blocked until that Phase 2.5 sub-plan is complete.
+
+## Phase 2 Exit Checkpoint
+
+Checkpoint date: 2026-05-22
+
+Phase 2 is considered green on the current Snapdragon 8 Gen 2 target when all of the following are true:
+
+- the real app UI precompiled lane is green on the same device
+- strict precompiled ASR is green with `-e qnn.htp.required true`
+- strict precompiled punctuation is green with `-e qnn.htp.required true`
+- retained ASR remains formally de-scoped from the strict exit gate by supported-op evidence
+- no additional provider-tuning delta is required for the unblock
+
+Recorded evidence on `Kalama for arm64` / SM8550:
+
+- real app-flow smoke:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun13-ui-smoke-awake/01-ui-smoke-instrumentation.txt`
+- strict precompiled regression rerun:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun14-precompiled-strict-regression/01-precompiled-strict-instrumentation.txt`
+- prerecorded sample-mode regression proof:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun11-no-postprocess-sample-mode/01-no-postprocess-instrumentation.txt`
+
+Interpretation:
+
+- The Phase 2.5 sub-plan is now functionally complete.
+- Phase 3 cleanup is unlocked by technical evidence, but should still wait for an explicit decision to start deletion work.
+
 ---
 
 ## Phase 1: New Branch And Legacy Freeze
@@ -508,6 +548,36 @@ The final recommendation must answer:
 git add docs/qnn artifacts/qnn-device-validation
 git commit -m "docs: hand off official Android QNN production lane"
 ```
+
+## 2026-05-22 Completion Checkpoint
+
+This plan is now functionally complete on branch `qnn-android-official-migration`.
+
+Closed outcomes:
+
+- Phase 2.5 was proven green on `Kalama for arm64` / SM8550 with:
+  - strict precompiled ASR pass
+  - strict precompiled punctuation pass
+  - real app smoke pass through `QnnOfficialPrecompiledLaneSmokeTest`
+- Phase 3 removed the live legacy custom-ORT/manual-QAIRT repo scope:
+  - vendored ORT source snapshot
+  - repo-staged ORT AAR
+  - repo-staged QNN JNI runtime directory
+  - repo-staged Hexagon skel asset directory
+  - legacy build/package/stage helper scripts
+  - legacy runtime glue class
+- Post-cleanup verification stayed green:
+  - `:app:testCpuCompatDebugUnitTest`
+  - `:app:testQnnOfficialArm64DebugUnitTest`
+  - `:app:assembleCpuCompatDebug`
+  - `:app:assembleQnnOfficialArm64Debug`
+  - `:app:assembleQnnOfficialArm64DebugAndroidTest`
+  - device strict precompiled reruns
+  - device UI smoke rerun
+
+Remaining note:
+
+- direct native QAIRT probe is retained only as a diagnostic tool and can drift independently of the shipping app lane; the canonical production proof for this plan is the official app lane on-device instrumentation.
 
 ---
 

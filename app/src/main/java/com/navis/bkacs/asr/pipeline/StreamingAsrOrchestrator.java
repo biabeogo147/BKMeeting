@@ -148,14 +148,14 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         this.listener = listener;
     }
 
-    private void runExternalFrames(Iterable<AudioFrame> frames) {
+    private void runExternalFrames(Iterable<AudioFrame> frames, boolean emitPartials) {
         if (frames == null || preprocessor == null || vad == null || inference == null) {
             return;
         }
         emit(new RecognitionEvent.StateChanged(RecognizerState.RUNNING));
         for (AudioFrame frame : frames) {
             if (frame != null) {
-                processFrame(frame);
+                processFrame(frame, emitPartials);
             }
         }
         flushFinalSegment();
@@ -182,7 +182,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                     config.asr.audio.sampleRate,
                     config.asr.audio.chunkMs
             );
-            runExternalFrames(frames);
+            runExternalFrames(frames, false);
         } catch (Exception e) {
             emit(new RecognitionEvent.Error("SAMPLE_DECODE_FAILED", e.getMessage(), e));
         }
@@ -204,18 +204,24 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 if (frame == null) {
                     continue;
                 }
-                processFrame(frame);
+                processFrame(frame, true);
             }
         });
     }
 
     private void processFrame(AudioFrame frame) {
+        processFrame(frame, true);
+    }
+
+    private void processFrame(AudioFrame frame, boolean emitPartials) {
         AudioFrame processed = preprocessor.process(frame);
 
         if (!config.asr.pipeline.enableVad) {
             segmentAssembler.append(processed);
             inference.acceptAudioChunk(processed);
-            maybeEmitPartial(processed.captureTimeMs);
+            if (emitPartials) {
+                maybeEmitPartial(processed.captureTimeMs);
+            }
             return;
         }
 
@@ -223,7 +229,9 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         if (decision == VadDecision.SPEECH) {
             segmentAssembler.append(processed);
             inference.acceptAudioChunk(processed);
-            maybeEmitPartial(processed.captureTimeMs);
+            if (emitPartials) {
+                maybeEmitPartial(processed.captureTimeMs);
+            }
         } else if (decision == VadDecision.END_OF_SEGMENT) {
             flushFinalSegment();
         }

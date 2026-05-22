@@ -89,21 +89,12 @@ public class OnnxModelInspector {
                 spec.encoderInputX = name;
             }
         }
-        
-        // Check all output names
-        for (Map.Entry<String, NodeInfo> entry : session.getOutputInfo().entrySet()) {
-            String name = entry.getKey();
-            if (name.contains("lens") || name.contains("length")) {
-                spec.encoderOutputLens = name;
-            } else if (name.contains("out") || name.contains("encoder")) {
-                spec.encoderOutput = name;
-                // Try to get output dimension
-                TensorInfo tensorInfo = (TensorInfo) entry.getValue().getInfo();
-                long[] shape = tensorInfo.getShape();
-                if (shape.length >= 3) {
-                    spec.encoderOutputDim = (int) shape[2];
-                }
-            }
+
+        EncoderOutputClassification classification = classifyEncoderOutputs(session.getOutputInfo());
+        spec.encoderOutput = classification.encoderOutput;
+        spec.encoderOutputLens = classification.encoderOutputLens;
+        if (classification.encoderOutputDim > 0) {
+            spec.encoderOutputDim = classification.encoderOutputDim;
         }
     }
     
@@ -159,5 +150,71 @@ public class OnnxModelInspector {
      */
     public static synchronized void clearCache() {
         cache.clear();
+    }
+
+    static EncoderOutputClassification classifyEncoderOutputs(Map<String, NodeInfo> outputInfo) {
+        EncoderOutputClassification classification = new EncoderOutputClassification();
+        if (outputInfo == null || outputInfo.isEmpty()) {
+            return classification;
+        }
+
+        for (Map.Entry<String, NodeInfo> entry : outputInfo.entrySet()) {
+            String name = entry.getKey();
+            TensorInfo tensorInfo = entry.getValue() == null ? null : asTensorInfo(entry.getValue());
+            long[] shape = tensorInfo == null ? new long[0] : tensorInfo.getShape();
+            OnnxJavaType type = tensorInfo == null ? null : tensorInfo.type;
+
+            if (shape.length >= 3) {
+                classification.encoderOutput = name;
+                classification.encoderOutputDim = (int) shape[shape.length - 1];
+                continue;
+            }
+
+            if (shape.length == 1) {
+                classification.encoderOutputLens = name;
+                continue;
+            }
+
+            if (classification.encoderOutputLens.isEmpty()
+                    && (name.contains("lens") || name.contains("length"))) {
+                classification.encoderOutputLens = name;
+                continue;
+            }
+
+            if (classification.encoderOutput.isEmpty()
+                    && (name.contains("out") || name.contains("encoder"))) {
+                classification.encoderOutput = name;
+                if (shape.length >= 3) {
+                    classification.encoderOutputDim = (int) shape[shape.length - 1];
+                }
+            }
+        }
+
+        return classification;
+    }
+
+    private static TensorInfo asTensorInfo(NodeInfo nodeInfo) {
+        if (nodeInfo == null || !(nodeInfo.getInfo() instanceof TensorInfo)) {
+            return null;
+        }
+        return (TensorInfo) nodeInfo.getInfo();
+    }
+
+    private static boolean isFloatingTensor(OnnxJavaType type) {
+        return type == OnnxJavaType.FLOAT || type == OnnxJavaType.DOUBLE || type == OnnxJavaType.FLOAT16;
+    }
+
+    private static boolean isIntegralTensor(OnnxJavaType type) {
+        return type == OnnxJavaType.INT8
+                || type == OnnxJavaType.INT16
+                || type == OnnxJavaType.INT32
+                || type == OnnxJavaType.INT64
+                || type == OnnxJavaType.UINT8;
+    }
+
+    static final class EncoderOutputClassification {
+        String encoderOutput = "encoder_out";
+        String encoderOutputLens = "encoder_out_lens";
+        int encoderOutputDim = 0;
     }
 }

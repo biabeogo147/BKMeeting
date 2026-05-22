@@ -84,12 +84,14 @@ public class BeamSearchTransducerDecoder {
         
         // Extract encoder output
         OnnxTensor encoderOutTensor = (OnnxTensor) encoderResult.get(ioSpec.encoderOutput).get();
-        long[] encoderOutShape = encoderOutTensor.getInfo().getShape();
-        int outTime = (int) encoderOutShape[1];
-        int outDim = (int) encoderOutShape[2];
-        
-        this.encoderOutput = ((float[][][]) encoderOutTensor.getValue())[0];
-        this.encoderOutputLen = outTime;
+        EncoderFrames normalizedOutput = extractEncoderFrames(
+                encoderOutTensor.getValue(),
+                encoderOutTensor.getInfo().getShape(),
+                encoderIoContract
+        );
+
+        this.encoderOutput = normalizedOutput.frames;
+        this.encoderOutputLen = normalizedOutput.outputLen;
         this.currentTimeStep = 0;
         
         // Initialize beams
@@ -99,6 +101,72 @@ public class BeamSearchTransducerDecoder {
         xTensor.close();
         xLensTensor.close();
         encoderOutTensor.close();
+    }
+
+    static EncoderFrames extractEncoderFrames(
+            Object rawValue,
+            long[] rawShape,
+            AiHubIoContract ioContract
+    ) {
+        if (rawValue instanceof float[][][]) {
+            float[][][] value = (float[][][]) rawValue;
+            float[][] frames = value.length == 0 ? new float[0][0] : value[0];
+            int outputLen = frames.length;
+            if (rawShape != null && rawShape.length >= 2 && rawShape[1] > 0) {
+                outputLen = Math.min(outputLen, (int) rawShape[1]);
+            }
+            return new EncoderFrames(frames, outputLen);
+        }
+
+        if (rawValue instanceof float[][]) {
+            float[][] frames = (float[][]) rawValue;
+            return new EncoderFrames(frames, frames.length);
+        }
+
+        if (rawValue instanceof float[]) {
+            float[] flattened = (float[]) rawValue;
+            long[] contractShape = resolveEncoderOutputShape(ioContract);
+            if (contractShape.length >= 3 && contractShape[1] > 0 && contractShape[2] > 0) {
+                int outputLen = (int) contractShape[1];
+                int outputDim = (int) contractShape[2];
+                float[][] frames = new float[outputLen][outputDim];
+                int expectedValues = outputLen * outputDim;
+                if (flattened.length < expectedValues) {
+                    throw new IllegalArgumentException(
+                            "Flattened encoder output is shorter than io_contract output shape: values="
+                                    + flattened.length
+                                    + " expected="
+                                    + expectedValues
+                    );
+                }
+                int cursor = 0;
+                for (int timeIndex = 0; timeIndex < outputLen; timeIndex++) {
+                    for (int dimIndex = 0; dimIndex < outputDim; dimIndex++) {
+                        frames[timeIndex][dimIndex] = flattened[cursor++];
+                    }
+                }
+                return new EncoderFrames(frames, outputLen);
+            }
+        }
+
+        throw new IllegalArgumentException(
+                "Unsupported encoder output value/shape: value="
+                        + (rawValue == null ? "null" : rawValue.getClass())
+                        + " shape="
+                        + java.util.Arrays.toString(rawShape)
+        );
+    }
+
+    private static long[] resolveEncoderOutputShape(AiHubIoContract ioContract) {
+        if (ioContract == null || !ioContract.isPresent()) {
+            return new long[0];
+        }
+        for (AiHubIoContract.TensorSpec output : ioContract.outputs) {
+            if (output != null && output.shape != null && output.shape.length >= 3) {
+                return output.shape.clone();
+            }
+        }
+        return new long[0];
     }
     
     /**
@@ -273,6 +341,16 @@ public class BeamSearchTransducerDecoder {
         List<TokenScore> result = new ArrayList<>(pq);
         result.sort((a, b) -> Float.compare(b.score, a.score)); // Descending
         return result;
+    }
+
+    static final class EncoderFrames {
+        final float[][] frames;
+        final int outputLen;
+
+        EncoderFrames(float[][] frames, int outputLen) {
+            this.frames = frames == null ? new float[0][0] : frames;
+            this.outputLen = Math.max(0, outputLen);
+        }
     }
     
     private List<BeamHypothesis> pruneBeams(List<BeamHypothesis> allBeams, int keepSize) {

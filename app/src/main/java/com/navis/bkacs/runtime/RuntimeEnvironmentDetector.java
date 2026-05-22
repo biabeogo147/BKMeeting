@@ -42,9 +42,7 @@ public final class RuntimeEnvironmentDetector {
     }
 
     static boolean isQnnPackagedSurface(String runtimeSurface, boolean qnnRuntimePackaged) {
-        return qnnRuntimePackaged
-                && runtimeSurface != null
-                && "qnnArm64".equalsIgnoreCase(runtimeSurface.trim());
+        return QnnRuntimeSurfaceContract.isQnnPackagedSurface(runtimeSurface, qnnRuntimePackaged);
     }
 
     static boolean isProbablyEmulator(String fingerprint, String hardware) {

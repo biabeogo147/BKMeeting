@@ -1,8 +1,12 @@
 package com.navis.bkacs.asr.decoder;
 
+import com.navis.bkacs.modelbundle.AiHubIoContract;
+
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -103,6 +107,35 @@ public class BeamSearchTransducerDecoderTest {
         Assert.assertEquals(-2.5f, result.score, 0.001f);
     }
 
+    @Test
+    public void extractEncoderFrames_reshapesFlatPrecompiledOutputUsingIoContract() throws Exception {
+        Object normalized = invokeExtractEncoderFrames(
+                new float[]{1f, 2f, 3f, 4f, 5f, 6f},
+                new long[]{6},
+                AiHubIoContract.fromJson("{"
+                        + "\"outputs\":[{\"name\":\"output_0\",\"shape\":[1,3,2]}]"
+                        + "}")
+        );
+
+        Assert.assertEquals(3, readOutputLen(normalized));
+        Assert.assertArrayEquals(new float[]{1f, 2f}, readFrames(normalized)[0], 0.0001f);
+        Assert.assertArrayEquals(new float[]{3f, 4f}, readFrames(normalized)[1], 0.0001f);
+        Assert.assertArrayEquals(new float[]{5f, 6f}, readFrames(normalized)[2], 0.0001f);
+    }
+
+    @Test
+    public void extractEncoderFrames_keepsRankThreeOutputUntouched() throws Exception {
+        Object normalized = invokeExtractEncoderFrames(
+                new float[][][]{{{1f, 2f}, {3f, 4f}}},
+                new long[]{1, 2, 2},
+                AiHubIoContract.none()
+        );
+
+        Assert.assertEquals(2, readOutputLen(normalized));
+        Assert.assertArrayEquals(new float[]{1f, 2f}, readFrames(normalized)[0], 0.0001f);
+        Assert.assertArrayEquals(new float[]{3f, 4f}, readFrames(normalized)[1], 0.0001f);
+    }
+
     // ==================== Tests for Internal Helper Methods ====================
     // Note: The following tests use reflection to test private methods.
     // In production, consider making these package-private or using a test-friendly design.
@@ -190,5 +223,30 @@ public class BeamSearchTransducerDecoderTest {
     public void reset_initializesSingleBeam() {
         // After reset(), there should be exactly one beam hypothesis
         // That hypothesis should be empty (no tokens)
+    }
+
+    private static Object invokeExtractEncoderFrames(Object rawValue,
+                                                     long[] rawShape,
+                                                     AiHubIoContract ioContract) throws Exception {
+        Method method = BeamSearchTransducerDecoder.class.getDeclaredMethod(
+                "extractEncoderFrames",
+                Object.class,
+                long[].class,
+                AiHubIoContract.class
+        );
+        method.setAccessible(true);
+        return method.invoke(null, rawValue, rawShape, ioContract);
+    }
+
+    private static float[][] readFrames(Object normalized) throws Exception {
+        Field field = normalized.getClass().getDeclaredField("frames");
+        field.setAccessible(true);
+        return (float[][]) field.get(normalized);
+    }
+
+    private static int readOutputLen(Object normalized) throws Exception {
+        Field field = normalized.getClass().getDeclaredField("outputLen");
+        field.setAccessible(true);
+        return field.getInt(normalized);
     }
 }

@@ -37,6 +37,8 @@ public class StreamingInferenceEngine {
     private List<Short> sampleBuffer;
     private List<float[]> featureBuffer;
     private BeamSearchTransducerDecoder.DecodeResult lastPartialResult;
+    private int lastPartialFeatureCount;
+    private long lastPartialSegmentEndMs;
     
     public StreamingInferenceEngine(
             AsrConfig.InferenceConfig config,
@@ -175,6 +177,8 @@ public class StreamingInferenceEngine {
             }
             
             lastPartialResult = decoder.getPartialResult();
+            lastPartialFeatureCount = featureBuffer.size();
+            lastPartialSegmentEndMs = segmentEndMs;
             String rawText = tokenizer.decode(lastPartialResult.tokenIds);
 
             List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? lastPartialResult.tokenTimeSteps : null;
@@ -192,8 +196,13 @@ public class StreamingInferenceEngine {
             return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
         }
 
-
         try {
+            if (canReuseLastPartialResult()) {
+                DecodedTokensResult cachedResult = decodedTokensFrom(lastPartialResult);
+                resetSegment();
+                return cachedResult;
+            }
+
             if (!sampleBuffer.isEmpty()) {
                 short[] remaining = new short[sampleBuffer.size()];
                 for (int i = 0; i < remaining.length; i++) {
@@ -224,12 +233,39 @@ public class StreamingInferenceEngine {
         }
     }
 
+    private boolean canReuseLastPartialResult() {
+        return lastPartialResult != null
+                && featureBuffer != null
+                && featureBuffer.size() == lastPartialFeatureCount
+                && segmentEndMs >= 0L
+                && lastPartialSegmentEndMs >= 0L
+                && (segmentEndMs - lastPartialSegmentEndMs) <= 600L;
+    }
+
+    private DecodedTokensResult decodedTokensFrom(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
+        if (decodeResult == null) {
+            return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
+        }
+        String rawText = tokenizer.decode(decodeResult.tokenIds);
+        List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? decodeResult.tokenTimeSteps : null;
+        List<TokenTimestamp> timestamps = computeTokenTimestamps(
+                decodeResult.tokenIds,
+                tokenTimeSteps,
+                decodeResult.timeSteps,
+                segmentStartMs,
+                segmentEndMs
+        );
+        return new DecodedTokensResult(decodeResult.tokenIds, rawText, timestamps);
+    }
+
     public void resetSegment() {
         segmentStartMs = -1L;
         segmentEndMs = -1L;
         sampleBuffer = new ArrayList<>();
         featureBuffer = new ArrayList<>();
         lastPartialResult = null;
+        lastPartialFeatureCount = -1;
+        lastPartialSegmentEndMs = -1L;
         
         if (featureExtractor != null) {
             featureExtractor.reset();

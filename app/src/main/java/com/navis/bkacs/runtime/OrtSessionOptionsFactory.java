@@ -13,11 +13,17 @@ public final class OrtSessionOptionsFactory {
     private final SessionOptionsCreator sessionOptionsCreator;
 
     public OrtSessionOptionsFactory() {
-        this(new DefaultOrtSessionOptionsConfigurer(), OnnxOrtSessionOptionsAdapter::new);
+        this(
+                new DefaultOrtSessionOptionsConfigurer(),
+                OnnxOrtSessionOptionsAdapter::new
+        );
     }
 
     public OrtSessionOptionsFactory(OrtSessionOptionsConfigurer configurer) {
-        this(configurer, OnnxOrtSessionOptionsAdapter::new);
+        this(
+                configurer,
+                OnnxOrtSessionOptionsAdapter::new
+        );
     }
 
     public OrtSessionOptionsFactory(OrtSessionOptionsConfigurer configurer, SessionOptionsCreator sessionOptionsCreator) {

@@ -14,10 +14,11 @@ public final class QnnProviderOptions {
         RuntimeConfig runtimeConfig = config == null ? new RuntimeConfig() : config;
         Map<String, String> options = new LinkedHashMap<>();
         if (provider == RuntimeProvider.QNN_CPU) {
-            options.put("backend_path", QnnHtpRuntimeEnvironment.resolvePreparedLibraryPath(CPU_BACKEND_LIBRARY));
+            options.put("backend_path", CPU_BACKEND_LIBRARY);
         } else if (provider == RuntimeProvider.QNN_HTP) {
-            options.put("backend_path", QnnHtpRuntimeEnvironment.resolvePreparedLibraryPath(HTP_BACKEND_LIBRARY));
+            options.put("backend_path", HTP_BACKEND_LIBRARY);
             options.put("htp_performance_mode", runtimeConfig.htpPerformanceMode);
+            options.put("offload_graph_io_quantization", "0");
             if (runtimeConfig.qnnSocModel > 0) {
                 options.put("soc_model", String.valueOf(runtimeConfig.qnnSocModel));
             }

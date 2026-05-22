@@ -77,7 +77,7 @@ The initial migration plan named this provisional target:
 - `com.qualcomm.qti:onnxruntime-android-qnn`
 - `com.qualcomm.qti:qnn-runtime:2.45.0`
 
-That tuple is now superseded for implementation purposes.
+That tuple is no longer the only relevant reference point.
 
 Reason:
 
@@ -85,7 +85,18 @@ Reason:
   - `com.microsoft.onnxruntime:onnxruntime-android-qnn:1.24.3`
   - `com.qualcomm.qti:qnn-runtime:2.42.0`
 
-Phase 2 must implement the artifact-backed tuple above rather than keep chasing the older assumption.
+## Phase 2.5 Runtime Pin
+
+Phase 2.5 device validation now pins the app-side runtime to:
+
+- `com.microsoft.onnxruntime:onnxruntime-android-qnn:1.24.3`
+- `com.qualcomm.qti:qnn-runtime:2.45.0`
+
+Why this supersedes the earlier 2.42.0 implementation pin:
+
+- The Qualcomm-maintained Android QNN docs validate the Maven lane against `qnn-runtime:2.45.0`.
+- The Snapdragon 8 Gen 2 rerun removed the earlier `Using newer context binary on old SDK` failure only after the app-side runtime was aligned to the newer lane and the precompiled artifacts were regenerated for the same family/runtime track.
+- Phase 2.5 therefore treats `2.45.0` as the minimum supported app-side runtime for the precompiled Android lane, while the earlier `2.42.0` inspection record remains useful as historical artifact evidence.
 
 ## Locked Java API Surface
 
@@ -103,10 +114,10 @@ Why this API is locked:
 
 For the new official lane:
 
-- Do not consume `app/libs/onnxruntime-release.aar`.
-- Do not depend on `third_party/onnxruntime-v1.17.1`.
-- Do not read from `app/src/main/jniLibs/arm64-v8a/`.
-- Do not read from `app/src/main/qnnassets/qnn/hexagon/`.
+- Do not consume a repo-vendored ORT Android AAR.
+- Do not depend on a vendored ORT source snapshot for the app lane.
+- Do not read from the legacy manually staged JNI runtime directory.
+- Do not read from the legacy manually staged Hexagon skel asset directory.
 - Let Gradle resolve native runtime contents from the official Maven AARs.
 - Restrict the new lane to `arm64-v8a`.
 
@@ -136,13 +147,13 @@ The new lane must not:
 
 ## Migration Implications
 
-Phase 2 implementation must therefore:
+The migrated app lane now:
 
-- add a parallel flavor, e.g. `qnnOfficialArm64`
-- bind that flavor to `onnxruntime-android-qnn:1.24.3`
-- rely on the transitive `qnn-runtime:2.42.0`
-- keep `cpuCompat` for emulator and safe baseline work
-- leave the frozen legacy custom-ORT/manual-QAIRT lane untouched until Phase 3 deletion
+- uses the parallel `qnnOfficialArm64` flavor
+- pins `onnxruntime-android-qnn:1.24.3`
+- pins `qnn-runtime:2.45.0`
+- keeps `cpuCompat` for emulator and safe baseline work
+- fully removes the legacy custom-ORT/manual-QAIRT lane from live build, runtime, and tooling paths
 
 ## First Verification Gate
 
@@ -151,4 +162,65 @@ The new lane is only considered valid when all of the following are true:
 - local Gradle resolution succeeds with the locked tuple
 - unit tests prove the new lane does not depend on the legacy custom AAR or manual staged runtime assets
 - instrumentation on the current Snapdragon device creates a strict QNN session through the new lane
-- retained QDQ models prove real NPU execution before the repo deletes legacy scope
+- retained or precompiled device proofs demonstrate real NPU execution before the repo deletes legacy scope
+
+## Retained ASR Strict Gate Decision
+
+Decision date: 2026-05-22
+
+Retained Zipformer ASR is no longer a mandatory strict-QNN gate for Phase 2 exit.
+
+Evidence:
+
+- The retained encoder audit at `artifacts/official-device-validation/20260522-kalama-qnn-official-r245/05-retained-asr-operator-audit.json` shows fixed inputs, but also a large set of non-listed or explicitly unsupported operators for QNN EP strict assumptions:
+  - `If=6`
+  - `Range=25`
+  - `Shape=360`
+  - `ConstantOfShape=25`
+  - `Reshape=180`
+  - `Constant=2101`
+- The Qualcomm-maintained ONNX Runtime QNN docs state:
+  - QNN EP supports only a subset of ONNX operators
+  - loops and `If` are not supported
+  - dynamic shapes must be fixed to specific values
+- The real strict device log at `artifacts/official-device-validation/20260522-kalama-qnn-official-r245/01-retained-asr-strict-real-logcat.txt` shows QNN EP rejecting attention-region nodes on the current Snapdragon 8 Gen 2 target before ORT falls back to CPU assignment, including nodes such as `MatMul`, `Reshape`, `Transpose`, `Slice`, and `Unsqueeze` inside the retained encoder partition.
+
+Contract consequence:
+
+- Do not keep spending app-runtime effort trying to make retained ASR a Phase 2 strict gate.
+- Reclassify retained ASR as:
+  - a fallback lane
+  - a context-generation source lane
+  - a non-strict reference lane
+- The replacement Phase 2 success criterion is:
+  - precompiled ASR strict pass
+- precompiled punctuation strict pass
+- real app-flow smoke green on the same Snapdragon target
+- retained ASR only needs to remain usable as a reference or fallback source lane
+
+## Sample-Flow Root Cause And Resolution
+
+Resolution date: 2026-05-22
+
+The remaining real-app blocker on the Snapdragon 8 Gen 2 target was not a provider-option issue.
+
+Root cause:
+
+- `runSample()` fed prerecorded audio through the same partial-emission loop used for live audio.
+- Because the prerecorded sample is consumed much faster than wall-clock playback, the orchestrator repeatedly re-ran partial decode work for the same segment while the sample was still being drained.
+- This inflated the sample path until the UI could sit in `RUNNING` for minutes even though strict model bring-up was already green.
+
+Resolution:
+
+- Keep live partial emission behavior for the microphone path.
+- Run prerecorded sample assets through an offline sample mode that does not spam partial decodes during the drain loop.
+- Preserve the strict precompiled model/runtime contract; no provider-option tuning was required for this unblock.
+
+Evidence:
+
+- no-postprocess sample-path regression fixed:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun11-no-postprocess-sample-mode/01-no-postprocess-instrumentation.txt`
+- real app-flow smoke green after the sample-path fix:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun13-ui-smoke-awake/01-ui-smoke-instrumentation.txt`
+- strict precompiled regression rerun still green:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun14-precompiled-strict-regression/01-precompiled-strict-instrumentation.txt`

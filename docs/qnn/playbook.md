@@ -34,9 +34,10 @@ For local sanity and emulator work, keep these packaging surfaces separate:
   - emulator-safe
   - CPU-safe local sanity path
   - translated `arm64-v8a` on `x86_64` emulator must still stay on this lane
-- `qnnArm64`
+- `qnnOfficialArm64`
   - physical Snapdragon path only
-  - custom QNN-enabled ORT runtime plus staged QAIRT native libraries
+  - official Android QNN Maven runtime lane
+  - repo-owned support shims under `app/src/qnnOfficialArm64/`
 
 ## What "NPU-ready" means in this repo
 
@@ -46,7 +47,7 @@ A model is ready for strict Android QNN validation only when all of these are tr
 - the graph uses fixed shapes where QNN HTP requires them
 - the bundle manifest records the right metadata
 - the bundle is synced into `BKMeeting/modelassets`
-- the app stages a custom QNN-capable ORT runtime and QNN native libraries
+- the app resolves the official Android QNN runtime lane and packages the required support shims
 - strict validation passes on a real Snapdragon target
 
 Quantized alone is not enough.
@@ -67,8 +68,8 @@ Quantized alone is not enough.
 
 - manifest-driven Android loading
 - provider-aware runtime wiring
-- custom ORT Android AAR integration
-- QNN native library packaging
+- official Android QNN Maven integration
+- packaged support-library extraction for the official lane
 - physical-device strict validation
 - benchmark and promotion decision
 
@@ -89,22 +90,23 @@ The helper scripts under `tools/qnn/` are designed to be machine-portable:
   - `JAVA_HOME`
   - `QNN_SDK_ROOT` or `QAIRT_ROOT`
 
-For the Android runtime package, decide these inputs first:
+For the Android runtime lane, decide these inputs first:
 
-- ORT source tag or commit
-- QAIRT/QNN SDK version
+- ONNX Runtime Android QNN artifact version
+- QAIRT/QNN runtime version
+- QAIRT SDK version for direct native probe parity
 - Android SDK root
 - Android NDK root
 - Android API level
 - target ABI: `arm64-v8a`
-- whether redistributable QNN libraries can be committed or must stay local-only
 
 Current repo notes:
 
 - the maintained helper scripts live under `tools/qnn/`
-- the vendored ORT source snapshot currently used in this repo is `third_party/onnxruntime-v1.17.1`
+- the app runtime lane is resolved from Maven, not from a vendored ORT source snapshot
 - QAIRT `2.46.0.260424` prefers Windows-host NDK `r26c`
 - the maintained helper-script baseline now targets Windows-host NDK `r26c`
+- the direct native probe now sources QNN runtime libraries from the local QAIRT SDK under `lib/aarch64-android`
 
 ## Frozen validation inputs
 
@@ -112,10 +114,10 @@ Freeze these exact inputs before any hosted-device rerun.
 
 ### Runtime package identity
 
-- ORT commit:
-  - `8f5c79cb63f09ef1302e85081093a3fe4da1bc7d`
-- ORT AAR SHA256:
-  - `DBCD1A3FA5AA88AEFDBFB24B59C49AEDFB95800978FAFB1D1252E2CE74CCE62E`
+- ONNX Runtime Android QNN artifact:
+  - `com.microsoft.onnxruntime:onnxruntime-android-qnn:1.24.3`
+- Qualcomm Android QNN runtime artifact:
+  - `com.qualcomm.qti:qnn-runtime:2.45.0`
 - QAIRT version:
   - `2.46.0.260424`
 - Android SDK root:
@@ -131,22 +133,12 @@ Freeze these exact inputs before any hosted-device rerun.
   - `Version 36.0.2-14143358`
 - QAIRT library inventory:
   - see `docs/qnn/validation-log.md` for the fully pinned host-side `lib/aarch64-android` inventory captured on `2026-05-21`
-- staged arm64 runtime inventory in the app:
-  - `libQnnHtp.so`
-  - `libQnnHtpPrepare.so`
-  - `libQnnHtpV68CalculatorStub.so`
-  - `libQnnHtpV68Stub.so`
-  - `libQnnHtpV69CalculatorStub.so`
-  - `libQnnHtpV69Stub.so`
-  - `libQnnHtpV73CalculatorStub.so`
-  - `libQnnHtpV73Stub.so`
-  - `libQnnHtpV75CalculatorStub.so`
-  - `libQnnHtpV75Stub.so`
-  - `libQnnHtpV79CalculatorStub.so`
-  - `libQnnHtpV79Stub.so`
-  - `libQnnHtpV81CalculatorStub.so`
-  - `libQnnHtpV81Stub.so`
-  - `libQnnSystem.so`
+- packaged support-library inventory in the app:
+  - `libc++.so`
+  - `libcutils.so`
+  - `libhardware.so`
+  - `libhidlbase.so`
+  - `libutils.so`
 
 ### Validation lanes
 
@@ -360,67 +352,29 @@ python -m tools.sync_android_bundle \
   --overwrite
 ```
 
-## Phase C: Build the Android QNN runtime package
+## Phase C: Prepare the official Android QNN lane
 
 Run these commands from `BKMeeting/`.
 
-### C1. Build the custom ORT Android runtime
-
-The repo-maintained helper flow is:
+### C1. Run local preflight
 
 ```powershell
-.\tools\qnn\build-ort-android-qnn.ps1 -SkipTests -SkipSubmoduleSync -BuildDir "third_party\onnxruntime-v1.17.1\build\Android-QNN"
-```
-
-Default resolution order inside the script:
-
-- ORT source:
-  - `third_party/onnxruntime-v1.17.1`
-- Android SDK:
-  - `ANDROID_SDK_ROOT`, then `ANDROID_HOME`
-- Android NDK:
-  - `ANDROID_NDK_ROOT`, then `<ANDROID_SDK_ROOT>/ndk/android-ndk-r26c`, then `<ANDROID_SDK_ROOT>/ndk/26.2.11394342`
-- QAIRT:
-  - `QNN_SDK_ROOT`, then `QAIRT_ROOT`, then `<ANDROID_SDK_ROOT>/qairt/2.46.0.260424`
-- Java:
-  - `JAVA_HOME`
-
-If your machine uses a different layout, pass explicit parameters instead of editing the script.
-
-### C2. Package the AAR into the app
-
-```powershell
-.\tools\qnn\package-ort-android-qnn-aar.ps1 -StageToApp
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts
 ```
 
 Expected result:
 
-- `app/libs/onnxruntime-release.aar`
-- `classes.jar` present
-- `OrtSession.SessionOptions.addQnn(Map)` visible
-- embedded JNI libs:
-  - `jni/arm64-v8a/libonnxruntime.so`
-  - `jni/arm64-v8a/libonnxruntime4j_jni.so`
+- official support libraries exist under `app/src/qnnOfficialArm64/minimal-jniLibs/arm64-v8a/`
+- QAIRT Android runtime libs are present under `<QAIRT_ROOT>/lib/aarch64-android`
+- `qnnOfficialArm64` APKs are already built or can be built locally
 
-### C3. Stage QAIRT runtime libraries
+### C2. Build the app lane
 
 ```powershell
-.\tools\qnn\stage-qairt-runtime.ps1
+.\gradlew.bat :app:assembleQnnOfficialArm64Debug :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
 ```
 
-Expected staging target:
-
-- `app/src/main/jniLibs/arm64-v8a/`
-
-Expected inventory:
-
-- `libQnnSystem.so`
-- `libQnnHtp.so`
-- `libQnnHtpPrepare.so`
-- versioned `libQnnHtpV*.so`
-- any required RPC bridge such as `libcdsprpc.so`
-
-### C4. Confirm provider options include the backend library
+### C3. Confirm provider options include the backend library
 
 For this repo's Android bring-up, QNN provider options must include `backend_path`.
 
@@ -528,14 +482,14 @@ powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1
 Build if needed:
 
 ```powershell
-.\gradlew.bat :app:assembleQnnArm64Debug :app:assembleQnnArm64DebugAndroidTest --no-daemon
+.\gradlew.bat :app:assembleQnnOfficialArm64Debug :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
 ```
 
 Install:
 
 ```bash
-adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/qnnArm64/debug/app-qnnArm64-debug.apk
-adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/androidTest/qnnArm64/debug/app-qnnArm64-debug-androidTest.apk
+adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/qnnOfficialArm64/debug/app-qnnOfficialArm64-debug.apk
+adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/androidTest/qnnOfficialArm64/debug/app-qnnOfficialArm64-debug-androidTest.apk
 ```
 
 ### E4. Prefer direct instrumentation over Gradle UTP

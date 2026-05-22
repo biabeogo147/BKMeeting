@@ -124,6 +124,7 @@ $AndroidNdkRoot = Get-FirstExistingPath -Candidates @(
 $QairtRoot = Get-FirstExistingPath -Candidates @(
     $env:QNN_SDK_ROOT,
     $env:QAIRT_ROOT,
+    $(if ($AndroidSdkRoot) { Join-Path $AndroidSdkRoot "qairt\2.45.0" }),
     $(if ($AndroidSdkRoot) { Join-Path $AndroidSdkRoot "qairt\2.46.0.260424" })
 )
 $JavaHome = Get-FirstExistingPath -Candidates @(
@@ -139,29 +140,33 @@ $JavaCommand = Get-ResolvedCommand -Name "java" -CandidatePaths @(
     $(if ($JavaHome) { Join-Path $JavaHome "bin\java.exe" })
 )
 
-$OrtAarPath = Join-Path $RepoRoot "app\libs\onnxruntime-release.aar"
-$QnnJniLibDir = Join-Path $RepoRoot "app\src\main\jniLibs\arm64-v8a"
-$QnnLibFiles = if (Test-Path -LiteralPath $QnnJniLibDir) {
-    Get-ChildItem -LiteralPath $QnnJniLibDir -Filter "*.so" -File | Sort-Object Name
+$OfficialSupportLibDir = Join-Path $RepoRoot "app\src\qnnOfficialArm64\minimal-jniLibs\arm64-v8a"
+$OfficialSupportLibFiles = if (Test-Path -LiteralPath $OfficialSupportLibDir) {
+    Get-ChildItem -LiteralPath $OfficialSupportLibDir -Filter "*.so" -File | Sort-Object Name
 } else {
     @()
 }
-$QnnRuntimeApk = Join-Path $RepoRoot "app\build\outputs\apk\qnnArm64\debug\app-qnnArm64-debug.apk"
-$QnnRuntimeTestApk = Join-Path $RepoRoot "app\build\outputs\apk\androidTest\qnnArm64\debug\app-qnnArm64-debug-androidTest.apk"
+$QnnRuntimeSdkLibDir = if ($QairtRoot) {
+    Join-Path $QairtRoot "lib\aarch64-android"
+} else {
+    $null
+}
+$QnnRuntimeApk = Join-Path $RepoRoot "app\build\outputs\apk\qnnOfficialArm64\debug\app-qnnOfficialArm64-debug.apk"
+$QnnRuntimeTestApk = Join-Path $RepoRoot "app\build\outputs\apk\androidTest\qnnOfficialArm64\debug\app-qnnOfficialArm64-debug-androidTest.apk"
 
 Add-PathCheck -Name "ssh" -Path $SshCommand -Failure "ssh not found on PATH"
 Add-PathCheck -Name "adb" -Path $AdbCommand -Failure "adb not found on PATH or under Android SDK platform-tools"
 Add-PathCheck -Name "java" -Path $JavaCommand -Failure "java not found on PATH or under JAVA_HOME"
 Add-PathCheck -Name "ANDROID_SDK_ROOT" -Path $AndroidSdkRoot -Failure "Android SDK root not found from ANDROID_SDK_ROOT, ANDROID_HOME, or local.properties sdk.dir"
 Add-PathCheck -Name "ANDROID_NDK_ROOT" -Path $AndroidNdkRoot -Failure "Android NDK root not found from ANDROID_NDK_ROOT or expected SDK r26c locations"
-Add-PathCheck -Name "QAIRT_ROOT" -Path $QairtRoot -Failure "QAIRT/QNN root not found from QNN_SDK_ROOT, QAIRT_ROOT, or Android SDK qairt\\2.46.0.260424"
-Add-CheckResult -Name "ORT_AAR" -Passed (Test-Path -LiteralPath $OrtAarPath) -Value $OrtAarPath -Failure "Missing app/libs/onnxruntime-release.aar"
-Add-CheckResult -Name "QNN_JNI_LIB_DIR" -Passed (Test-Path -LiteralPath $QnnJniLibDir) -Value $QnnJniLibDir -Failure "Missing app/src/main/jniLibs/arm64-v8a"
-Add-CheckResult -Name "QNN_JNI_LIB_COUNT" -Passed ($QnnLibFiles.Count -gt 0) -Value ($QnnLibFiles.Name -join ", ") -Failure "No QNN runtime .so files found under app/src/main/jniLibs/arm64-v8a"
+Add-PathCheck -Name "QAIRT_ROOT" -Path $QairtRoot -Failure "QAIRT/QNN root not found from QNN_SDK_ROOT, QAIRT_ROOT, or Android SDK qairt\\2.45.0 / qairt\\2.46.0.260424"
+Add-CheckResult -Name "OFFICIAL_SUPPORT_LIB_DIR" -Passed (Test-Path -LiteralPath $OfficialSupportLibDir) -Value $OfficialSupportLibDir -Failure "Missing app/src/qnnOfficialArm64/minimal-jniLibs/arm64-v8a"
+Add-CheckResult -Name "OFFICIAL_SUPPORT_LIB_COUNT" -Passed ($OfficialSupportLibFiles.Count -gt 0) -Value ($OfficialSupportLibFiles.Name -join ", ") -Failure "No official QNN support .so files found under app/src/qnnOfficialArm64/minimal-jniLibs/arm64-v8a"
+Add-CheckResult -Name "QAIRT_ANDROID_LIB_DIR" -Passed (Test-Path -LiteralPath $QnnRuntimeSdkLibDir) -Value $QnnRuntimeSdkLibDir -Failure "Missing QAIRT Android runtime libs under <QAIRT_ROOT>\\lib\\aarch64-android"
 
 if ($RequireBuiltArtifacts) {
-    Add-CheckResult -Name "QNN_ARM64_APK" -Passed (Test-Path -LiteralPath $QnnRuntimeApk) -Value $QnnRuntimeApk -Failure "Missing qnnArm64 app APK. Build :app:assembleQnnArm64Debug first."
-    Add-CheckResult -Name "QNN_ARM64_ANDROID_TEST_APK" -Passed (Test-Path -LiteralPath $QnnRuntimeTestApk) -Value $QnnRuntimeTestApk -Failure "Missing qnnArm64 androidTest APK. Build :app:assembleQnnArm64DebugAndroidTest first."
+    Add-CheckResult -Name "QNN_OFFICIAL_ARM64_APK" -Passed (Test-Path -LiteralPath $QnnRuntimeApk) -Value $QnnRuntimeApk -Failure "Missing qnnOfficialArm64 app APK. Build :app:assembleQnnOfficialArm64Debug first."
+    Add-CheckResult -Name "QNN_OFFICIAL_ARM64_ANDROID_TEST_APK" -Passed (Test-Path -LiteralPath $QnnRuntimeTestApk) -Value $QnnRuntimeTestApk -Failure "Missing qnnOfficialArm64 androidTest APK. Build :app:assembleQnnOfficialArm64DebugAndroidTest first."
 }
 
 $Failures = @($CheckResults | Where-Object { -not $_.Passed })

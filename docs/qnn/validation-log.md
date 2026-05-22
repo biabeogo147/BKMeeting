@@ -5,6 +5,93 @@ This file records dated QNN runtime checkpoints and blockers.
 For the maintained runbook, use `docs/qnn/playbook.md`.
 For the canonical troubleshooting checklist for `14001`, use `docs/qnn/htp-device-create-failure.md`.
 
+## 2026-05-22: Phase 3 cleanup closed with official lane still green
+
+This checkpoint closes the repo-cleanup phase after the official Android QNN migration and re-proves the live lane on the Snapdragon 8 Gen 2 target.
+
+### What was removed from live repo scope
+
+- repo-vendored custom ORT Android lane
+- legacy manually staged QNN JNI runtime directory
+- legacy Hexagon skel asset directory
+- legacy build/package/stage helper scripts
+- vendored `onnxruntime-v1.17.1` source snapshot
+
+### What was re-verified after cleanup
+
+- local preflight:
+  - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts`
+- local builds:
+  - `:app:testCpuCompatDebugUnitTest`
+  - `:app:testQnnOfficialArm64DebugUnitTest`
+  - `:app:assembleCpuCompatDebug`
+  - `:app:assembleQnnOfficialArm64Debug`
+  - `:app:assembleQnnOfficialArm64DebugAndroidTest`
+- strict precompiled ASR on device:
+  - `artifacts/official-device-validation/20260522-phase3-cleanup-precompiled-strict/11-precompiled-asr-strict.log`
+- strict precompiled punctuation on device:
+  - rerun directly through `adb shell am instrument ... AiHubVpcdQnnHtpStrictDeviceTest`
+  - result: `OK (1 test)` in `150.962s`
+- real app smoke on device:
+  - rerun directly through `adb shell am instrument ... QnnOfficialPrecompiledLaneSmokeTest`
+  - result: `OK (1 test)` in `164.742s`
+
+### Probe note
+
+The direct native QAIRT probe remains a diagnostic path, not the shipping proof:
+
+- when rerun against the local QAIRT SDK `2.46.0.260424`, the standalone probe segfaulted before instrumentation
+- the official app lane still loaded and executed strict precompiled sessions successfully on the same device
+- `tools/qnn/run-qnn-device-validation.ps1` was updated so direct probe runs only when explicitly requested or when the full default ladder is requested
+
+## 2026-05-22: Phase 2.5 unblock closed on `Kalama for arm64` / SM8550
+
+This checkpoint closes the Phase 2.5 unblock loop on the Snapdragon 8 Gen 2 target and leaves Phase 3 technically unlocked.
+
+### What was proven green
+
+- precompiled ASR strict:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun14-precompiled-strict-regression/01-precompiled-strict-instrumentation.txt`
+- precompiled punctuation strict:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun14-precompiled-strict-regression/01-precompiled-strict-instrumentation.txt`
+- real app UI smoke on the same device:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun13-ui-smoke-awake/01-ui-smoke-instrumentation.txt`
+
+### Root cause that actually blocked the real app flow
+
+The real app-flow blocker was not a QNN provider-option mismatch.
+
+It was a sample-path behavior bug:
+
+- `runSample()` processed prerecorded audio much faster than real-time playback
+- the orchestrator kept issuing partial decodes inside that prerecorded drain loop
+- this repeatedly re-decoded the same growing segment and stretched the sample flow into minutes
+- the strict precompiled sessions were already healthy; the user-visible blocker was the app-owned sample orchestration path
+
+### Fix direction that unblocked the device
+
+- keep the live microphone path behavior unchanged
+- treat prerecorded sample playback as an offline sample mode
+- stop spamming partial decodes during the prerecorded drain loop
+
+Regression proof after the fix:
+
+- no-postprocess sample-mode check:
+  - `artifacts/official-device-validation/20260522-kalama-qnn-official-r245-rerun11-no-postprocess-sample-mode/01-no-postprocess-instrumentation.txt`
+  - result: `OK (1 test)` in about `13s`
+
+### Hosted-device caveat
+
+The UI smoke requires the hosted device to be awake and unlocked before `ActivityScenario.launch(...)`.
+
+If the cloud device is sleeping or locked:
+
+- the app can launch into a valid runtime lane
+- but `ActivityScenario` may observe the activity dropping to `STOPPED`
+- and the smoke test will fail even though the runtime itself is healthy
+
+The passing app-flow record for this checkpoint therefore uses an awake/unlocked device session.
+
 ## 2026-05-21: local ladder freeze and emulator-safe readiness reset
 
 This checkpoint resets the local baseline so the next hosted-device session starts from a deterministic build, tunnel, and validation surface.

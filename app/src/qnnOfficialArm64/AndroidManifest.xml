@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+        <uses-native-library android:name="libhidlbase.so" android:required="false" />
+        <uses-native-library android:name="libbase.so" android:required="false" />
+        <uses-native-library android:name="libcutils.so" android:required="false" />
+        <uses-native-library android:name="libdmabufheap.so" android:required="false" />
+        <uses-native-library android:name="libhardware.so" android:required="false" />
+        <uses-native-library android:name="libutils.so" android:required="false" />
+        <uses-native-library android:name="libvmmem.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="vendor.qti.hardware.dsp@1.0.so" android:required="false" />
+    </application>
+
+</manifest>
