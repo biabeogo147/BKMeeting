@@ -196,6 +196,29 @@ public class BeamSearchTransducerDecoderTest {
         Assert.assertEquals(0, invokeComputeResumeStep(8, 16));
     }
 
+    @Test
+    public void resolveActiveBeamSize_greedyForcesSingleBeam() throws Exception {
+        Assert.assertEquals(
+                1,
+                invokeResolveActiveBeamSize("GREEDY", 4, 5)
+        );
+        Assert.assertEquals(
+                3,
+                invokeResolveActiveBeamSize("BEAM", 3, 5)
+        );
+        Assert.assertEquals(
+                5,
+                invokeResolveActiveBeamSize("BEAM", 0, 5)
+        );
+    }
+
+    @Test
+    public void buildDecoderCacheKey_usesLastTwoTokensOnly() throws Exception {
+        Assert.assertEquals("0:0", invokeBuildDecoderCacheKey(Collections.emptyList()));
+        Assert.assertEquals("0:7", invokeBuildDecoderCacheKey(Collections.singletonList(7)));
+        Assert.assertEquals("8:9", invokeBuildDecoderCacheKey(Arrays.asList(1, 8, 9)));
+    }
+
     // ==================== Tests for Internal Helper Methods ====================
     // Note: The following tests use reflection to test private methods.
     // In production, consider making these package-private or using a test-friendly design.
@@ -335,6 +358,30 @@ public class BeamSearchTransducerDecoderTest {
         );
         method.setAccessible(true);
         return (int) method.invoke(null, lastDecodedTimeStep, overlapSteps);
+    }
+
+    private static int invokeResolveActiveBeamSize(String modeName,
+                                                   int requestedBeamSize,
+                                                   int defaultBeamSize) throws Exception {
+        Class<?> partialDecodeModeClass = Class.forName("com.navis.bkacs.asr.api.AsrConfig$InferenceConfig$PartialDecodeMode");
+        Object mode = Enum.valueOf((Class<Enum>) partialDecodeModeClass.asSubclass(Enum.class), modeName);
+        Method method = BeamSearchTransducerDecoder.class.getDeclaredMethod(
+                "resolveActiveBeamSize",
+                partialDecodeModeClass,
+                int.class,
+                int.class
+        );
+        method.setAccessible(true);
+        return (int) method.invoke(null, mode, requestedBeamSize, defaultBeamSize);
+    }
+
+    private static String invokeBuildDecoderCacheKey(List<Integer> tokens) throws Exception {
+        Method method = BeamSearchTransducerDecoder.class.getDeclaredMethod(
+                "buildDecoderCacheKey",
+                List.class
+        );
+        method.setAccessible(true);
+        return (String) method.invoke(null, tokens);
     }
 
     private static float[][] readFrames(Object normalized) throws Exception {

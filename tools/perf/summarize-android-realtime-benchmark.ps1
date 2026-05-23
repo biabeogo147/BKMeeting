@@ -90,6 +90,11 @@ foreach ($file in $benchmarkFiles) {
         ttfpMs = $ttfpMs
         finalMs = $finalMs
         stoppedMs = $stoppedMs
+        firstPartialTotalMs = [double]$json.firstPartialTotalMs
+        firstPartialDecodeSteps = [double]$json.firstPartialDecodeSteps
+        firstPartialDecoderSessionRuns = [double]$json.firstPartialDecoderSessionRuns
+        firstPartialJoinerSessionRuns = [double]$json.firstPartialJoinerSessionRuns
+        partialTotalMsP95 = Get-PercentileValue -Values ([double[]]($json.partialTotalMsSamples | ForEach-Object { [double]$_ })) -Percentile 95
         meaningfulPartialCount = [int]$json.meaningfulPartialCount
         cumulativeValidEncoderSteps = [double]$json.cumulativeValidEncoderSteps
         cumulativeDecodeSteps = [double]$json.cumulativeDecodeSteps
@@ -115,6 +120,11 @@ $summary = [ordered]@{
         ttfpMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.ttfpMs }))
         finalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.finalMs }))
         stoppedMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.stoppedMs }))
+        firstPartialTotalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.firstPartialTotalMs }))
+        firstPartialDecodeSteps = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.firstPartialDecodeSteps }))
+        firstPartialDecoderSessionRuns = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.firstPartialDecoderSessionRuns }))
+        firstPartialJoinerSessionRuns = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.firstPartialJoinerSessionRuns }))
+        partialTotalMsP95 = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.partialTotalMsP95 }))
         meaningfulPartialCount = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.meaningfulPartialCount }))
         cumulativeValidEncoderSteps = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.cumulativeValidEncoderSteps }))
         cumulativeDecodeSteps = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.cumulativeDecodeSteps }))
@@ -159,10 +169,10 @@ foreach ($metricName in $summary.metrics.Keys) {
 $lines += ""
 $lines += "## Runs"
 $lines += ""
-$lines += "| Run | TTFP (ms) | Final (ms) | Partial Count | Valid Steps | Decode Steps | Resume Count | Reuse Count | Fallback Count | Saved Steps | Avg Decode/Partial |"
+$lines += "| Run | TTFP (ms) | First Partial (ms) | Partial P95 (ms) | Final (ms) | Partial Count | Decode Steps | Resume Count | Decoder Runs | Saved Steps | Avg Decode/Partial |"
 $lines += "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
 foreach ($run in $runs) {
-    $lines += "| $($run.runName) | $($run.ttfpMs) | $($run.finalMs) | $($run.meaningfulPartialCount) | $($run.cumulativeValidEncoderSteps) | $($run.cumulativeDecodeSteps) | $($run.partialResumeCount) | $($run.partialReuseHitCount) | $($run.partialFullDecodeFallbackCount) | $($run.resumedDecodeStepsSavedEstimate) | $($run.avgDecodeStepsPerMeaningfulPartial) |"
+    $lines += "| $($run.runName) | $($run.ttfpMs) | $($run.firstPartialTotalMs) | $($run.partialTotalMsP95) | $($run.finalMs) | $($run.meaningfulPartialCount) | $($run.cumulativeDecodeSteps) | $($run.partialResumeCount) | $($run.decoderSessionRuns) | $($run.resumedDecodeStepsSavedEstimate) | $($run.avgDecodeStepsPerMeaningfulPartial) |"
 }
 
 $lines | Set-Content -Path $summaryMdPath -Encoding UTF8

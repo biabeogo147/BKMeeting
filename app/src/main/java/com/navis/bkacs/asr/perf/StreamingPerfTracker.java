@@ -11,6 +11,10 @@ public class StreamingPerfTracker {
     private long firstPartialAtMs = -1L;
     private long finalResultAtMs = -1L;
     private long stoppedAtMs = -1L;
+    private long firstPartialTotalMs = -1L;
+    private long firstPartialDecodeSteps = -1L;
+    private int firstPartialDecoderSessionRuns = -1;
+    private int firstPartialJoinerSessionRuns = -1;
     private int meaningfulPartialCount;
     private int duplicatePartialSuppressedCount;
     private long featureFramesSeen;
@@ -63,6 +67,21 @@ public class StreamingPerfTracker {
         if (runStartedAtMs >= 0L && eventAtMs >= runStartedAtMs) {
             partialEventOffsetsMs.add(eventAtMs - runStartedAtMs);
         }
+    }
+
+    public synchronized void recordFirstMeaningfulPartialMetrics(
+            long partialTotalMs,
+            long decodeSteps,
+            int decoderSessionRuns,
+            int joinerSessionRuns
+    ) {
+        if (firstPartialTotalMs >= 0L) {
+            return;
+        }
+        firstPartialTotalMs = Math.max(0L, partialTotalMs);
+        firstPartialDecodeSteps = Math.max(0L, decodeSteps);
+        firstPartialDecoderSessionRuns = Math.max(0, decoderSessionRuns);
+        firstPartialJoinerSessionRuns = Math.max(0, joinerSessionRuns);
     }
 
     public synchronized void recordFinalResult(
@@ -175,6 +194,10 @@ public class StreamingPerfTracker {
                 firstPartialAtMs,
                 finalResultAtMs,
                 stoppedAtMs,
+                firstPartialTotalMs,
+                firstPartialDecodeSteps,
+                firstPartialDecoderSessionRuns,
+                firstPartialJoinerSessionRuns,
                 meaningfulPartialCount,
                 duplicatePartialSuppressedCount,
                 featureFramesSeen,

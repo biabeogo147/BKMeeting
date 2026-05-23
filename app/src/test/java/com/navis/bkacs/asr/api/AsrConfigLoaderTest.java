@@ -50,6 +50,10 @@ public class AsrConfigLoaderTest {
         Assert.assertEquals(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, config.asr.runtime.executionMode);
         Assert.assertTrue(config.asr.inference.enablePhase1);
         Assert.assertTrue(config.asr.inference.enablePhase2);
+        Assert.assertTrue(config.asr.inference.enablePhase3);
+        Assert.assertEquals(1, config.asr.inference.partialBeamSize);
+        Assert.assertEquals(5, config.asr.inference.finalBeamSize);
+        Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.BEAM, config.asr.inference.partialDecodeMode);
         Assert.assertEquals("htp", config.asr.runtime.qnnBackendType);
         Assert.assertEquals("burst", config.asr.runtime.htpPerformanceMode);
         Assert.assertTrue(config.asr.runtime.enableProfiling);
@@ -63,7 +67,11 @@ public class AsrConfigLoaderTest {
         String json = "{"
                 + "\"inference\":{"
                 + "\"enablePhase1\":false,"
-                + "\"enablePhase2\":false"
+                + "\"enablePhase2\":false,"
+                + "\"enablePhase3\":false,"
+                + "\"partialBeamSize\":2,"
+                + "\"finalBeamSize\":6,"
+                + "\"partialDecodeMode\":\"GREEDY\""
                 + "}"
                 + "}";
         Context context = Mockito.mock(Context.class);
@@ -81,5 +89,9 @@ public class AsrConfigLoaderTest {
 
         Assert.assertFalse(config.asr.inference.enablePhase1);
         Assert.assertFalse(config.asr.inference.enablePhase2);
+        Assert.assertFalse(config.asr.inference.enablePhase3);
+        Assert.assertEquals(2, config.asr.inference.partialBeamSize);
+        Assert.assertEquals(6, config.asr.inference.finalBeamSize);
+        Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY, config.asr.inference.partialDecodeMode);
     }
 }

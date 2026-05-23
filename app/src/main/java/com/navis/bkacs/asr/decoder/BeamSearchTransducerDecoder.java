@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 
+import com.navis.bkacs.asr.api.AsrConfig;
 import com.navis.bkacs.asr.model.OnnxModelInspector;
 import com.navis.bkacs.modelbundle.AiHubIoContract;
 
@@ -37,11 +38,14 @@ public class BeamSearchTransducerDecoder {
     private final AiHubIoContract encoderIoContract;
     private final boolean enablePhase1ValidOutputLength;
     private final List<DecodeCheckpoint> checkpoints = new ArrayList<>();
+    private final Map<String, float[][]> decoderOutputCache = new HashMap<>();
     
     private float[][] encoderOutput; // [time][encoderDim]
     private int encoderOutputLen;
     private List<BeamHypothesis> beams;
     private int currentTimeStep;
+    private int activeBeamSize;
+    private boolean decoderCacheEnabled;
     private int lastEncoderInputFrames;
     private int lastValidEncoderSteps;
     private int lastDecodeSteps;
@@ -114,6 +118,7 @@ public class BeamSearchTransducerDecoder {
         this.currentTimeStep = 0;
         this.lastEncoderInputFrames = features.length;
         this.lastValidEncoderSteps = encoderOutputLen;
+        this.decoderOutputCache.clear();
 
         // Initialize beams
         initializeBeams();
@@ -307,7 +312,7 @@ public class BeamSearchTransducerDecoder {
             float[] logits = runJoiner(encoderFrame, decoderOut);
             
             // Get top-K tokens (excluding blank)
-            List<TokenScore> topTokens = getTopTokens(logits, beamSize + 1);
+            List<TokenScore> topTokens = getTopTokens(logits, activeBeamSize + 1);
             
             for (TokenScore ts : topTokens) {
                 if (ts.tokenId == BLANK_TOKEN_ID) {
@@ -324,7 +329,7 @@ public class BeamSearchTransducerDecoder {
         }
         
         // Prune beams to keep top beamSize
-        beams = pruneBeams(newBeams, beamSize);
+        beams = pruneBeams(newBeams, activeBeamSize);
 
         currentTimeStep++;
         lastDecodeSteps++;
@@ -363,9 +368,21 @@ public class BeamSearchTransducerDecoder {
         this.encoderOutput = null;
         this.encoderOutputLen = 0;
         this.currentTimeStep = 0;
+        this.activeBeamSize = beamSize;
+        this.decoderCacheEnabled = false;
+        this.decoderOutputCache.clear();
         resetLastPerfCounters();
         initializeBeams();
         resetCheckpointsWithCurrentBeams();
+    }
+
+    public void setDecodePolicy(
+            AsrConfig.InferenceConfig.PartialDecodeMode mode,
+            int requestedBeamSize,
+            boolean decoderCacheEnabled
+    ) {
+        this.activeBeamSize = resolveActiveBeamSize(mode, requestedBeamSize, beamSize);
+        this.decoderCacheEnabled = decoderCacheEnabled;
     }
 
     public DecodePerfCounters getLastPerfCounters() {
@@ -417,8 +434,40 @@ public class BeamSearchTransducerDecoder {
     static int computeResumeStep(int lastDecodedTimeStep, int overlapSteps) {
         return Math.max(0, lastDecodedTimeStep - Math.max(0, overlapSteps));
     }
+
+    static int resolveActiveBeamSize(
+            AsrConfig.InferenceConfig.PartialDecodeMode mode,
+            int requestedBeamSize,
+            int defaultBeamSize
+    ) {
+        if (mode == AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY) {
+            return 1;
+        }
+        return Math.max(1, requestedBeamSize > 0 ? requestedBeamSize : defaultBeamSize);
+    }
+
+    static String buildDecoderCacheKey(List<Integer> tokens) {
+        int seqLen = tokens == null ? 0 : tokens.size();
+        int left = BLANK_TOKEN_ID;
+        int right = BLANK_TOKEN_ID;
+        if (seqLen >= 1) {
+            right = tokens.get(seqLen - 1);
+        }
+        if (seqLen >= 2) {
+            left = tokens.get(seqLen - 2);
+        }
+        return left + ":" + right;
+    }
     
     private float[][] runDecoder(List<Integer> tokens) throws OrtException {
+        String cacheKey = buildDecoderCacheKey(tokens);
+        if (decoderCacheEnabled) {
+            float[][] cached = decoderOutputCache.get(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
+        }
+
         // Create token tensor [batch=1, 2]
         int seqLen = tokens.size();
         long[][] yData = new long[1][2];
@@ -448,6 +497,9 @@ public class BeamSearchTransducerDecoder {
         //yLensTensor.close();
         decoderOutTensor.close();
         
+        if (decoderCacheEnabled) {
+            decoderOutputCache.put(cacheKey, lastFrame);
+        }
         return lastFrame;
     }
     

@@ -20,6 +20,10 @@ public class AsrConfigTest {
         Assert.assertTrue(config.inference.enableTokenTimestamps);
         Assert.assertTrue(config.inference.enablePhase1);
         Assert.assertTrue(config.inference.enablePhase2);
+        Assert.assertTrue(config.inference.enablePhase3);
+        Assert.assertEquals(1, config.inference.partialBeamSize);
+        Assert.assertEquals(5, config.inference.finalBeamSize);
+        Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.BEAM, config.inference.partialDecodeMode);
         Assert.assertEquals(200, config.inference.emitPartialIntervalMs);
         Assert.assertEquals(80, config.inference.maxBufferedChunks);
         Assert.assertEquals("zipformer/fp32", config.model.modelName);
@@ -40,7 +44,19 @@ public class AsrConfigTest {
                 new AsrConfig.PreprocessConfig(true, true, true),
                 new AsrConfig.PipelineConfig(false),
                 new AsrConfig.VadConfig(500, 100),
-                new AsrConfig.InferenceConfig(false, 500, 100, 4, 2, false, false),
+                new AsrConfig.InferenceConfig(
+                        false,
+                        500,
+                        100,
+                        4,
+                        2,
+                        false,
+                        false,
+                        false,
+                        2,
+                        6,
+                        AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY
+                ),
                 new AsrConfig.ModelConfig(
                         "custom/model",
                         "models/asr/custom/fp32",
@@ -56,6 +72,10 @@ public class AsrConfigTest {
         Assert.assertFalse(config.inference.enableTokenTimestamps);
         Assert.assertFalse(config.inference.enablePhase1);
         Assert.assertFalse(config.inference.enablePhase2);
+        Assert.assertFalse(config.inference.enablePhase3);
+        Assert.assertEquals(2, config.inference.partialBeamSize);
+        Assert.assertEquals(6, config.inference.finalBeamSize);
+        Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY, config.inference.partialDecodeMode);
         Assert.assertEquals("custom/model", config.model.modelName);
         Assert.assertEquals("models/asr/custom/fp32", config.model.assetsBundleDir);
         Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);

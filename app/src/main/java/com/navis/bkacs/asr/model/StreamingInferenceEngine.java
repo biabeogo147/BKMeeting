@@ -201,6 +201,11 @@ public class StreamingInferenceEngine {
             long encoderRunStartMs = SystemClock.elapsedRealtime();
             decoder.encodeFeatures(features);
             long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
+            decoder.setDecodePolicy(
+                    config.enablePhase3 ? config.partialDecodeMode : AsrConfig.InferenceConfig.PartialDecodeMode.BEAM,
+                    config.enablePhase3 ? config.partialBeamSize : BEAM_SIZE,
+                    config.enablePhase3
+            );
 
             PartialDecodePlan plan = planPartialDecode(
                     config.enablePhase2,
@@ -329,6 +334,11 @@ public class StreamingInferenceEngine {
             long encoderRunStartMs = SystemClock.elapsedRealtime();
             decoder.encodeFeatures(allFeatures);
             long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
+            decoder.setDecodePolicy(
+                    AsrConfig.InferenceConfig.PartialDecodeMode.BEAM,
+                    config.enablePhase3 ? config.finalBeamSize : BEAM_SIZE,
+                    false
+            );
 
             long decodeLoopStartMs = SystemClock.elapsedRealtime();
             while (decoder.decodeStep()) {

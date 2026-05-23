@@ -38,7 +38,11 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private static final String PERF_TAG = "ASR_PERF";
     private static final int LIVE_MIN_PARTIAL_FEATURE_DELTA = 1;
     private static final int SAMPLE_MIN_PARTIAL_FEATURE_DELTA = 8;
+    private static final int PHASE3_LIVE_FIRST_PARTIAL_FEATURE_DELTA = 1;
+    private static final int PHASE3_SAMPLE_FIRST_PARTIAL_FEATURE_DELTA = 4;
     private static final long SAMPLE_MIN_PARTIAL_INTERVAL_MS = 1_000L;
+    private static final long PHASE3_LIVE_FIRST_PARTIAL_INTERVAL_MS = 120L;
+    private static final long PHASE3_SAMPLE_FIRST_PARTIAL_INTERVAL_MS = 400L;
 
     private final Context appContext;
     private final BackpressurePolicy backpressurePolicy;
@@ -298,12 +302,21 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
 
         long throttleClockMs = audioTimeMs;
+        boolean firstPartialPending = lastPartialEmitAt <= 0L;
         long minIntervalMs = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
                 ? Math.max(SAMPLE_MIN_PARTIAL_INTERVAL_MS, config.asr.inference.emitPartialIntervalMs * 4L)
                 : config.asr.inference.emitPartialIntervalMs;
         int minNewFeatureFrames = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
                 ? SAMPLE_MIN_PARTIAL_FEATURE_DELTA
                 : LIVE_MIN_PARTIAL_FEATURE_DELTA;
+        if (config.asr.inference.enablePhase3 && firstPartialPending) {
+            minIntervalMs = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
+                    ? PHASE3_SAMPLE_FIRST_PARTIAL_INTERVAL_MS
+                    : Math.min(config.asr.inference.emitPartialIntervalMs, PHASE3_LIVE_FIRST_PARTIAL_INTERVAL_MS);
+            minNewFeatureFrames = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
+                    ? PHASE3_SAMPLE_FIRST_PARTIAL_FEATURE_DELTA
+                    : PHASE3_LIVE_FIRST_PARTIAL_FEATURE_DELTA;
+        }
 
         if (throttleClockMs - lastPartialEmitAt < minIntervalMs || !inference.hasPartialWork(minNewFeatureFrames)) {
             return;
@@ -318,6 +331,13 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
             lastPartialEmitAt = throttleClockMs;
             if (perfTracker != null) {
+                StreamingInferenceEngine.DecodeCallMetrics metrics = inference.getLastDecodeCallMetrics();
+                perfTracker.recordFirstMeaningfulPartialMetrics(
+                        partialTotalMs,
+                        metrics.decodeStepsThisCall,
+                        metrics.decoderSessionRunsThisCall,
+                        metrics.joinerSessionRunsThisCall
+                );
                 perfTracker.recordMeaningfulPartial(SystemClock.elapsedRealtime(), partialTotalMs);
             }
         }

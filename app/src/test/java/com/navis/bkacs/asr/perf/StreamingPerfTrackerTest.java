@@ -52,4 +52,18 @@ public class StreamingPerfTrackerTest {
         Assert.assertEquals(1, snapshot.partialFullDecodeFallbackCount);
         Assert.assertEquals(48L, snapshot.resumedDecodeStepsSavedEstimate);
     }
+
+    @Test
+    public void snapshot_capturesFirstMeaningfulPartialMetrics() {
+        StreamingPerfTracker tracker = new StreamingPerfTracker("phase3");
+        tracker.recordFirstMeaningfulPartialMetrics(61L, 42L, 7, 7);
+        tracker.recordFirstMeaningfulPartialMetrics(99L, 88L, 11, 11);
+
+        StreamingPerfSnapshot snapshot = tracker.snapshot();
+
+        Assert.assertEquals(61L, snapshot.firstPartialTotalMs);
+        Assert.assertEquals(42L, snapshot.firstPartialDecodeSteps);
+        Assert.assertEquals(7, snapshot.firstPartialDecoderSessionRuns);
+        Assert.assertEquals(7, snapshot.firstPartialJoinerSessionRuns);
+    }
 }

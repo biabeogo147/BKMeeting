@@ -54,7 +54,13 @@ public final class AsrConfigLoader {
                         inferNode.optInt("intraOpThreads", fallback.asr.inference.intraOpThreads),
                         inferNode.optInt("interOpThreads", fallback.asr.inference.interOpThreads),
                         inferNode.optBoolean("enablePhase1", fallback.asr.inference.enablePhase1),
-                        inferNode.optBoolean("enablePhase2", fallback.asr.inference.enablePhase2)
+                        inferNode.optBoolean("enablePhase2", fallback.asr.inference.enablePhase2),
+                        inferNode.optBoolean("enablePhase3", fallback.asr.inference.enablePhase3),
+                        inferNode.optInt("partialBeamSize", fallback.asr.inference.partialBeamSize),
+                        inferNode.optInt("finalBeamSize", fallback.asr.inference.finalBeamSize),
+                        AsrConfig.InferenceConfig.PartialDecodeMode.fromName(
+                                inferNode.optString("partialDecodeMode", fallback.asr.inference.partialDecodeMode.name())
+                        )
                 );
             }
 

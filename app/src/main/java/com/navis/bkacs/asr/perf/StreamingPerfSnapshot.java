@@ -14,6 +14,10 @@ public final class StreamingPerfSnapshot {
     public final long firstPartialAtMs;
     public final long finalResultAtMs;
     public final long stoppedAtMs;
+    public final long firstPartialTotalMs;
+    public final long firstPartialDecodeSteps;
+    public final int firstPartialDecoderSessionRuns;
+    public final int firstPartialJoinerSessionRuns;
     public final int meaningfulPartialCount;
     public final int duplicatePartialSuppressedCount;
     public final long featureFramesSeen;
@@ -44,6 +48,10 @@ public final class StreamingPerfSnapshot {
             long firstPartialAtMs,
             long finalResultAtMs,
             long stoppedAtMs,
+            long firstPartialTotalMs,
+            long firstPartialDecodeSteps,
+            int firstPartialDecoderSessionRuns,
+            int firstPartialJoinerSessionRuns,
             int meaningfulPartialCount,
             int duplicatePartialSuppressedCount,
             long featureFramesSeen,
@@ -73,6 +81,10 @@ public final class StreamingPerfSnapshot {
         this.firstPartialAtMs = firstPartialAtMs;
         this.finalResultAtMs = finalResultAtMs;
         this.stoppedAtMs = stoppedAtMs;
+        this.firstPartialTotalMs = Math.max(-1L, firstPartialTotalMs);
+        this.firstPartialDecodeSteps = Math.max(-1L, firstPartialDecodeSteps);
+        this.firstPartialDecoderSessionRuns = Math.max(-1, firstPartialDecoderSessionRuns);
+        this.firstPartialJoinerSessionRuns = Math.max(-1, firstPartialJoinerSessionRuns);
         this.meaningfulPartialCount = meaningfulPartialCount;
         this.duplicatePartialSuppressedCount = duplicatePartialSuppressedCount;
         this.featureFramesSeen = featureFramesSeen;

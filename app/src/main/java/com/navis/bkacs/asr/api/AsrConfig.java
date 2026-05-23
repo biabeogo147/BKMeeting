@@ -115,20 +115,41 @@ public class AsrConfig {
     }
 
     public static class InferenceConfig {
+        public enum PartialDecodeMode {
+            BEAM,
+            GREEDY;
+
+            public static PartialDecodeMode fromName(String value) {
+                if (value == null || value.trim().isEmpty()) {
+                    return BEAM;
+                }
+                for (PartialDecodeMode mode : values()) {
+                    if (mode.name().equalsIgnoreCase(value.trim())) {
+                        return mode;
+                    }
+                }
+                return BEAM;
+            }
+        }
+
         public final boolean enableTokenTimestamps;
         public final boolean enablePhase1;
         public final boolean enablePhase2;
+        public final boolean enablePhase3;
+        public final int partialBeamSize;
+        public final int finalBeamSize;
+        public final PartialDecodeMode partialDecodeMode;
         public final int emitPartialIntervalMs;
         public final int maxBufferedChunks;
         public final int intraOpThreads;
         public final int interOpThreads;
 
         public InferenceConfig() {
-            this(true, 200, 80, 2, 1, true, true);
+            this(true, 200, 80, 2, 1, true, true, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
         }
 
         public InferenceConfig(boolean enableTokenTimestamps, int emitPartialIntervalMs, int maxBufferedChunks, int intraOpThreads, int interOpThreads) {
-            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, true, true);
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, true, true, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
         }
 
         public InferenceConfig(
@@ -139,7 +160,7 @@ public class AsrConfig {
                 int interOpThreads,
                 boolean enablePhase1
         ) {
-            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, enablePhase1, true);
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, enablePhase1, true, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
         }
 
         public InferenceConfig(
@@ -151,6 +172,22 @@ public class AsrConfig {
                 boolean enablePhase1,
                 boolean enablePhase2
         ) {
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, enablePhase1, enablePhase2, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
+        }
+
+        public InferenceConfig(
+                boolean enableTokenTimestamps,
+                int emitPartialIntervalMs,
+                int maxBufferedChunks,
+                int intraOpThreads,
+                int interOpThreads,
+                boolean enablePhase1,
+                boolean enablePhase2,
+                boolean enablePhase3,
+                int partialBeamSize,
+                int finalBeamSize,
+                PartialDecodeMode partialDecodeMode
+        ) {
             this.enableTokenTimestamps = enableTokenTimestamps;
             this.emitPartialIntervalMs = emitPartialIntervalMs;
             this.maxBufferedChunks = maxBufferedChunks;
@@ -158,7 +195,13 @@ public class AsrConfig {
             this.interOpThreads = interOpThreads;
             this.enablePhase1 = enablePhase1;
             this.enablePhase2 = enablePhase2;
+            this.enablePhase3 = enablePhase3;
+            this.partialBeamSize = Math.max(1, partialBeamSize);
+            this.finalBeamSize = Math.max(1, finalBeamSize);
+            this.partialDecodeMode = partialDecodeMode == null ? PartialDecodeMode.BEAM : partialDecodeMode;
         }
+
+        private static final int BEAM_SIZE_DEFAULT = 5;
     }
 
     public static class ModelConfig {

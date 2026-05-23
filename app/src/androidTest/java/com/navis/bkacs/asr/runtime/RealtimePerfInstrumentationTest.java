@@ -91,6 +91,9 @@ public class RealtimePerfInstrumentationTest {
         Assert.assertTrue("ttfpMs should be >= 0", snapshot.getTtfpMs() >= 0L);
         Assert.assertTrue("finalMs should be >= ttfpMs", snapshot.getFinalMs() >= snapshot.getTtfpMs());
         Assert.assertTrue("cumulativeDecodeSteps should be >= 0", snapshot.cumulativeDecodeSteps >= 0L);
+        Assert.assertTrue("firstPartialTotalMs should be > 0", snapshot.firstPartialTotalMs > 0L);
+        Assert.assertTrue("firstPartialDecodeSteps should be > 0", snapshot.firstPartialDecodeSteps > 0L);
+        Assert.assertTrue("firstPartialDecoderSessionRuns should be > 0", snapshot.firstPartialDecoderSessionRuns > 0);
         Assert.assertTrue("partialResumeCount should be > 0", snapshot.partialResumeCount > 0);
         Assert.assertEquals("partialFullDecodeFallbackCount should stay at 0", 0, snapshot.partialFullDecodeFallbackCount);
     }
