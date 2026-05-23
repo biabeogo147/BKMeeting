@@ -24,6 +24,7 @@ import java.util.List;
 public class StreamingInferenceEngine {
     private static final int BEAM_SIZE = 5;
     private static final int FEATURE_CHUNK_FRAMES = 16;
+    private static final int SAMPLES_PER_FEATURE_FRAME = 160;
     
     private final AsrConfig.InferenceConfig config;
     private final boolean modelReady;
@@ -37,6 +38,7 @@ public class StreamingInferenceEngine {
     private List<Short> sampleBuffer;
     private List<float[]> featureBuffer;
     private BeamSearchTransducerDecoder.DecodeResult lastPartialResult;
+    private DecodedTokensResult lastPartialDecodedTokens;
     private int lastPartialFeatureCount;
     private long lastPartialSegmentEndMs;
     
@@ -100,9 +102,8 @@ public class StreamingInferenceEngine {
         }
         
 
-        int samplesPerFrame = 160;
-        while (sampleBuffer.size() >= samplesPerFrame * FEATURE_CHUNK_FRAMES) {
-            short[] chunk = new short[samplesPerFrame * FEATURE_CHUNK_FRAMES];
+        while (sampleBuffer.size() >= SAMPLES_PER_FEATURE_FRAME * FEATURE_CHUNK_FRAMES) {
+            short[] chunk = new short[SAMPLES_PER_FEATURE_FRAME * FEATURE_CHUNK_FRAMES];
             for (int i = 0; i < chunk.length; i++) {
                 chunk[i] = sampleBuffer.get(i);
             }
@@ -163,29 +164,39 @@ public class StreamingInferenceEngine {
             return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
         }
 
-        
         if (featureBuffer.isEmpty()) {
             return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
         }
-        
+
+        if (canReuseLastPartialResult()) {
+            return lastPartialDecodedTokens == null
+                    ? decodedTokensFrom(lastPartialResult)
+                    : lastPartialDecodedTokens;
+        }
+
         try {
             float[][] features = featureBuffer.toArray(new float[0][]);
             decoder.encodeFeatures(features);
-            
+
             while (decoder.decodeStep()) {
                 // Continue decoding
             }
-            
-            lastPartialResult = decoder.getPartialResult();
+
+            BeamSearchTransducerDecoder.DecodeResult partialResult = decoder.getPartialResult();
+            if (matchesPreviousPartial(partialResult)) {
+                lastPartialFeatureCount = featureBuffer.size();
+                lastPartialSegmentEndMs = segmentEndMs;
+                return lastPartialDecodedTokens == null
+                        ? decodedTokensFrom(partialResult)
+                        : lastPartialDecodedTokens;
+            }
+
+            lastPartialResult = partialResult;
             lastPartialFeatureCount = featureBuffer.size();
             lastPartialSegmentEndMs = segmentEndMs;
-            String rawText = tokenizer.decode(lastPartialResult.tokenIds);
+            lastPartialDecodedTokens = decodedTokensFrom(partialResult);
+            return lastPartialDecodedTokens;
 
-            List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? lastPartialResult.tokenTimeSteps : null;
-            List<TokenTimestamp> timestamps = computeTokenTimestamps(lastPartialResult.tokenIds, tokenTimeSteps, lastPartialResult.timeSteps, segmentStartMs, segmentEndMs);
-
-            return new DecodedTokensResult(lastPartialResult.tokenIds, rawText, timestamps);
-            
         } catch (OrtException | IllegalArgumentException e) {
             return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
         }
@@ -198,7 +209,9 @@ public class StreamingInferenceEngine {
 
         try {
             if (canReuseLastPartialResult()) {
-                DecodedTokensResult cachedResult = decodedTokensFrom(lastPartialResult);
+                DecodedTokensResult cachedResult = lastPartialDecodedTokens == null
+                        ? decodedTokensFrom(lastPartialResult)
+                        : lastPartialDecodedTokens;
                 resetSegment();
                 return cachedResult;
             }
@@ -214,23 +227,31 @@ public class StreamingInferenceEngine {
             
             float[][] allFeatures = featureBuffer.toArray(new float[0][]);
             decoder.encodeFeatures(allFeatures);
-            
+
             while (decoder.decodeStep()) {
                 // Continue decoding
             }
-            
-            BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
-            String rawText = tokenizer.decode(finalResult.tokenIds);
 
-            List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? finalResult.tokenTimeSteps : null;
-            List<TokenTimestamp> timestamps = computeTokenTimestamps(finalResult.tokenIds, tokenTimeSteps, finalResult.timeSteps, segmentStartMs, segmentEndMs);
+            BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
+            DecodedTokensResult decoded = decodedTokensFrom(finalResult);
 
             resetSegment();
-            return new DecodedTokensResult(finalResult.tokenIds, rawText, timestamps);
-            
+            return decoded;
+
         } catch (OrtException | IllegalArgumentException e) {
             return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
         }
+    }
+
+    public boolean hasPartialWork(int minNewFeatureFrames) {
+        if (!modelReady || featureBuffer == null || featureBuffer.isEmpty()) {
+            return false;
+        }
+        int requiredFrames = Math.max(1, minNewFeatureFrames);
+        if (lastPartialFeatureCount < 0) {
+            return featureBuffer.size() >= requiredFrames;
+        }
+        return (featureBuffer.size() - lastPartialFeatureCount) >= requiredFrames;
     }
 
     private boolean canReuseLastPartialResult() {
@@ -240,6 +261,14 @@ public class StreamingInferenceEngine {
                 && segmentEndMs >= 0L
                 && lastPartialSegmentEndMs >= 0L
                 && (segmentEndMs - lastPartialSegmentEndMs) <= 600L;
+    }
+
+    private boolean matchesPreviousPartial(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
+        return decodeResult != null
+                && lastPartialResult != null
+                && decodeResult.timeSteps == lastPartialResult.timeSteps
+                && decodeResult.tokenIds.equals(lastPartialResult.tokenIds)
+                && decodeResult.tokenTimeSteps.equals(lastPartialResult.tokenTimeSteps);
     }
 
     private DecodedTokensResult decodedTokensFrom(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
@@ -264,6 +293,7 @@ public class StreamingInferenceEngine {
         sampleBuffer = new ArrayList<>();
         featureBuffer = new ArrayList<>();
         lastPartialResult = null;
+        lastPartialDecodedTokens = null;
         lastPartialFeatureCount = -1;
         lastPartialSegmentEndMs = -1L;
         

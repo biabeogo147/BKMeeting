@@ -32,6 +32,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private static final String TAG = "ASR_PIPELINE";
+    private static final int LIVE_MIN_PARTIAL_FEATURE_DELTA = 1;
+    private static final int SAMPLE_MIN_PARTIAL_FEATURE_DELTA = 8;
+    private static final long SAMPLE_MIN_PARTIAL_INTERVAL_MS = 1_000L;
 
     private final Context appContext;
     private final BackpressurePolicy backpressurePolicy;
@@ -53,6 +56,12 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private ExecutorService pipelineExecutor;
     private Queue<AudioFrame> queue;
     private long lastPartialEmitAt = 0L;
+
+    private enum PartialEmissionMode {
+        LIVE_REALTIME,
+        SAMPLE_THROTTLED,
+        FINAL_ONLY
+    }
 
     public StreamingAsrOrchestrator(Context context, BackpressurePolicy backpressurePolicy) {
         this.appContext = context.getApplicationContext();
@@ -148,14 +157,14 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         this.listener = listener;
     }
 
-    private void runExternalFrames(Iterable<AudioFrame> frames, boolean emitPartials) {
+    private void runExternalFrames(Iterable<AudioFrame> frames, PartialEmissionMode partialEmissionMode) {
         if (frames == null || preprocessor == null || vad == null || inference == null) {
             return;
         }
         emit(new RecognitionEvent.StateChanged(RecognizerState.RUNNING));
         for (AudioFrame frame : frames) {
             if (frame != null) {
-                processFrame(frame, emitPartials);
+                processFrame(frame, partialEmissionMode);
             }
         }
         flushFinalSegment();
@@ -182,7 +191,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                     config.asr.audio.sampleRate,
                     config.asr.audio.chunkMs
             );
-            runExternalFrames(frames, false);
+            runExternalFrames(frames, PartialEmissionMode.SAMPLE_THROTTLED);
         } catch (Exception e) {
             emit(new RecognitionEvent.Error("SAMPLE_DECODE_FAILED", e.getMessage(), e));
         }
@@ -204,23 +213,23 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 if (frame == null) {
                     continue;
                 }
-                processFrame(frame, true);
+                processFrame(frame, PartialEmissionMode.LIVE_REALTIME);
             }
         });
     }
 
     private void processFrame(AudioFrame frame) {
-        processFrame(frame, true);
+        processFrame(frame, PartialEmissionMode.LIVE_REALTIME);
     }
 
-    private void processFrame(AudioFrame frame, boolean emitPartials) {
+    private void processFrame(AudioFrame frame, PartialEmissionMode partialEmissionMode) {
         AudioFrame processed = preprocessor.process(frame);
 
         if (!config.asr.pipeline.enableVad) {
             segmentAssembler.append(processed);
             inference.acceptAudioChunk(processed);
-            if (emitPartials) {
-                maybeEmitPartial(processed.captureTimeMs);
+            if (partialEmissionMode != PartialEmissionMode.FINAL_ONLY) {
+                maybeEmitPartial(processed.captureTimeMs, partialEmissionMode);
             }
             return;
         }
@@ -229,8 +238,8 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         if (decision == VadDecision.SPEECH) {
             segmentAssembler.append(processed);
             inference.acceptAudioChunk(processed);
-            if (emitPartials) {
-                maybeEmitPartial(processed.captureTimeMs);
+            if (partialEmissionMode != PartialEmissionMode.FINAL_ONLY) {
+                maybeEmitPartial(processed.captureTimeMs, partialEmissionMode);
             }
         } else if (decision == VadDecision.END_OF_SEGMENT) {
             flushFinalSegment();
@@ -268,15 +277,28 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
     }
 
-    private void maybeEmitPartial(long nowMs) {
-        if (inference == null || nowMs - lastPartialEmitAt < config.asr.inference.emitPartialIntervalMs) {
+    private void maybeEmitPartial(long audioTimeMs, PartialEmissionMode partialEmissionMode) {
+        if (inference == null) {
             return;
         }
+
+        long throttleClockMs = audioTimeMs;
+        long minIntervalMs = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
+                ? Math.max(SAMPLE_MIN_PARTIAL_INTERVAL_MS, config.asr.inference.emitPartialIntervalMs * 4L)
+                : config.asr.inference.emitPartialIntervalMs;
+        int minNewFeatureFrames = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
+                ? SAMPLE_MIN_PARTIAL_FEATURE_DELTA
+                : LIVE_MIN_PARTIAL_FEATURE_DELTA;
+
+        if (throttleClockMs - lastPartialEmitAt < minIntervalMs || !inference.hasPartialWork(minNewFeatureFrames)) {
+            return;
+        }
+
         DecodedTokensResult partialTokens = inference.decodePartial();
         DecodeResult partial = postProcessDecode(partialTokens, shouldPostProcessPartial());
-        if (!partial.text.isEmpty()) {
+        if (!partial.text.trim().isEmpty()) {
             emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
-            lastPartialEmitAt = nowMs;
+            lastPartialEmitAt = throttleClockMs;
         }
     }
 

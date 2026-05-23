@@ -3,7 +3,7 @@
 This file records dated QNN runtime checkpoints and blockers.
 
 For the maintained runbook, use `docs/qnn/playbook.md`.
-For the canonical troubleshooting checklist for `14001`, use `docs/qnn/htp-device-create-failure.md`.
+For the canonical migration, runtime contract, and major execution steps, use `docs/qnn/android-qnn-official-migration.md`.
 
 ## 2026-05-22: Phase 3 cleanup closed with official lane still green
 

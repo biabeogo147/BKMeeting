@@ -58,4 +58,37 @@ public class AsrViewModelTest {
             Assert.assertEquals("xin chao", state.finalText);
         }
     }
+
+    @Test
+    public void reduce_partialThenFinal_clearsRealtimeAndKeepsFinalTranscript() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class)) {
+            engineFactory.when(() -> AsrEngineFactory.create(application)).thenReturn(engine);
+            configLoader.when(() -> AsrConfigLoader.loadFromAssets(
+                    Mockito.eq(application),
+                    Mockito.eq("asr_config.json"),
+                    Mockito.any(RecognitionSessionConfig.class)
+            )).thenReturn(new RecognitionSessionConfig());
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            Method reduce = AsrViewModel.class.getDeclaredMethod("reduce", RecognitionEvent.class);
+            reduce.setAccessible(true);
+
+            reduce.invoke(viewModel, new RecognitionEvent.PartialResult("xin", Collections.emptyList()));
+            reduce.invoke(viewModel, new RecognitionEvent.FinalResult("xin chao", Collections.emptyList()));
+            reduce.invoke(viewModel, new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
+
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals(RecognizerState.STOPPED, state.state);
+            Assert.assertEquals("", state.realtimeText);
+            Assert.assertEquals("xin chao", state.finalText);
+            Assert.assertFalse(state.isRunningSampleTest);
+        }
+    }
 }

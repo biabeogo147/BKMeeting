@@ -3,10 +3,9 @@
 This is the maintained end-to-end runbook for getting a model from `python-model-test` into `BKMeeting` and validating it on Qualcomm QNN HTP.
 
 Use this file for the current path.
-Use `docs/qnn/cpu-to-qnn-migration.md` for the migration story from CPU baseline to the current bring-up state and why each phase was done in that order.
+Use `docs/qnn/android-qnn-official-migration.md` for the migration story, runtime contract, and executed steps that produced the current official lane.
 Use `docs/qnn/qualcomm-official-pipeline-options.md` when you want the Qualcomm-official path options before choosing or revising the repo workflow.
 Use `docs/qnn/validation-log.md` for dated results and blockers.
-Use `docs/qnn/htp-device-create-failure.md` when strict validation fails with `14001`.
 
 ## Scope
 
@@ -158,11 +157,129 @@ Freeze these exact inputs before any hosted-device rerun.
 ### Helper scripts
 
 - local preflight:
-  - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts`
+  - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1`
 - tunnel setup:
   - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\open-qdc-adb-tunnel.ps1 -PrivateKeyFile <KEY> -RemoteHost <QDC_HOST> -LocalAdbPort 15037`
 - hosted-device ladder runner:
   - `powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037`
+
+## Quick Start: Build And Run BKMeeting On NPU
+
+Use this section when the model bundles are already synced into `BKMeeting/modelassets` and you want the shortest current path to run the Android app on Snapdragon NPU.
+
+Current precompiled target assumptions in the repo:
+
+- device family in bundle manifests:
+  - `Samsung Galaxy S23 (Family)`
+- precompiled bundle runtime pin:
+  - `qairt_version = 2.45`
+- app runtime lane:
+  - `qnnOfficialArm64`
+
+### 1. Check local prerequisites
+
+Run from `BKMeeting/`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1
+```
+
+This should confirm:
+
+- Android SDK / NDK are discoverable
+- QAIRT SDK is discoverable
+- official support libs exist under `app/src/qnnOfficialArm64/minimal-jniLibs/arm64-v8a/`
+
+### 2. Build the NPU app lane
+
+```powershell
+.\gradlew.bat :app:assembleQnnOfficialArm64Debug :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
+```
+
+Then confirm the built artifacts exist:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts
+```
+
+### 3. Open the Snapdragon tunnel
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\open-qdc-adb-tunnel.ps1 `
+  -PrivateKeyFile <PRIVATE_KEY_FILE> `
+  -RemoteHost <QDC_SESSION_REMOTE_HOST> `
+  -LocalAdbPort 15037
+```
+
+### 4. Verify the tunneled device
+
+```bash
+adb -H 127.0.0.1 -P 15037 devices -l
+adb -H 127.0.0.1 -P 15037 shell getprop ro.product.model
+```
+
+Expected current target:
+
+- `Kalama for arm64`
+
+### 5. Install the app
+
+If you hit `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, uninstall the old package once:
+
+```bash
+adb -H 127.0.0.1 -P 15037 uninstall com.navis.bkacs
+adb -H 127.0.0.1 -P 15037 uninstall com.navis.bkacs.test
+```
+
+Install the app and test APK:
+
+```bash
+adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/qnnOfficialArm64/debug/app-qnnOfficialArm64-debug.apk
+adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/androidTest/qnnOfficialArm64/debug/app-qnnOfficialArm64-debug-androidTest.apk
+```
+
+### 6. Launch the app manually
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am start -n com.navis.bkacs/.MainActivity
+```
+
+Expected initial app state:
+
+- state reaches `INITIALIZED`
+- default ASR model is `zipformer/precompiled_qnn_onnx`
+- default punctuation model is `vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)`
+- runtime lane summary mentions `AI Hub precompiled lane`
+
+If you can interact with the device UI, pressing `TEST SAMPLE` should eventually end with:
+
+- state `STOPPED`
+- non-empty `Final Result`
+- empty `Last error`
+
+### 7. Prove the app is really using the NPU
+
+Fastest current proof for the official lane:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037 -RunPrecompiledStrict
+```
+
+This runs the two strict precompiled device tests:
+
+- `com.navis.bkacs.asr.runtime.AiHubZipformerQnnHtpStrictDeviceTest`
+- `com.navis.bkacs.postprocess.runtime.AiHubVpcdQnnHtpStrictDeviceTest`
+
+Then prove the real app flow:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.runtime.QnnOfficialPrecompiledLaneSmokeTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+This smoke test is the authoritative "app runs on NPU" gate in this repo because it validates the actual Android activity and sample flow, not only isolated session creation.
 
 ## Phase A: Build model artifacts in `python-model-test`
 
@@ -268,8 +385,8 @@ python -m aihub.android_bundle \
   --project all \
   --run-label 20260519-6pm \
   --repo-root . \
-  --device-name "Samsung Galaxy S24 (Family)" \
-  --qairt-version 2.46.0 \
+  --device-name "Samsung Galaxy S23 (Family)" \
+  --qairt-version 2.45 \
   --overwrite
 ```
 
@@ -359,14 +476,14 @@ Run these commands from `BKMeeting/`.
 ### C1. Run local preflight
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1
 ```
 
 Expected result:
 
 - official support libraries exist under `app/src/qnnOfficialArm64/minimal-jniLibs/arm64-v8a/`
 - QAIRT Android runtime libs are present under `<QAIRT_ROOT>/lib/aarch64-android`
-- `qnnOfficialArm64` APKs are already built or can be built locally
+- build toolchain roots are discoverable even before the APKs exist
 
 ### C2. Build the app lane
 
@@ -374,7 +491,18 @@ Expected result:
 .\gradlew.bat :app:assembleQnnOfficialArm64Debug :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
 ```
 
-### C3. Confirm provider options include the backend library
+### C3. Re-run preflight with built-artifact checks
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1 -RequireBuiltArtifacts
+```
+
+Expected result:
+
+- `QNN_OFFICIAL_ARM64_APK` passes
+- `QNN_OFFICIAL_ARM64_ANDROID_TEST_APK` passes
+
+### C4. Confirm provider options include the backend library
 
 For this repo's Android bring-up, QNN provider options must include `backend_path`.
 
@@ -383,7 +511,7 @@ The current working policy is:
 - `QNN_HTP` -> `backend_path = libQnnHtp.so`
 - `QNN_CPU` -> `backend_path = libQnnCpu.so`
 
-This matches the vendored ORT QNN test pattern on non-Windows targets and avoids the earlier runtime failure:
+This matches the current ONNX Runtime QNN provider expectation and avoids the earlier runtime failure:
 
 - `QNNExecutionProvider: No backend path provided.`
 
@@ -393,20 +521,21 @@ This matches the vendored ORT QNN test pattern on non-Windows targets and avoids
 .\gradlew.bat :app:printQnnRuntimePackageStatus --no-daemon
 .\gradlew.bat :app:verifyQnnRuntimePackageInputs --no-daemon
 .\gradlew.bat :app:testCpuCompatDebugUnitTest --no-daemon
+.\gradlew.bat :app:testQnnOfficialArm64DebugUnitTest --no-daemon
 .\gradlew.bat :app:assembleCpuCompatDebug --no-daemon
 .\gradlew.bat :app:assembleCpuCompatDebugAndroidTest --no-daemon
-.\gradlew.bat :app:assembleQnnArm64Debug --no-daemon
+.\gradlew.bat :app:assembleQnnOfficialArm64Debug --no-daemon
+.\gradlew.bat :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
 ```
 
 Do not spend cloud-device time until `verifyQnnRuntimePackageInputs` passes.
 
 Success conditions for readiness:
 
-- exactly one custom ORT AAR is detected
-- `addQnn(Map)` is visible
-- embedded JNI libs are present inside the AAR
-- native QNN library count is greater than zero
+- official support-library inventory is complete
+- `onnxruntime-android-qnn` and `qnn-runtime` resolve through Gradle
 - local baseline build and test tasks pass
+- `qnnOfficialArm64` app and test APKs are built
 - precompiled AI Hub bundles still package `model.bin` beside the compiled ONNX file
 - Android runtime can resolve `io_contract.json` from the staged local bundle
 
@@ -492,7 +621,35 @@ adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/qnnOfficialArm64/debu
 adb -H 127.0.0.1 -P 15037 install -r app/build/outputs/apk/androidTest/qnnOfficialArm64/debug/app-qnnOfficialArm64-debug-androidTest.apk
 ```
 
+If the install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, uninstall the old packages once and retry:
+
+```bash
+adb -H 127.0.0.1 -P 15037 uninstall com.navis.bkacs
+adb -H 127.0.0.1 -P 15037 uninstall com.navis.bkacs.test
+```
+
+### E3.1. Launch the app manually
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am start -n com.navis.bkacs/.MainActivity
+```
+
+When the lane is healthy, the app should show:
+
+- `INITIALIZED`
+- ASR default: `zipformer/precompiled_qnn_onnx`
+- punctuation default: `vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)`
+- runtime lane summary containing `AI Hub precompiled lane`
+
 ### E4. Prefer direct instrumentation over Gradle UTP
+
+Fastest current NPU proof for the shipping lane:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037 -RunPrecompiledStrict
+```
+
+This is the shortest path to prove the official app lane can create strict QNN sessions for both precompiled models.
 
 If you want the whole ladder with timestamped logs, use:
 
@@ -513,6 +670,17 @@ powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.p
 powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037 -RunRetainedStrict
 powershell -ExecutionPolicy Bypass -File .\tools\qnn\run-qnn-device-validation.ps1 -AdbPort 15037 -RunPrecompiledStrict
 ```
+
+For the real app flow, use the smoke gate:
+
+```bash
+adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.runtime.QnnOfficialPrecompiledLaneSmokeTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Treat this as the authoritative "BKMeeting app runs on NPU" proof on hosted devices, especially when direct UI interaction is inconvenient.
 
 ASR strict HTP:
 
@@ -647,7 +815,7 @@ Do not claim Qualcomm NPU support is complete until all of these are recorded:
 
 ## Related docs
 
-- `docs/qnn/cpu-to-qnn-migration.md`
+- `docs/qnn/android-qnn-official-migration.md`
 - `docs/qnn/qualcomm-official-pipeline-options.md`
 - `docs/architecture/overview.md`
 - `docs/architecture/testing.md`

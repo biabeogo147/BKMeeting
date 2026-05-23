@@ -64,6 +64,10 @@ public class CpuCompatLaneSmokeTest {
             sampleButton.performClick();
         });
 
+        waitUntil("sample partial transcript", activity ->
+                !text(activity, R.id.tv_realtime).trim().isEmpty()
+        );
+
         waitUntil("sample inference completion", activity -> {
             String state = text(activity, R.id.tv_state);
             String finalText = text(activity, R.id.tv_final).trim();
@@ -100,6 +104,7 @@ public class CpuCompatLaneSmokeTest {
         scenario.onActivity(activity -> snapshot[0] =
                 "state=" + text(activity, R.id.tv_state)
                         + ", lane=" + text(activity, R.id.tv_runtime_lane)
+                        + ", realtime=" + text(activity, R.id.tv_realtime)
                         + ", final=" + text(activity, R.id.tv_final)
                         + ", error=" + text(activity, R.id.tv_last_error)
         );

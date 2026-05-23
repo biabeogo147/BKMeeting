@@ -7,7 +7,7 @@ The goal is to show the official lanes first, then explain which lane best fits 
 
 Use this file when you want to decide **which official pipeline to follow**.
 Use `docs/qnn/playbook.md` when you want the repo's current end-to-end execution runbook.
-Use `docs/qnn/cpu-to-qnn-migration.md` when you want the migration story from CPU baseline to the current bring-up.
+Use `docs/qnn/android-qnn-official-migration.md` when you want the migration story and the runtime contract behind the current repo lane.
 
 ## Executive summary
 

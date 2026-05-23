@@ -10,12 +10,11 @@ If you are new to the repo, read the docs in this order:
 1. `docs/architecture/overview.md`
 2. `docs/architecture/runtime-config.md`
 3. `docs/architecture/testing.md`
-4. `docs/qnn/cpu-to-qnn-migration.md`
+4. `docs/qnn/android-qnn-official-migration.md`
 5. `docs/qnn/qualcomm-official-pipeline-options.md`
 6. `docs/qnn/playbook.md`
-7. `docs/qnn/htp-device-create-failure.md`
-8. `docs/qnn/validation-log.md`
-9. `docs/plans/active/`
+7. `docs/qnn/validation-log.md`
+8. `docs/plans/active/`
 
 ## Canonical doc map
 
@@ -30,14 +29,12 @@ If you are new to the repo, read the docs in this order:
 
 ### QNN
 
-- `docs/qnn/cpu-to-qnn-migration.md`
-  - narrative explanation of how the repo moved from CPU-only Android runtime to the current QNN bring-up state, including version anchors and why each phase happened in that order
+- `docs/qnn/android-qnn-official-migration.md`
+  - canonical migration, runtime contract, and execution history for the live official Android QNN lane
 - `docs/qnn/qualcomm-official-pipeline-options.md`
   - comparison of the most viable Qualcomm-official Android NPU deployment lanes, with step-by-step guidance and source links
 - `docs/qnn/playbook.md`
   - the maintained end-to-end runbook from Python bundle prep to Snapdragon validation
-- `docs/qnn/htp-device-create-failure.md`
-  - canonical troubleshooting guide for hosted-device `QNN_DEVICE_ERROR_INVALID_CONFIG (14001)` failures
 - `docs/qnn/validation-log.md`
   - dated validation results, blockers, and the current next step
 
