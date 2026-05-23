@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.navis.bkacs.MainActivity;
 import com.navis.bkacs.R;
+import com.navis.bkacs.asr.perf.StreamingPerfSnapshot;
+import com.navis.bkacs.asr.perf.StreamingPerfTracker;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -31,6 +33,7 @@ public class CpuCompatLaneSmokeTest {
 
     @Test
     public void cpuCompatBuild_autoDetectsCpuLane_andRunsSample() {
+        StreamingPerfTracker.clearLatestSnapshot();
         scenario = ActivityScenario.launch(MainActivity.class);
 
         waitUntil("engine initialization", activity ->
@@ -77,11 +80,16 @@ public class CpuCompatLaneSmokeTest {
         scenario.onActivity(activity -> {
             String finalText = text(activity, R.id.tv_final).trim();
             String lastError = text(activity, R.id.tv_last_error).trim();
+            StreamingPerfSnapshot snapshot = StreamingPerfTracker.getLatestSnapshot();
 
             Assert.assertFalse(finalText, finalText.startsWith("Model not ready"));
             Assert.assertFalse(finalText, finalText.startsWith("Decode error:"));
             Assert.assertFalse(finalText, finalText.isEmpty());
             Assert.assertTrue(lastError, lastError.isEmpty());
+            Assert.assertNotNull("expected perf snapshot to be published", snapshot);
+            Assert.assertTrue("expected at least one meaningful partial", snapshot.meaningfulPartialCount > 0);
+            Assert.assertTrue("expected non-negative ttfp", snapshot.getTtfpMs() >= 0L);
+            Assert.assertTrue("expected final latency >= ttfp", snapshot.getFinalMs() >= snapshot.getTtfpMs());
         });
     }
 

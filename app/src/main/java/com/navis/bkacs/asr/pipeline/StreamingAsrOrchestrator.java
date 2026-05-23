@@ -1,6 +1,7 @@
 package com.navis.bkacs.asr.pipeline;
 
 import android.content.Context;
+import android.os.SystemClock;
 import android.util.Log;
 
 import com.navis.bkacs.asr.api.RecognitionEvent;
@@ -15,6 +16,8 @@ import com.navis.bkacs.asr.model.DecodedTokensResult;
 import com.navis.bkacs.asr.model.DecodeResult;
 import com.navis.bkacs.asr.model.OnnxSessionManager;
 import com.navis.bkacs.asr.model.StreamingInferenceEngine;
+import com.navis.bkacs.asr.perf.StreamingPerfSnapshot;
+import com.navis.bkacs.asr.perf.StreamingPerfTracker;
 import com.navis.bkacs.asr.vad.SegmentAssembler;
 import com.navis.bkacs.asr.vad.VadDecision;
 import com.navis.bkacs.asr.vad.WebRtcVadProcessor;
@@ -32,6 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private static final String TAG = "ASR_PIPELINE";
+    private static final String PERF_TAG = "ASR_PERF";
     private static final int LIVE_MIN_PARTIAL_FEATURE_DELTA = 1;
     private static final int SAMPLE_MIN_PARTIAL_FEATURE_DELTA = 8;
     private static final long SAMPLE_MIN_PARTIAL_INTERVAL_MS = 1_000L;
@@ -56,6 +60,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private ExecutorService pipelineExecutor;
     private Queue<AudioFrame> queue;
     private long lastPartialEmitAt = 0L;
+    private StreamingPerfTracker perfTracker;
 
     private enum PartialEmissionMode {
         LIVE_REALTIME,
@@ -130,6 +135,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             return;
         }
         running.set(true);
+        beginPerfRun("live");
         microphone.start(sessionId -> preprocessor.attach(sessionId));
         emit(new RecognitionEvent.StateChanged(RecognizerState.RUNNING));
     }
@@ -143,6 +149,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         microphone.stop();
         flushFinalSegment();
         emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
+        finishPerfRun();
     }
 
     @Override
@@ -161,6 +168,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         if (frames == null || preprocessor == null || vad == null || inference == null) {
             return;
         }
+        beginPerfRun(partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED ? "sample" : "external");
         emit(new RecognitionEvent.StateChanged(RecognizerState.RUNNING));
         for (AudioFrame frame : frames) {
             if (frame != null) {
@@ -169,6 +177,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
         flushFinalSegment();
         emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
+        finishPerfRun();
     }
 
     @Override
@@ -252,6 +261,9 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 return;
             }
             if (queue.size() >= config.asr.inference.maxBufferedChunks) {
+                if (perfTracker != null) {
+                    perfTracker.recordDroppedFrame();
+                }
                 if (backpressurePolicy == BackpressurePolicy.DROP_OLDEST) {
                     queue.poll();
                 } else {
@@ -259,6 +271,9 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 }
             }
             queue.offer(frame);
+            if (perfTracker != null) {
+                perfTracker.recordQueueDepth(queue.size());
+            }
             queueLock.notifyAll();
         }
     }
@@ -294,11 +309,17 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             return;
         }
 
+        long partialStartedAtMs = SystemClock.elapsedRealtime();
         DecodedTokensResult partialTokens = inference.decodePartial();
         DecodeResult partial = postProcessDecode(partialTokens, shouldPostProcessPartial());
-        if (!partial.text.trim().isEmpty()) {
+        long partialTotalMs = SystemClock.elapsedRealtime() - partialStartedAtMs;
+        String partialText = partial.text == null ? "" : partial.text.trim();
+        if (!partialText.isEmpty()) {
             emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
             lastPartialEmitAt = throttleClockMs;
+            if (perfTracker != null) {
+                perfTracker.recordMeaningfulPartial(SystemClock.elapsedRealtime(), partialTotalMs);
+            }
         }
     }
 
@@ -309,7 +330,12 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             }
             return;
         }
+        long finalStartedAtMs = SystemClock.elapsedRealtime();
         DecodeResult result = postProcessDecode(inference.finalizeSegment(), true);
+        long finalTotalMs = SystemClock.elapsedRealtime() - finalStartedAtMs;
+        if (perfTracker != null) {
+            perfTracker.recordFinalResult(SystemClock.elapsedRealtime(), finalTotalMs);
+        }
         emit(new RecognitionEvent.FinalResult(result.text, result.tokens));
         segmentAssembler.clear();
     }
@@ -318,9 +344,13 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         if (decodedTokens == null) {
             return new DecodeResult("", null);
         }
+        long postProcessStartedAtMs = SystemClock.elapsedRealtime();
         String text = !shouldPostProcess || punctuationRuntime == null
                 ? decodedTokens.rawText
                 : punctuationRuntime.process(decodedTokens);
+        if (perfTracker != null) {
+            perfTracker.addPostProcessMs(SystemClock.elapsedRealtime() - postProcessStartedAtMs);
+        }
         return new DecodeResult(text, decodedTokens.tokens);
     }
 
@@ -352,6 +382,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         modelPathResolver = null;
         queue = null;
         lastPartialEmitAt = 0L;
+        perfTracker = null;
         if (punctuationRuntime != null) {
             punctuationRuntime.release();
             punctuationRuntime = null;
@@ -364,5 +395,23 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         if (l != null) {
             l.onEvent(event);
         }
+    }
+
+    private void beginPerfRun(String runLabel) {
+        StreamingPerfTracker.clearLatestSnapshot();
+        perfTracker = new StreamingPerfTracker(runLabel);
+        perfTracker.markRunStarted(SystemClock.elapsedRealtime());
+        if (inference != null) {
+            inference.setPerfTracker(perfTracker);
+        }
+    }
+
+    private void finishPerfRun() {
+        if (perfTracker == null) {
+            return;
+        }
+        perfTracker.markStopped(SystemClock.elapsedRealtime());
+        StreamingPerfSnapshot snapshot = perfTracker.publishLatest();
+        Log.i(PERF_TAG, snapshot.toJson());
     }
 }

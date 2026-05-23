@@ -1,5 +1,7 @@
 package com.navis.bkacs.asr.model;
 
+import android.os.SystemClock;
+
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 
@@ -9,6 +11,7 @@ import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.LogMelFeatureExtractor;
 import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
 import com.navis.bkacs.asr.decoder.ZipformerEncoderInputPreparer;
+import com.navis.bkacs.asr.perf.StreamingPerfTracker;
 import com.navis.bkacs.asr.storage.ModelPathResolver;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
 import com.navis.bkacs.modelbundle.AiHubIoContract;
@@ -41,6 +44,8 @@ public class StreamingInferenceEngine {
     private DecodedTokensResult lastPartialDecodedTokens;
     private int lastPartialFeatureCount;
     private long lastPartialSegmentEndMs;
+    private StreamingPerfTracker perfTracker;
+    private DecodeCallMetrics lastDecodeCallMetrics = DecodeCallMetrics.empty();
     
     public StreamingInferenceEngine(
             AsrConfig.InferenceConfig config,
@@ -111,6 +116,9 @@ public class StreamingInferenceEngine {
 
             float[][] features = featureExtractor.extract(chunk);
             Collections.addAll(featureBuffer, features);
+            if (perfTracker != null) {
+                perfTracker.recordFeatureFramesSeen(features.length);
+            }
         }
     }
 
@@ -160,30 +168,56 @@ public class StreamingInferenceEngine {
     }
 
     public DecodedTokensResult decodePartial() {
+        long totalStartMs = SystemClock.elapsedRealtime();
         if (!modelReady || decoder == null) {
+            lastDecodeCallMetrics = DecodeCallMetrics.empty();
             return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
         }
 
         if (featureBuffer.isEmpty()) {
+            lastDecodeCallMetrics = DecodeCallMetrics.empty();
             return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
         }
 
         if (canReuseLastPartialResult()) {
+            lastDecodeCallMetrics = DecodeCallMetrics.reused(SystemClock.elapsedRealtime() - totalStartMs);
             return lastPartialDecodedTokens == null
                     ? decodedTokensFrom(lastPartialResult)
                     : lastPartialDecodedTokens;
         }
 
         try {
+            long featureMaterializeStartMs = SystemClock.elapsedRealtime();
             float[][] features = featureBuffer.toArray(new float[0][]);
-            decoder.encodeFeatures(features);
+            long featureMaterializeMs = SystemClock.elapsedRealtime() - featureMaterializeStartMs;
 
+            long encoderRunStartMs = SystemClock.elapsedRealtime();
+            decoder.encodeFeatures(features);
+            long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
+
+            long decodeLoopStartMs = SystemClock.elapsedRealtime();
             while (decoder.decodeStep()) {
                 // Continue decoding
             }
+            long decodeLoopMs = SystemClock.elapsedRealtime() - decodeLoopStartMs;
 
             BeamSearchTransducerDecoder.DecodeResult partialResult = decoder.getPartialResult();
+            BeamSearchTransducerDecoder.DecodePerfCounters counters = decoder.getLastPerfCounters();
             if (matchesPreviousPartial(partialResult)) {
+                lastDecodeCallMetrics = new DecodeCallMetrics(
+                        counters.encoderInputFrames,
+                        counters.validEncoderSteps,
+                        counters.decodeSteps,
+                        counters.decoderSessionRuns,
+                        counters.joinerSessionRuns,
+                        featureMaterializeMs,
+                        encoderRunMs,
+                        decodeLoopMs,
+                        0L,
+                        0L,
+                        SystemClock.elapsedRealtime() - totalStartMs
+                );
+                recordPerfSample(lastDecodeCallMetrics);
                 lastPartialFeatureCount = featureBuffer.size();
                 lastPartialSegmentEndMs = segmentEndMs;
                 return lastPartialDecodedTokens == null
@@ -191,19 +225,37 @@ public class StreamingInferenceEngine {
                         : lastPartialDecodedTokens;
             }
 
+            TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(partialResult);
             lastPartialResult = partialResult;
             lastPartialFeatureCount = featureBuffer.size();
             lastPartialSegmentEndMs = segmentEndMs;
-            lastPartialDecodedTokens = decodedTokensFrom(partialResult);
+            lastPartialDecodedTokens = timedDecoded.decodedTokens;
+            lastDecodeCallMetrics = new DecodeCallMetrics(
+                    counters.encoderInputFrames,
+                    counters.validEncoderSteps,
+                    counters.decodeSteps,
+                    counters.decoderSessionRuns,
+                    counters.joinerSessionRuns,
+                    featureMaterializeMs,
+                    encoderRunMs,
+                    decodeLoopMs,
+                    timedDecoded.tokenDecodeMs,
+                    timedDecoded.timestampMs,
+                    SystemClock.elapsedRealtime() - totalStartMs
+            );
+            recordPerfSample(lastDecodeCallMetrics);
             return lastPartialDecodedTokens;
 
         } catch (OrtException | IllegalArgumentException e) {
+            lastDecodeCallMetrics = DecodeCallMetrics.failed(SystemClock.elapsedRealtime() - totalStartMs);
             return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
         }
     }
     
     public DecodedTokensResult finalizeSegment() {
+        long totalStartMs = SystemClock.elapsedRealtime();
         if (!modelReady || decoder == null) {
+            lastDecodeCallMetrics = DecodeCallMetrics.empty();
             return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
         }
 
@@ -212,6 +264,7 @@ public class StreamingInferenceEngine {
                 DecodedTokensResult cachedResult = lastPartialDecodedTokens == null
                         ? decodedTokensFrom(lastPartialResult)
                         : lastPartialDecodedTokens;
+                lastDecodeCallMetrics = DecodeCallMetrics.reused(SystemClock.elapsedRealtime() - totalStartMs);
                 resetSegment();
                 return cachedResult;
             }
@@ -223,22 +276,49 @@ public class StreamingInferenceEngine {
                 }
                 float[][] features = featureExtractor.extract(remaining);
                 Collections.addAll(featureBuffer, features);
+                if (perfTracker != null) {
+                    perfTracker.recordFeatureFramesSeen(features.length);
+                }
             }
-            
-            float[][] allFeatures = featureBuffer.toArray(new float[0][]);
-            decoder.encodeFeatures(allFeatures);
 
+            long featureMaterializeStartMs = SystemClock.elapsedRealtime();
+            float[][] allFeatures = featureBuffer.toArray(new float[0][]);
+            long featureMaterializeMs = SystemClock.elapsedRealtime() - featureMaterializeStartMs;
+
+            long encoderRunStartMs = SystemClock.elapsedRealtime();
+            decoder.encodeFeatures(allFeatures);
+            long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
+
+            long decodeLoopStartMs = SystemClock.elapsedRealtime();
             while (decoder.decodeStep()) {
                 // Continue decoding
             }
+            long decodeLoopMs = SystemClock.elapsedRealtime() - decodeLoopStartMs;
 
             BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
-            DecodedTokensResult decoded = decodedTokensFrom(finalResult);
+            BeamSearchTransducerDecoder.DecodePerfCounters counters = decoder.getLastPerfCounters();
+            TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(finalResult);
+            DecodedTokensResult decoded = timedDecoded.decodedTokens;
+            lastDecodeCallMetrics = new DecodeCallMetrics(
+                    counters.encoderInputFrames,
+                    counters.validEncoderSteps,
+                    counters.decodeSteps,
+                    counters.decoderSessionRuns,
+                    counters.joinerSessionRuns,
+                    featureMaterializeMs,
+                    encoderRunMs,
+                    decodeLoopMs,
+                    timedDecoded.tokenDecodeMs,
+                    timedDecoded.timestampMs,
+                    SystemClock.elapsedRealtime() - totalStartMs
+            );
+            recordPerfSample(lastDecodeCallMetrics);
 
             resetSegment();
             return decoded;
 
         } catch (OrtException | IllegalArgumentException e) {
+            lastDecodeCallMetrics = DecodeCallMetrics.failed(SystemClock.elapsedRealtime() - totalStartMs);
             return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
         }
     }
@@ -271,20 +351,19 @@ public class StreamingInferenceEngine {
                 && decodeResult.tokenTimeSteps.equals(lastPartialResult.tokenTimeSteps);
     }
 
+    public void setPerfTracker(StreamingPerfTracker perfTracker) {
+        this.perfTracker = perfTracker;
+    }
+
+    public DecodeCallMetrics getLastDecodeCallMetrics() {
+        return lastDecodeCallMetrics;
+    }
+
     private DecodedTokensResult decodedTokensFrom(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
         if (decodeResult == null) {
             return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
         }
-        String rawText = tokenizer.decode(decodeResult.tokenIds);
-        List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? decodeResult.tokenTimeSteps : null;
-        List<TokenTimestamp> timestamps = computeTokenTimestamps(
-                decodeResult.tokenIds,
-                tokenTimeSteps,
-                decodeResult.timeSteps,
-                segmentStartMs,
-                segmentEndMs
-        );
-        return new DecodedTokensResult(decodeResult.tokenIds, rawText, timestamps);
+        return timedDecodedTokensFrom(decodeResult).decodedTokens;
     }
 
     public void resetSegment() {
@@ -296,12 +375,124 @@ public class StreamingInferenceEngine {
         lastPartialDecodedTokens = null;
         lastPartialFeatureCount = -1;
         lastPartialSegmentEndMs = -1L;
+        lastDecodeCallMetrics = DecodeCallMetrics.empty();
         
         if (featureExtractor != null) {
             featureExtractor.reset();
         }
         if (decoder != null) {
             decoder.reset();
+        }
+    }
+
+    private TimedDecodedTokens timedDecodedTokensFrom(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
+        if (decodeResult == null) {
+            return new TimedDecodedTokens(
+                    new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList()),
+                    0L,
+                    0L
+            );
+        }
+        long tokenDecodeStartMs = SystemClock.elapsedRealtime();
+        String rawText = tokenizer.decode(decodeResult.tokenIds);
+        long tokenDecodeMs = SystemClock.elapsedRealtime() - tokenDecodeStartMs;
+
+        long timestampStartMs = SystemClock.elapsedRealtime();
+        List<Integer> tokenTimeSteps = config.enableTokenTimestamps ? decodeResult.tokenTimeSteps : null;
+        List<TokenTimestamp> timestamps = computeTokenTimestamps(
+                decodeResult.tokenIds,
+                tokenTimeSteps,
+                decodeResult.timeSteps,
+                segmentStartMs,
+                segmentEndMs
+        );
+        long timestampMs = SystemClock.elapsedRealtime() - timestampStartMs;
+        return new TimedDecodedTokens(
+                new DecodedTokensResult(decodeResult.tokenIds, rawText, timestamps),
+                tokenDecodeMs,
+                timestampMs
+        );
+    }
+
+    private void recordPerfSample(DecodeCallMetrics metrics) {
+        if (perfTracker == null || metrics == null) {
+            return;
+        }
+        perfTracker.recordDecodeAttemptWork(
+                metrics.encoderFramesThisCall,
+                metrics.validEncoderStepsThisCall,
+                metrics.decodeStepsThisCall,
+                metrics.decoderSessionRunsThisCall,
+                metrics.joinerSessionRunsThisCall
+        );
+        perfTracker.addFeatureMaterializeMs(metrics.featureMaterializeMs);
+        perfTracker.addEncoderRunMs(metrics.encoderRunMs);
+        perfTracker.addDecodeLoopMs(metrics.decodeLoopMs);
+        perfTracker.addTokenDecodeMs(metrics.tokenDecodeMs);
+        perfTracker.addTimestampMs(metrics.timestampMs);
+    }
+
+    public static final class DecodeCallMetrics {
+        public final long encoderFramesThisCall;
+        public final long validEncoderStepsThisCall;
+        public final long decodeStepsThisCall;
+        public final int decoderSessionRunsThisCall;
+        public final int joinerSessionRunsThisCall;
+        public final long featureMaterializeMs;
+        public final long encoderRunMs;
+        public final long decodeLoopMs;
+        public final long tokenDecodeMs;
+        public final long timestampMs;
+        public final long totalMs;
+
+        DecodeCallMetrics(
+                long encoderFramesThisCall,
+                long validEncoderStepsThisCall,
+                long decodeStepsThisCall,
+                int decoderSessionRunsThisCall,
+                int joinerSessionRunsThisCall,
+                long featureMaterializeMs,
+                long encoderRunMs,
+                long decodeLoopMs,
+                long tokenDecodeMs,
+                long timestampMs,
+                long totalMs
+        ) {
+            this.encoderFramesThisCall = Math.max(0L, encoderFramesThisCall);
+            this.validEncoderStepsThisCall = Math.max(0L, validEncoderStepsThisCall);
+            this.decodeStepsThisCall = Math.max(0L, decodeStepsThisCall);
+            this.decoderSessionRunsThisCall = Math.max(0, decoderSessionRunsThisCall);
+            this.joinerSessionRunsThisCall = Math.max(0, joinerSessionRunsThisCall);
+            this.featureMaterializeMs = Math.max(0L, featureMaterializeMs);
+            this.encoderRunMs = Math.max(0L, encoderRunMs);
+            this.decodeLoopMs = Math.max(0L, decodeLoopMs);
+            this.tokenDecodeMs = Math.max(0L, tokenDecodeMs);
+            this.timestampMs = Math.max(0L, timestampMs);
+            this.totalMs = Math.max(0L, totalMs);
+        }
+
+        public static DecodeCallMetrics empty() {
+            return new DecodeCallMetrics(0L, 0L, 0L, 0, 0, 0L, 0L, 0L, 0L, 0L, 0L);
+        }
+
+        public static DecodeCallMetrics reused(long totalMs) {
+            return new DecodeCallMetrics(0L, 0L, 0L, 0, 0, 0L, 0L, 0L, 0L, 0L, totalMs);
+        }
+
+        public static DecodeCallMetrics failed(long totalMs) {
+            return reused(totalMs);
+        }
+    }
+
+    private static final class TimedDecodedTokens {
+        final DecodedTokensResult decodedTokens;
+        final long tokenDecodeMs;
+        final long timestampMs;
+
+        TimedDecodedTokens(DecodedTokensResult decodedTokens, long tokenDecodeMs, long timestampMs) {
+            this.decodedTokens = decodedTokens;
+            this.tokenDecodeMs = Math.max(0L, tokenDecodeMs);
+            this.timestampMs = Math.max(0L, timestampMs);
         }
     }
     

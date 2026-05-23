@@ -1,0 +1,118 @@
+package com.navis.bkacs.asr.perf;
+
+import com.google.gson.Gson;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public final class StreamingPerfSnapshot {
+    private static final Gson GSON = new Gson();
+
+    public final String runLabel;
+    public final long runStartedAtMs;
+    public final long firstPartialAtMs;
+    public final long finalResultAtMs;
+    public final long stoppedAtMs;
+    public final int meaningfulPartialCount;
+    public final int duplicatePartialSuppressedCount;
+    public final long featureFramesSeen;
+    public final long cumulativeEncoderFrames;
+    public final long cumulativeValidEncoderSteps;
+    public final long cumulativeDecodeSteps;
+    public final int decoderSessionRuns;
+    public final int joinerSessionRuns;
+    public final int maxQueueDepth;
+    public final int droppedFrameCount;
+    public final long featureMaterializeMsTotal;
+    public final long encoderRunMsTotal;
+    public final long decodeLoopMsTotal;
+    public final long tokenDecodeMsTotal;
+    public final long timestampMsTotal;
+    public final long postProcessMsTotal;
+    public final long finalTotalMs;
+    public final List<Long> partialTotalMsSamples;
+    public final List<Long> partialEventOffsetsMs;
+
+    public StreamingPerfSnapshot(
+            String runLabel,
+            long runStartedAtMs,
+            long firstPartialAtMs,
+            long finalResultAtMs,
+            long stoppedAtMs,
+            int meaningfulPartialCount,
+            int duplicatePartialSuppressedCount,
+            long featureFramesSeen,
+            long cumulativeEncoderFrames,
+            long cumulativeValidEncoderSteps,
+            long cumulativeDecodeSteps,
+            int decoderSessionRuns,
+            int joinerSessionRuns,
+            int maxQueueDepth,
+            int droppedFrameCount,
+            long featureMaterializeMsTotal,
+            long encoderRunMsTotal,
+            long decodeLoopMsTotal,
+            long tokenDecodeMsTotal,
+            long timestampMsTotal,
+            long postProcessMsTotal,
+            long finalTotalMs,
+            List<Long> partialTotalMsSamples,
+            List<Long> partialEventOffsetsMs
+    ) {
+        this.runLabel = runLabel == null ? "" : runLabel;
+        this.runStartedAtMs = runStartedAtMs;
+        this.firstPartialAtMs = firstPartialAtMs;
+        this.finalResultAtMs = finalResultAtMs;
+        this.stoppedAtMs = stoppedAtMs;
+        this.meaningfulPartialCount = meaningfulPartialCount;
+        this.duplicatePartialSuppressedCount = duplicatePartialSuppressedCount;
+        this.featureFramesSeen = featureFramesSeen;
+        this.cumulativeEncoderFrames = cumulativeEncoderFrames;
+        this.cumulativeValidEncoderSteps = cumulativeValidEncoderSteps;
+        this.cumulativeDecodeSteps = cumulativeDecodeSteps;
+        this.decoderSessionRuns = decoderSessionRuns;
+        this.joinerSessionRuns = joinerSessionRuns;
+        this.maxQueueDepth = maxQueueDepth;
+        this.droppedFrameCount = droppedFrameCount;
+        this.featureMaterializeMsTotal = featureMaterializeMsTotal;
+        this.encoderRunMsTotal = encoderRunMsTotal;
+        this.decodeLoopMsTotal = decodeLoopMsTotal;
+        this.tokenDecodeMsTotal = tokenDecodeMsTotal;
+        this.timestampMsTotal = timestampMsTotal;
+        this.postProcessMsTotal = postProcessMsTotal;
+        this.finalTotalMs = finalTotalMs;
+        this.partialTotalMsSamples = immutableCopy(partialTotalMsSamples);
+        this.partialEventOffsetsMs = immutableCopy(partialEventOffsetsMs);
+    }
+
+    public long getTtfpMs() {
+        return elapsedFromStart(firstPartialAtMs);
+    }
+
+    public long getFinalMs() {
+        return elapsedFromStart(finalResultAtMs);
+    }
+
+    public long getStoppedMs() {
+        return elapsedFromStart(stoppedAtMs);
+    }
+
+    public String toJson() {
+        return GSON.toJson(this);
+    }
+
+    private long elapsedFromStart(long eventAtMs) {
+        if (runStartedAtMs < 0L || eventAtMs < runStartedAtMs) {
+            return -1L;
+        }
+        return eventAtMs - runStartedAtMs;
+    }
+
+    private static List<Long> immutableCopy(List<Long> values) {
+        if (values == null || values.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(new ArrayList<>(values));
+    }
+}

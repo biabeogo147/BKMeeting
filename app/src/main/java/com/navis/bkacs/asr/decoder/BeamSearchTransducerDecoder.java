@@ -38,6 +38,11 @@ public class BeamSearchTransducerDecoder {
     private int encoderOutputLen;
     private List<BeamHypothesis> beams;
     private int currentTimeStep;
+    private int lastEncoderInputFrames;
+    private int lastValidEncoderSteps;
+    private int lastDecodeSteps;
+    private int lastDecoderSessionRuns;
+    private int lastJoinerSessionRuns;
     
     public BeamSearchTransducerDecoder(
             OrtEnvironment environment,
@@ -63,6 +68,7 @@ public class BeamSearchTransducerDecoder {
      * Run encoder on features and prepare for decoding.
      */
     public void encodeFeatures(float[][] features) throws OrtException {
+        resetLastPerfCounters();
         if (features == null || features.length == 0) {
             this.encoderOutput = new float[0][0];
             this.encoderOutputLen = 0;
@@ -93,7 +99,9 @@ public class BeamSearchTransducerDecoder {
         this.encoderOutput = normalizedOutput.frames;
         this.encoderOutputLen = normalizedOutput.outputLen;
         this.currentTimeStep = 0;
-        
+        this.lastEncoderInputFrames = features.length;
+        this.lastValidEncoderSteps = encoderOutputLen;
+
         // Initialize beams
         initializeBeams();
         
@@ -210,8 +218,9 @@ public class BeamSearchTransducerDecoder {
         
         // Prune beams to keep top beamSize
         beams = pruneBeams(newBeams, beamSize);
-        
+
         currentTimeStep++;
+        lastDecodeSteps++;
         return currentTimeStep < encoderOutputLen;
     }
     
@@ -246,7 +255,18 @@ public class BeamSearchTransducerDecoder {
         this.encoderOutput = null;
         this.encoderOutputLen = 0;
         this.currentTimeStep = 0;
+        resetLastPerfCounters();
         initializeBeams();
+    }
+
+    public DecodePerfCounters getLastPerfCounters() {
+        return new DecodePerfCounters(
+                lastEncoderInputFrames,
+                lastValidEncoderSteps,
+                lastDecodeSteps,
+                lastDecoderSessionRuns,
+                lastJoinerSessionRuns
+        );
     }
     
     private void initializeBeams() {
@@ -272,7 +292,8 @@ public class BeamSearchTransducerDecoder {
         Map<String, OnnxTensor> decoderInputs = new HashMap<>();
         decoderInputs.put(ioSpec.decoderInputY, yTensor);
         //decoderInputs.put(ioSpec.decoderInputYLens, yLensTensor);
-        
+
+        lastDecoderSessionRuns++;
         OrtSession.Result decoderResult = decoderSession.run(decoderInputs);
         OnnxTensor decoderOutTensor = (OnnxTensor) decoderResult.get(ioSpec.decoderOutput).get();
         
@@ -294,7 +315,8 @@ public class BeamSearchTransducerDecoder {
         Map<String, OnnxTensor> joinerInputs = new HashMap<>();
         joinerInputs.put(ioSpec.joinerInputEncoder, encTensor);
         joinerInputs.put(ioSpec.joinerInputDecoder, decTensor);
-        
+
+        lastJoinerSessionRuns++;
         OrtSession.Result joinerResult = joinerSession.run(joinerInputs);
         OnnxTensor logitsTensor = (OnnxTensor) joinerResult.get(ioSpec.joinerOutput).get();
         
@@ -370,6 +392,14 @@ public class BeamSearchTransducerDecoder {
         }
         throw new IllegalArgumentException("Unsupported encoder tensor input type: " + (value == null ? "null" : value.getClass()));
     }
+
+    private void resetLastPerfCounters() {
+        lastEncoderInputFrames = 0;
+        lastValidEncoderSteps = 0;
+        lastDecodeSteps = 0;
+        lastDecoderSessionRuns = 0;
+        lastJoinerSessionRuns = 0;
+    }
     
     /**
      * Represents a beam hypothesis with token history and scores.
@@ -412,6 +442,28 @@ public class BeamSearchTransducerDecoder {
         TokenScore(int tokenId, float score) {
             this.tokenId = tokenId;
             this.score = score;
+        }
+    }
+
+    public static final class DecodePerfCounters {
+        public final int encoderInputFrames;
+        public final int validEncoderSteps;
+        public final int decodeSteps;
+        public final int decoderSessionRuns;
+        public final int joinerSessionRuns;
+
+        DecodePerfCounters(
+                int encoderInputFrames,
+                int validEncoderSteps,
+                int decodeSteps,
+                int decoderSessionRuns,
+                int joinerSessionRuns
+        ) {
+            this.encoderInputFrames = Math.max(0, encoderInputFrames);
+            this.validEncoderSteps = Math.max(0, validEncoderSteps);
+            this.decodeSteps = Math.max(0, decodeSteps);
+            this.decoderSessionRuns = Math.max(0, decoderSessionRuns);
+            this.joinerSessionRuns = Math.max(0, joinerSessionRuns);
         }
     }
     

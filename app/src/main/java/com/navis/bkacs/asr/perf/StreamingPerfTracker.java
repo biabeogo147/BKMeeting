@@ -1,0 +1,196 @@
+package com.navis.bkacs.asr.perf;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class StreamingPerfTracker {
+    private static volatile StreamingPerfSnapshot latestSnapshot;
+
+    private final String runLabel;
+    private long runStartedAtMs = -1L;
+    private long firstPartialAtMs = -1L;
+    private long finalResultAtMs = -1L;
+    private long stoppedAtMs = -1L;
+    private int meaningfulPartialCount;
+    private int duplicatePartialSuppressedCount;
+    private long featureFramesSeen;
+    private long cumulativeEncoderFrames;
+    private long cumulativeValidEncoderSteps;
+    private long cumulativeDecodeSteps;
+    private int decoderSessionRuns;
+    private int joinerSessionRuns;
+    private int maxQueueDepth;
+    private int droppedFrameCount;
+    private long featureMaterializeMsTotal;
+    private long encoderRunMsTotal;
+    private long decodeLoopMsTotal;
+    private long tokenDecodeMsTotal;
+    private long timestampMsTotal;
+    private long postProcessMsTotal;
+    private long finalTotalMs;
+    private final List<Long> partialTotalMsSamples = new ArrayList<>();
+    private final List<Long> partialEventOffsetsMs = new ArrayList<>();
+
+    public StreamingPerfTracker(String runLabel) {
+        this.runLabel = runLabel == null ? "" : runLabel;
+    }
+
+    public synchronized void markRunStarted(long runStartedAtMs) {
+        this.runStartedAtMs = runStartedAtMs;
+    }
+
+    public synchronized void recordMeaningfulPartial(
+            long eventAtMs,
+            long partialTotalMs,
+            long encoderFramesThisCall,
+            long validEncoderStepsThisCall,
+            long decodeStepsThisCall
+    ) {
+        recordDecodeAttemptWork(encoderFramesThisCall, validEncoderStepsThisCall, decodeStepsThisCall, 0, 0);
+        recordMeaningfulPartial(eventAtMs, partialTotalMs);
+    }
+
+    public synchronized void recordMeaningfulPartial(long eventAtMs, long partialTotalMs) {
+        if (firstPartialAtMs < 0L) {
+            firstPartialAtMs = eventAtMs;
+        }
+        meaningfulPartialCount++;
+        partialTotalMsSamples.add(Math.max(0L, partialTotalMs));
+        if (runStartedAtMs >= 0L && eventAtMs >= runStartedAtMs) {
+            partialEventOffsetsMs.add(eventAtMs - runStartedAtMs);
+        }
+    }
+
+    public synchronized void recordFinalResult(
+            long eventAtMs,
+            long finalTotalMs,
+            long encoderFramesThisCall,
+            long validEncoderStepsThisCall,
+            long decodeStepsThisCall
+    ) {
+        recordDecodeAttemptWork(encoderFramesThisCall, validEncoderStepsThisCall, decodeStepsThisCall, 0, 0);
+        recordFinalResult(eventAtMs, finalTotalMs);
+    }
+
+    public synchronized void recordFinalResult(long eventAtMs, long finalTotalMs) {
+        finalResultAtMs = eventAtMs;
+        this.finalTotalMs = Math.max(0L, finalTotalMs);
+    }
+
+    public synchronized void recordDecodeAttemptWork(
+            long encoderFramesThisCall,
+            long validEncoderStepsThisCall,
+            long decodeStepsThisCall,
+            int decoderSessionRunsThisCall,
+            int joinerSessionRunsThisCall
+    ) {
+        cumulativeEncoderFrames += Math.max(0L, encoderFramesThisCall);
+        cumulativeValidEncoderSteps += Math.max(0L, validEncoderStepsThisCall);
+        cumulativeDecodeSteps += Math.max(0L, decodeStepsThisCall);
+        decoderSessionRuns += Math.max(0, decoderSessionRunsThisCall);
+        joinerSessionRuns += Math.max(0, joinerSessionRunsThisCall);
+    }
+
+    public synchronized void markStopped(long stoppedAtMs) {
+        this.stoppedAtMs = stoppedAtMs;
+    }
+
+    public synchronized void recordDuplicatePartialSuppressed() {
+        duplicatePartialSuppressedCount++;
+    }
+
+    public synchronized void recordFeatureFramesSeen(int frames) {
+        featureFramesSeen += Math.max(0, frames);
+    }
+
+    public synchronized void recordQueueDepth(int depth) {
+        maxQueueDepth = Math.max(maxQueueDepth, Math.max(0, depth));
+    }
+
+    public synchronized void recordDroppedFrame() {
+        droppedFrameCount++;
+    }
+
+    public synchronized void addFeatureMaterializeMs(long durationMs) {
+        featureMaterializeMsTotal += Math.max(0L, durationMs);
+    }
+
+    public synchronized void addEncoderRunMs(long durationMs) {
+        encoderRunMsTotal += Math.max(0L, durationMs);
+    }
+
+    public synchronized void addDecodeLoopMs(long durationMs) {
+        decodeLoopMsTotal += Math.max(0L, durationMs);
+    }
+
+    public synchronized void addTokenDecodeMs(long durationMs) {
+        tokenDecodeMsTotal += Math.max(0L, durationMs);
+    }
+
+    public synchronized void addTimestampMs(long durationMs) {
+        timestampMsTotal += Math.max(0L, durationMs);
+    }
+
+    public synchronized void addPostProcessMs(long durationMs) {
+        postProcessMsTotal += Math.max(0L, durationMs);
+    }
+
+    public synchronized void incrementDecoderSessionRuns() {
+        addDecoderSessionRuns(1);
+    }
+
+    public synchronized void incrementJoinerSessionRuns() {
+        addJoinerSessionRuns(1);
+    }
+
+    public synchronized void addDecoderSessionRuns(int count) {
+        decoderSessionRuns += Math.max(0, count);
+    }
+
+    public synchronized void addJoinerSessionRuns(int count) {
+        joinerSessionRuns += Math.max(0, count);
+    }
+
+    public synchronized StreamingPerfSnapshot snapshot() {
+        return new StreamingPerfSnapshot(
+                runLabel,
+                runStartedAtMs,
+                firstPartialAtMs,
+                finalResultAtMs,
+                stoppedAtMs,
+                meaningfulPartialCount,
+                duplicatePartialSuppressedCount,
+                featureFramesSeen,
+                cumulativeEncoderFrames,
+                cumulativeValidEncoderSteps,
+                cumulativeDecodeSteps,
+                decoderSessionRuns,
+                joinerSessionRuns,
+                maxQueueDepth,
+                droppedFrameCount,
+                featureMaterializeMsTotal,
+                encoderRunMsTotal,
+                decodeLoopMsTotal,
+                tokenDecodeMsTotal,
+                timestampMsTotal,
+                postProcessMsTotal,
+                finalTotalMs,
+                partialTotalMsSamples,
+                partialEventOffsetsMs
+        );
+    }
+
+    public synchronized StreamingPerfSnapshot publishLatest() {
+        StreamingPerfSnapshot snapshot = snapshot();
+        latestSnapshot = snapshot;
+        return snapshot;
+    }
+
+    public static StreamingPerfSnapshot getLatestSnapshot() {
+        return latestSnapshot;
+    }
+
+    public static void clearLatestSnapshot() {
+        latestSnapshot = null;
+    }
+}
