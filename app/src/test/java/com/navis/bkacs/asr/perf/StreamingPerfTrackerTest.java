@@ -66,4 +66,18 @@ public class StreamingPerfTrackerTest {
         Assert.assertEquals(7, snapshot.firstPartialDecoderSessionRuns);
         Assert.assertEquals(7, snapshot.firstPartialJoinerSessionRuns);
     }
+
+    @Test
+    public void snapshot_capturesPhase4BacklogAndCoalescingMetrics() {
+        StreamingPerfTracker tracker = new StreamingPerfTracker("phase4");
+        tracker.recordPartialDecodeBacklogDepth(1);
+        tracker.recordPartialDecodeBacklogDepth(2);
+        tracker.recordPartialDecodeCoalesced();
+        tracker.recordPartialDecodeCoalesced();
+
+        StreamingPerfSnapshot snapshot = tracker.snapshot();
+
+        Assert.assertEquals(2, snapshot.partialDecodeBacklogMax);
+        Assert.assertEquals(2, snapshot.partialDecodeCoalescedCount);
+    }
 }

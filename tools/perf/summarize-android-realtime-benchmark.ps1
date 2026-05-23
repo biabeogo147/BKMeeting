@@ -13,11 +13,12 @@ function Get-PercentileValue {
         [double]$Percentile
     )
 
-    if ($null -eq $Values -or $Values.Count -eq 0) {
+    $normalized = @($Values)
+    if ($null -eq $normalized -or $normalized.Count -eq 0) {
         return 0
     }
 
-    $sorted = $Values | Sort-Object
+    $sorted = @($normalized | Sort-Object)
     $rank = [Math]::Ceiling(($Percentile / 100.0) * $sorted.Count)
     $index = [Math]::Max(0, [Math]::Min($sorted.Count - 1, $rank - 1))
     return [Math]::Round($sorted[$index], 2)
@@ -26,7 +27,8 @@ function Get-PercentileValue {
 function Get-Stats {
     param([double[]]$Values)
 
-    if ($null -eq $Values -or $Values.Count -eq 0) {
+    $normalized = @($Values)
+    if ($null -eq $normalized -or $normalized.Count -eq 0) {
         return [ordered]@{
             min = 0
             median = 0
@@ -36,7 +38,7 @@ function Get-Stats {
         }
     }
 
-    $sorted = $Values | Sort-Object
+    $sorted = @($normalized | Sort-Object)
     return [ordered]@{
         min = [Math]::Round($sorted[0], 2)
         median = Get-PercentileValue -Values $sorted -Percentile 50
@@ -71,7 +73,7 @@ function Get-ElapsedMs {
 }
 
 $runRootPath = (Resolve-Path -Path $RunRoot).Path
-$benchmarkFiles = Get-ChildItem -Path $runRootPath -Filter "benchmark.json" -Recurse | Sort-Object FullName
+$benchmarkFiles = @(Get-ChildItem -Path $runRootPath -Filter "benchmark.json" -Recurse | Sort-Object FullName)
 if ($benchmarkFiles.Count -eq 0) {
     throw "No benchmark.json files found under $runRootPath"
 }
@@ -107,6 +109,8 @@ foreach ($file in $benchmarkFiles) {
         partialFullDecodeFallbackCount = [double]$json.partialFullDecodeFallbackCount
         resumedDecodeStepsSavedEstimate = [double]$json.resumedDecodeStepsSavedEstimate
         avgSavedStepsPerResume = Get-PerPartialMetric -Numerator ([double]$json.resumedDecodeStepsSavedEstimate) -MeaningfulPartialCount ([double]([Math]::Max(1, [double]$json.partialResumeCount)))
+        partialDecodeBacklogMax = [double]$json.partialDecodeBacklogMax
+        partialDecodeCoalescedCount = [double]$json.partialDecodeCoalescedCount
         postProcessMsTotal = [double]$json.postProcessMsTotal
         finalTotalMs = [double]$json.finalTotalMs
     }
@@ -115,7 +119,7 @@ foreach ($file in $benchmarkFiles) {
 $summary = [ordered]@{
     generatedAt = (Get-Date).ToString("s")
     runRoot = $runRootPath
-    runCount = $runs.Count
+    runCount = @($runs).Count
     metrics = [ordered]@{
         ttfpMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.ttfpMs }))
         finalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.finalMs }))
@@ -137,6 +141,8 @@ $summary = [ordered]@{
         partialFullDecodeFallbackCount = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.partialFullDecodeFallbackCount }))
         resumedDecodeStepsSavedEstimate = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.resumedDecodeStepsSavedEstimate }))
         avgSavedStepsPerResume = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.avgSavedStepsPerResume }))
+        partialDecodeBacklogMax = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.partialDecodeBacklogMax }))
+        partialDecodeCoalescedCount = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.partialDecodeCoalescedCount }))
         postProcessMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.postProcessMsTotal }))
         finalTotalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.finalTotalMs }))
     }
@@ -169,10 +175,10 @@ foreach ($metricName in $summary.metrics.Keys) {
 $lines += ""
 $lines += "## Runs"
 $lines += ""
-$lines += "| Run | TTFP (ms) | First Partial (ms) | Partial P95 (ms) | Final (ms) | Partial Count | Decode Steps | Resume Count | Decoder Runs | Saved Steps | Avg Decode/Partial |"
-$lines += "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+$lines += "| Run | TTFP (ms) | First Partial (ms) | Partial P95 (ms) | Final (ms) | Partial Count | Decode Steps | Resume Count | Backlog Max | Coalesced | Decoder Runs | Saved Steps | Avg Decode/Partial |"
+$lines += "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
 foreach ($run in $runs) {
-    $lines += "| $($run.runName) | $($run.ttfpMs) | $($run.firstPartialTotalMs) | $($run.partialTotalMsP95) | $($run.finalMs) | $($run.meaningfulPartialCount) | $($run.cumulativeDecodeSteps) | $($run.partialResumeCount) | $($run.decoderSessionRuns) | $($run.resumedDecodeStepsSavedEstimate) | $($run.avgDecodeStepsPerMeaningfulPartial) |"
+    $lines += "| $($run.runName) | $($run.ttfpMs) | $($run.firstPartialTotalMs) | $($run.partialTotalMsP95) | $($run.finalMs) | $($run.meaningfulPartialCount) | $($run.cumulativeDecodeSteps) | $($run.partialResumeCount) | $($run.partialDecodeBacklogMax) | $($run.partialDecodeCoalescedCount) | $($run.decoderSessionRuns) | $($run.resumedDecodeStepsSavedEstimate) | $($run.avgDecodeStepsPerMeaningfulPartial) |"
 }
 
 $lines | Set-Content -Path $summaryMdPath -Encoding UTF8

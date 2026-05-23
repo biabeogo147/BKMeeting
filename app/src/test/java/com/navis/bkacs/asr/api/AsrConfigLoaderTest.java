@@ -51,6 +51,7 @@ public class AsrConfigLoaderTest {
         Assert.assertTrue(config.asr.inference.enablePhase1);
         Assert.assertTrue(config.asr.inference.enablePhase2);
         Assert.assertTrue(config.asr.inference.enablePhase3);
+        Assert.assertTrue(config.asr.inference.enablePhase4);
         Assert.assertEquals(1, config.asr.inference.partialBeamSize);
         Assert.assertEquals(5, config.asr.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.BEAM, config.asr.inference.partialDecodeMode);
@@ -69,6 +70,7 @@ public class AsrConfigLoaderTest {
                 + "\"enablePhase1\":false,"
                 + "\"enablePhase2\":false,"
                 + "\"enablePhase3\":false,"
+                + "\"enablePhase4\":false,"
                 + "\"partialBeamSize\":2,"
                 + "\"finalBeamSize\":6,"
                 + "\"partialDecodeMode\":\"GREEDY\""
@@ -90,6 +92,7 @@ public class AsrConfigLoaderTest {
         Assert.assertFalse(config.asr.inference.enablePhase1);
         Assert.assertFalse(config.asr.inference.enablePhase2);
         Assert.assertFalse(config.asr.inference.enablePhase3);
+        Assert.assertFalse(config.asr.inference.enablePhase4);
         Assert.assertEquals(2, config.asr.inference.partialBeamSize);
         Assert.assertEquals(6, config.asr.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY, config.asr.inference.partialDecodeMode);

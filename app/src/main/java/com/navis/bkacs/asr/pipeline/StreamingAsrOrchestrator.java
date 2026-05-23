@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
@@ -48,6 +49,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private final BackpressurePolicy backpressurePolicy;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final Object queueLock = new Object();
+    private final Object partialDispatchLock = new Object();
 
     private RecognitionSessionConfig config = new RecognitionSessionConfig();
     private RecognitionListener listener;
@@ -62,9 +64,12 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private final OrtRuntimeAvailabilityChecker ortRuntimeAvailabilityChecker = new OrtRuntimeAvailabilityChecker();
 
     private ExecutorService pipelineExecutor;
+    private ExecutorService decodeExecutor;
     private Queue<AudioFrame> queue;
     private long lastPartialEmitAt = 0L;
     private StreamingPerfTracker perfTracker;
+    private boolean partialDecodeInFlight;
+    private PartialDecodeRequest pendingPartialRequest;
 
     private enum PartialEmissionMode {
         LIVE_REALTIME,
@@ -72,9 +77,44 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         FINAL_ONLY
     }
 
+    enum PartialDispatchAction {
+        RUN_INLINE,
+        SUBMIT_ASYNC,
+        QUEUE_LATEST,
+        REPLACE_PENDING
+    }
+
+    private static final class PartialDecodeRequest {
+        final long throttleClockMs;
+        final PartialEmissionMode partialEmissionMode;
+        final StreamingInferenceEngine.PreparedPartialDecode preparedDecode;
+
+        PartialDecodeRequest(
+                long throttleClockMs,
+                PartialEmissionMode partialEmissionMode,
+                StreamingInferenceEngine.PreparedPartialDecode preparedDecode
+        ) {
+            this.throttleClockMs = throttleClockMs;
+            this.partialEmissionMode = partialEmissionMode == null
+                    ? PartialEmissionMode.LIVE_REALTIME
+                    : partialEmissionMode;
+            this.preparedDecode = preparedDecode;
+        }
+    }
+
     public StreamingAsrOrchestrator(Context context, BackpressurePolicy backpressurePolicy) {
         this.appContext = context.getApplicationContext();
         this.backpressurePolicy = backpressurePolicy;
+    }
+
+    static PartialDispatchAction planPartialDispatch(boolean enablePhase4, boolean decodeInFlight, boolean hasPendingRequest) {
+        if (!enablePhase4) {
+            return PartialDispatchAction.RUN_INLINE;
+        }
+        if (!decodeInFlight) {
+            return PartialDispatchAction.SUBMIT_ASYNC;
+        }
+        return hasPendingRequest ? PartialDispatchAction.REPLACE_PENDING : PartialDispatchAction.QUEUE_LATEST;
     }
 
     @Override
@@ -214,8 +254,16 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         if (pipelineExecutor != null) {
             pipelineExecutor.shutdownNow();
         }
+        if (decodeExecutor != null) {
+            decodeExecutor.shutdownNow();
+        }
         pipelineExecutor = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "asr-pipeline-worker");
+            t.setPriority(Thread.NORM_PRIORITY);
+            return t;
+        });
+        decodeExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "asr-decode-worker");
             t.setPriority(Thread.NORM_PRIORITY);
             return t;
         });
@@ -318,18 +366,104 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                     : PHASE3_LIVE_FIRST_PARTIAL_FEATURE_DELTA;
         }
 
-        if (throttleClockMs - lastPartialEmitAt < minIntervalMs || !inference.hasPartialWork(minNewFeatureFrames)) {
+        if (throttleClockMs - lastPartialEmitAt < minIntervalMs) {
             return;
         }
 
+        StreamingInferenceEngine.PreparedPartialDecode preparedDecode =
+                inference.preparePartialDecodeSnapshot(minNewFeatureFrames);
+        if (preparedDecode == null) {
+            return;
+        }
+
+        PartialDecodeRequest request = new PartialDecodeRequest(
+                throttleClockMs,
+                partialEmissionMode,
+                preparedDecode
+        );
+        lastPartialEmitAt = throttleClockMs;
+        if (!config.asr.inference.enablePhase4) {
+            executePartialDecodeRequest(request);
+            return;
+        }
+        dispatchPartialDecodeRequest(request);
+    }
+
+    private void dispatchPartialDecodeRequest(PartialDecodeRequest request) {
+        boolean submitAsync = false;
+        synchronized (partialDispatchLock) {
+            PartialDispatchAction action = planPartialDispatch(
+                    config != null && config.asr != null && config.asr.inference.enablePhase4,
+                    partialDecodeInFlight,
+                    pendingPartialRequest != null
+            );
+            switch (action) {
+                case RUN_INLINE:
+                    break;
+                case SUBMIT_ASYNC:
+                    partialDecodeInFlight = true;
+                    submitAsync = true;
+                    recordPartialBacklogDepthLocked();
+                    break;
+                case QUEUE_LATEST:
+                    pendingPartialRequest = request;
+                    recordPartialBacklogDepthLocked();
+                    return;
+                case REPLACE_PENDING:
+                    pendingPartialRequest = request;
+                    if (perfTracker != null) {
+                        perfTracker.recordPartialDecodeCoalesced();
+                    }
+                    recordPartialBacklogDepthLocked();
+                    return;
+            }
+        }
+
+        if (!submitAsync) {
+            executePartialDecodeRequest(request);
+            return;
+        }
+
+        try {
+            decodeExecutor.execute(() -> drainPartialDecodeRequests(request));
+        } catch (RejectedExecutionException ignored) {
+            synchronized (partialDispatchLock) {
+                partialDecodeInFlight = false;
+                pendingPartialRequest = null;
+                recordPartialBacklogDepthLocked();
+            }
+            executePartialDecodeRequest(request);
+        }
+    }
+
+    private void drainPartialDecodeRequests(PartialDecodeRequest initialRequest) {
+        PartialDecodeRequest current = initialRequest;
+        while (current != null && !Thread.currentThread().isInterrupted()) {
+            executePartialDecodeRequest(current);
+            synchronized (partialDispatchLock) {
+                current = pendingPartialRequest;
+                pendingPartialRequest = null;
+                if (current == null) {
+                    partialDecodeInFlight = false;
+                }
+                recordPartialBacklogDepthLocked();
+            }
+        }
+    }
+
+    private void executePartialDecodeRequest(PartialDecodeRequest request) {
+        if (request == null || inference == null) {
+            return;
+        }
         long partialStartedAtMs = SystemClock.elapsedRealtime();
-        DecodedTokensResult partialTokens = inference.decodePartial();
+        DecodedTokensResult partialTokens = request.preparedDecode == null
+                ? inference.decodePartial()
+                : inference.decodePreparedPartial(request.preparedDecode);
         DecodeResult partial = postProcessDecode(partialTokens, shouldPostProcessPartial());
         long partialTotalMs = SystemClock.elapsedRealtime() - partialStartedAtMs;
         String partialText = partial.text == null ? "" : partial.text.trim();
         if (!partialText.isEmpty()) {
             emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
-            lastPartialEmitAt = throttleClockMs;
             if (perfTracker != null) {
                 StreamingInferenceEngine.DecodeCallMetrics metrics = inference.getLastDecodeCallMetrics();
                 perfTracker.recordFirstMeaningfulPartialMetrics(
@@ -344,6 +478,8 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     }
 
     private void flushFinalSegment() {
+        clearPendingPartialDecodeRequests();
+        waitForPartialDecodeIdle();
         if (segmentAssembler == null || segmentAssembler.isEmpty()) {
             if (inference != null) {
                 inference.resetSegment();
@@ -388,6 +524,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             pipelineExecutor.shutdownNow();
             pipelineExecutor = null;
         }
+        if (decodeExecutor != null) {
+            decodeExecutor.shutdownNow();
+            decodeExecutor = null;
+        }
         if (vad != null) {
             vad.close();
             vad = null;
@@ -403,6 +543,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         queue = null;
         lastPartialEmitAt = 0L;
         perfTracker = null;
+        synchronized (partialDispatchLock) {
+            partialDecodeInFlight = false;
+            pendingPartialRequest = null;
+        }
         if (punctuationRuntime != null) {
             punctuationRuntime.release();
             punctuationRuntime = null;
@@ -433,5 +577,30 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         perfTracker.markStopped(SystemClock.elapsedRealtime());
         StreamingPerfSnapshot snapshot = perfTracker.publishLatest();
         Log.i(PERF_TAG, snapshot.toJson());
+    }
+
+    private void waitForPartialDecodeIdle() {
+        while (true) {
+            synchronized (partialDispatchLock) {
+                if (!partialDecodeInFlight) {
+                    recordPartialBacklogDepthLocked();
+                    return;
+                }
+            }
+            SystemClock.sleep(10L);
+        }
+    }
+
+    private void clearPendingPartialDecodeRequests() {
+        synchronized (partialDispatchLock) {
+            pendingPartialRequest = null;
+            recordPartialBacklogDepthLocked();
+        }
+    }
+
+    private void recordPartialBacklogDepthLocked() {
+        if (perfTracker != null) {
+            perfTracker.recordPartialDecodeBacklogDepth(pendingPartialRequest == null ? 0 : 1);
+        }
     }
 }

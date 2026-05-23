@@ -94,6 +94,9 @@ public class CpuCompatLaneSmokeTest {
             Assert.assertTrue("expected first partial decoder session runs", snapshot.firstPartialDecoderSessionRuns > 0);
             Assert.assertTrue("expected partial resume path to activate", snapshot.partialResumeCount > 0);
             Assert.assertEquals("expected no partial full-decode fallback", 0, snapshot.partialFullDecodeFallbackCount);
+            Assert.assertTrue("expected non-negative partial backlog max", snapshot.partialDecodeBacklogMax >= 0);
+            Assert.assertTrue("expected non-negative partial coalesced count", snapshot.partialDecodeCoalescedCount >= 0);
+            Assert.assertEquals("expected no dropped frames in sample smoke", 0, snapshot.droppedFrameCount);
         });
     }
 

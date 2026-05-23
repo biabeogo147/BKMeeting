@@ -32,6 +32,8 @@ public final class StreamingPerfSnapshot {
     public final long resumedDecodeStepsSavedEstimate;
     public final int maxQueueDepth;
     public final int droppedFrameCount;
+    public final int partialDecodeBacklogMax;
+    public final int partialDecodeCoalescedCount;
     public final long featureMaterializeMsTotal;
     public final long encoderRunMsTotal;
     public final long decodeLoopMsTotal;
@@ -66,6 +68,8 @@ public final class StreamingPerfSnapshot {
             long resumedDecodeStepsSavedEstimate,
             int maxQueueDepth,
             int droppedFrameCount,
+            int partialDecodeBacklogMax,
+            int partialDecodeCoalescedCount,
             long featureMaterializeMsTotal,
             long encoderRunMsTotal,
             long decodeLoopMsTotal,
@@ -99,6 +103,8 @@ public final class StreamingPerfSnapshot {
         this.resumedDecodeStepsSavedEstimate = resumedDecodeStepsSavedEstimate;
         this.maxQueueDepth = maxQueueDepth;
         this.droppedFrameCount = droppedFrameCount;
+        this.partialDecodeBacklogMax = partialDecodeBacklogMax;
+        this.partialDecodeCoalescedCount = partialDecodeCoalescedCount;
         this.featureMaterializeMsTotal = featureMaterializeMsTotal;
         this.encoderRunMsTotal = encoderRunMsTotal;
         this.decodeLoopMsTotal = decodeLoopMsTotal;

@@ -29,6 +29,8 @@ public class StreamingPerfTracker {
     private long resumedDecodeStepsSavedEstimate;
     private int maxQueueDepth;
     private int droppedFrameCount;
+    private int partialDecodeBacklogMax;
+    private int partialDecodeCoalescedCount;
     private long featureMaterializeMsTotal;
     private long encoderRunMsTotal;
     private long decodeLoopMsTotal;
@@ -147,6 +149,14 @@ public class StreamingPerfTracker {
         droppedFrameCount++;
     }
 
+    public synchronized void recordPartialDecodeBacklogDepth(int depth) {
+        partialDecodeBacklogMax = Math.max(partialDecodeBacklogMax, Math.max(0, depth));
+    }
+
+    public synchronized void recordPartialDecodeCoalesced() {
+        partialDecodeCoalescedCount++;
+    }
+
     public synchronized void addFeatureMaterializeMs(long durationMs) {
         featureMaterializeMsTotal += Math.max(0L, durationMs);
     }
@@ -212,6 +222,8 @@ public class StreamingPerfTracker {
                 resumedDecodeStepsSavedEstimate,
                 maxQueueDepth,
                 droppedFrameCount,
+                partialDecodeBacklogMax,
+                partialDecodeCoalescedCount,
                 featureMaterializeMsTotal,
                 encoderRunMsTotal,
                 decodeLoopMsTotal,

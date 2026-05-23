@@ -83,4 +83,32 @@ public class StreamingInferencePerfContractTest {
         );
         Assert.assertEquals(0, plan.resumeStep);
     }
+
+    @Test
+    public void shouldReusePartialResult_rejectsHistoryFromPreviousSegment() {
+        boolean reusable = StreamingInferenceEngine.shouldReusePartialResult(
+                3,
+                2,
+                64,
+                64,
+                2_000L,
+                1_900L
+        );
+
+        Assert.assertFalse(reusable);
+    }
+
+    @Test
+    public void shouldReusePartialResult_acceptsSameSegmentWithSameFeatureCount() {
+        boolean reusable = StreamingInferenceEngine.shouldReusePartialResult(
+                4,
+                4,
+                72,
+                72,
+                2_100L,
+                1_700L
+        );
+
+        Assert.assertTrue(reusable);
+    }
 }

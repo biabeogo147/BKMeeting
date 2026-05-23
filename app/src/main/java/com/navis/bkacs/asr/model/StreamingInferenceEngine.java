@@ -36,15 +36,18 @@ public class StreamingInferenceEngine {
     private final LogMelFeatureExtractor featureExtractor;
     private final BeamSearchTransducerDecoder decoder;
     private final BpeTokenizer tokenizer;
+    private final Object bufferLock = new Object();
     
     private long segmentStartMs = -1L;
     private long segmentEndMs = -1L;
     private List<Short> sampleBuffer;
     private List<float[]> featureBuffer;
+    private int liveSegmentSequence;
     private BeamSearchTransducerDecoder.DecodeResult lastPartialResult;
     private DecodedTokensResult lastPartialDecodedTokens;
     private int lastPartialFeatureCount;
     private long lastPartialSegmentEndMs;
+    private int lastPartialSegmentSequence = -1;
     private int lastDecodedTimeStep;
     private List<BeamSearchTransducerDecoder.DecodeCheckpoint> lastPartialCheckpoints;
     private StreamingPerfTracker perfTracker;
@@ -101,27 +104,28 @@ public class StreamingInferenceEngine {
     }
     
     public void acceptAudioChunk(AudioFrame frame) {
-        if (segmentStartMs < 0) {
-            segmentStartMs = frame.captureTimeMs;
-        }
-        segmentEndMs = frame.captureTimeMs;
-        
-        for (short sample : frame.samples) {
-            sampleBuffer.add(sample);
-        }
-        
-
-        while (sampleBuffer.size() >= SAMPLES_PER_FEATURE_FRAME * FEATURE_CHUNK_FRAMES) {
-            short[] chunk = new short[SAMPLES_PER_FEATURE_FRAME * FEATURE_CHUNK_FRAMES];
-            for (int i = 0; i < chunk.length; i++) {
-                chunk[i] = sampleBuffer.get(i);
+        synchronized (bufferLock) {
+            if (segmentStartMs < 0) {
+                segmentStartMs = frame.captureTimeMs;
             }
-            sampleBuffer.subList(0, chunk.length).clear();
+            segmentEndMs = frame.captureTimeMs;
 
-            float[][] features = featureExtractor.extract(chunk);
-            Collections.addAll(featureBuffer, features);
-            if (perfTracker != null) {
-                perfTracker.recordFeatureFramesSeen(features.length);
+            for (short sample : frame.samples) {
+                sampleBuffer.add(sample);
+            }
+
+            while (sampleBuffer.size() >= SAMPLES_PER_FEATURE_FRAME * FEATURE_CHUNK_FRAMES) {
+                short[] chunk = new short[SAMPLES_PER_FEATURE_FRAME * FEATURE_CHUNK_FRAMES];
+                for (int i = 0; i < chunk.length; i++) {
+                    chunk[i] = sampleBuffer.get(i);
+                }
+                sampleBuffer.subList(0, chunk.length).clear();
+
+                float[][] features = featureExtractor.extract(chunk);
+                Collections.addAll(featureBuffer, features);
+                if (perfTracker != null) {
+                    perfTracker.recordFeatureFramesSeen(features.length);
+                }
             }
         }
     }
@@ -172,30 +176,60 @@ public class StreamingInferenceEngine {
     }
 
     public DecodedTokensResult decodePartial() {
+        PreparedPartialDecode prepared = preparePartialDecodeSnapshot(1);
+        return decodePreparedPartial(prepared);
+    }
+
+    public PreparedPartialDecode preparePartialDecodeSnapshot(int minNewFeatureFrames) {
+        synchronized (bufferLock) {
+            if (!modelReady || featureBuffer == null || featureBuffer.isEmpty()) {
+                return null;
+            }
+            int requiredFrames = Math.max(1, minNewFeatureFrames);
+            if (lastPartialFeatureCount < 0 || lastPartialSegmentSequence != liveSegmentSequence) {
+                if (featureBuffer.size() < requiredFrames) {
+                    return null;
+                }
+            } else if ((featureBuffer.size() - lastPartialFeatureCount) < requiredFrames) {
+                return null;
+            }
+            SegmentSnapshot snapshot = new SegmentSnapshot(
+                    featureBuffer.toArray(new float[0][]),
+                    featureBuffer.size(),
+                    segmentStartMs,
+                    segmentEndMs,
+                    liveSegmentSequence
+            );
+            return new PreparedPartialDecode(snapshot);
+        }
+    }
+
+    public DecodedTokensResult decodePreparedPartial(PreparedPartialDecode prepared) {
         long totalStartMs = SystemClock.elapsedRealtime();
         if (!modelReady || decoder == null) {
             lastDecodeCallMetrics = DecodeCallMetrics.empty();
             return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
         }
 
-        if (featureBuffer.isEmpty()) {
+        SegmentSnapshot snapshot = prepared == null ? SegmentSnapshot.empty(liveSegmentSequence) : prepared.snapshot;
+        if (snapshot.isEmpty()) {
             lastDecodeCallMetrics = DecodeCallMetrics.empty();
             return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
         }
 
-        if (canReuseLastPartialResult()) {
+        if (canReuseLastPartialResult(snapshot)) {
             if (perfTracker != null) {
                 perfTracker.recordPartialReuseHit();
             }
             lastDecodeCallMetrics = DecodeCallMetrics.reused(SystemClock.elapsedRealtime() - totalStartMs);
             return lastPartialDecodedTokens == null
-                    ? decodedTokensFrom(lastPartialResult)
+                    ? decodedTokensFrom(lastPartialResult, snapshot)
                     : lastPartialDecodedTokens;
         }
 
         try {
             long featureMaterializeStartMs = SystemClock.elapsedRealtime();
-            float[][] features = featureBuffer.toArray(new float[0][]);
+            float[][] features = snapshot.features;
             long featureMaterializeMs = SystemClock.elapsedRealtime() - featureMaterializeStartMs;
 
             long encoderRunStartMs = SystemClock.elapsedRealtime();
@@ -209,11 +243,11 @@ public class StreamingInferenceEngine {
 
             PartialDecodePlan plan = planPartialDecode(
                     config.enablePhase2,
-                    featureBuffer.size(),
-                    lastPartialFeatureCount,
-                    lastPartialResult != null,
-                    hasSavedCheckpoint(),
-                    lastDecodedTimeStep,
+                    snapshot.featureCount,
+                    lastFeatureCountForSegment(snapshot.segmentSequence),
+                    hasPartialResultForSegment(snapshot.segmentSequence),
+                    hasSavedCheckpointForSegment(snapshot.segmentSequence),
+                    lastDecodedTimeStepForSegment(snapshot.segmentSequence),
                     PARTIAL_RESUME_OVERLAP_STEPS
             );
             boolean usedResumePath = false;
@@ -244,7 +278,8 @@ public class StreamingInferenceEngine {
 
             BeamSearchTransducerDecoder.DecodeResult partialResult = decoder.getPartialResult();
             BeamSearchTransducerDecoder.DecodePerfCounters counters = decoder.getLastPerfCounters();
-            updatePartialDecodeProgress(partialResult);
+            boolean duplicatePartial = matchesPreviousPartial(snapshot.segmentSequence, partialResult);
+            updatePartialDecodeProgress(snapshot, partialResult);
             if (usedResumePath && perfTracker != null) {
                 perfTracker.recordPartialResume(Math.max(0, counters.validEncoderSteps - counters.decodeSteps));
             } else if (!countedFallback
@@ -252,7 +287,7 @@ public class StreamingInferenceEngine {
                     && perfTracker != null) {
                 perfTracker.recordPartialFullDecodeFallback();
             }
-            if (matchesPreviousPartial(partialResult)) {
+            if (duplicatePartial) {
                 lastPartialResult = partialResult;
                 lastDecodeCallMetrics = new DecodeCallMetrics(
                         counters.encoderInputFrames,
@@ -269,11 +304,11 @@ public class StreamingInferenceEngine {
                 );
                 recordPerfSample(lastDecodeCallMetrics);
                 return lastPartialDecodedTokens == null
-                        ? decodedTokensFrom(partialResult)
+                        ? decodedTokensFrom(partialResult, snapshot)
                         : lastPartialDecodedTokens;
             }
 
-            TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(partialResult);
+            TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(partialResult, snapshot.segmentStartMs, snapshot.segmentEndMs);
             lastPartialResult = partialResult;
             lastPartialDecodedTokens = timedDecoded.decodedTokens;
             lastDecodeCallMetrics = new DecodeCallMetrics(
@@ -305,30 +340,25 @@ public class StreamingInferenceEngine {
             return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
         }
 
+        SegmentSnapshot snapshot = captureFinalSnapshotAndResetLiveSegment();
+        if (snapshot.isEmpty()) {
+            lastDecodeCallMetrics = DecodeCallMetrics.empty();
+            clearDecodeState(false);
+            return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
+        }
+
         try {
-            if (canReuseLastPartialResult()) {
+            if (canReuseLastPartialResult(snapshot)) {
                 DecodedTokensResult cachedResult = lastPartialDecodedTokens == null
-                        ? decodedTokensFrom(lastPartialResult)
+                        ? decodedTokensFrom(lastPartialResult, snapshot)
                         : lastPartialDecodedTokens;
                 lastDecodeCallMetrics = DecodeCallMetrics.reused(SystemClock.elapsedRealtime() - totalStartMs);
-                resetSegment();
+                clearDecodeState(true);
                 return cachedResult;
             }
 
-            if (!sampleBuffer.isEmpty()) {
-                short[] remaining = new short[sampleBuffer.size()];
-                for (int i = 0; i < remaining.length; i++) {
-                    remaining[i] = sampleBuffer.get(i);
-                }
-                float[][] features = featureExtractor.extract(remaining);
-                Collections.addAll(featureBuffer, features);
-                if (perfTracker != null) {
-                    perfTracker.recordFeatureFramesSeen(features.length);
-                }
-            }
-
             long featureMaterializeStartMs = SystemClock.elapsedRealtime();
-            float[][] allFeatures = featureBuffer.toArray(new float[0][]);
+            float[][] allFeatures = snapshot.features;
             long featureMaterializeMs = SystemClock.elapsedRealtime() - featureMaterializeStartMs;
 
             long encoderRunStartMs = SystemClock.elapsedRealtime();
@@ -348,7 +378,7 @@ public class StreamingInferenceEngine {
 
             BeamSearchTransducerDecoder.DecodeResult finalResult = decoder.finalizeDecode();
             BeamSearchTransducerDecoder.DecodePerfCounters counters = decoder.getLastPerfCounters();
-            TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(finalResult);
+            TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(finalResult, snapshot.segmentStartMs, snapshot.segmentEndMs);
             DecodedTokensResult decoded = timedDecoded.decodedTokens;
             lastDecodeCallMetrics = new DecodeCallMetrics(
                     counters.encoderInputFrames,
@@ -365,52 +395,80 @@ public class StreamingInferenceEngine {
             );
             recordPerfSample(lastDecodeCallMetrics);
 
-            resetSegment();
+            clearDecodeState(true);
             return decoded;
 
         } catch (OrtException | IllegalArgumentException e) {
             lastDecodeCallMetrics = DecodeCallMetrics.failed(SystemClock.elapsedRealtime() - totalStartMs);
+            clearDecodeState(true);
             return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
         }
     }
 
     public boolean hasPartialWork(int minNewFeatureFrames) {
-        if (!modelReady || featureBuffer == null || featureBuffer.isEmpty()) {
-            return false;
+        synchronized (bufferLock) {
+            if (!modelReady || featureBuffer == null || featureBuffer.isEmpty()) {
+                return false;
+            }
+            int requiredFrames = Math.max(1, minNewFeatureFrames);
+            if (lastPartialFeatureCount < 0 || lastPartialSegmentSequence != liveSegmentSequence) {
+                return featureBuffer.size() >= requiredFrames;
+            }
+            return (featureBuffer.size() - lastPartialFeatureCount) >= requiredFrames;
         }
-        int requiredFrames = Math.max(1, minNewFeatureFrames);
-        if (lastPartialFeatureCount < 0) {
-            return featureBuffer.size() >= requiredFrames;
-        }
-        return (featureBuffer.size() - lastPartialFeatureCount) >= requiredFrames;
     }
 
-    private boolean canReuseLastPartialResult() {
+    private boolean canReuseLastPartialResult(SegmentSnapshot snapshot) {
         return lastPartialResult != null
-                && featureBuffer != null
-                && featureBuffer.size() == lastPartialFeatureCount
-                && segmentEndMs >= 0L
-                && lastPartialSegmentEndMs >= 0L
-                && (segmentEndMs - lastPartialSegmentEndMs) <= 600L;
+                && snapshot != null
+                && shouldReusePartialResult(
+                snapshot.segmentSequence,
+                lastPartialSegmentSequence,
+                snapshot.featureCount,
+                lastPartialFeatureCount,
+                snapshot.segmentEndMs,
+                lastPartialSegmentEndMs
+        );
     }
 
-    private boolean matchesPreviousPartial(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
+    private boolean matchesPreviousPartial(int segmentSequence, BeamSearchTransducerDecoder.DecodeResult decodeResult) {
         return decodeResult != null
                 && lastPartialResult != null
+                && segmentSequence == lastPartialSegmentSequence
                 && decodeResult.timeSteps == lastPartialResult.timeSteps
                 && decodeResult.tokenIds.equals(lastPartialResult.tokenIds)
                 && decodeResult.tokenTimeSteps.equals(lastPartialResult.tokenTimeSteps);
     }
 
-    private boolean hasSavedCheckpoint() {
-        return lastPartialCheckpoints != null && !lastPartialCheckpoints.isEmpty();
+    private boolean hasSavedCheckpointForSegment(int segmentSequence) {
+        return segmentSequence == lastPartialSegmentSequence
+                && lastPartialCheckpoints != null
+                && !lastPartialCheckpoints.isEmpty();
     }
 
-    private void updatePartialDecodeProgress(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
-        lastPartialFeatureCount = featureBuffer == null ? -1 : featureBuffer.size();
-        lastPartialSegmentEndMs = segmentEndMs;
+    private void updatePartialDecodeProgress(SegmentSnapshot snapshot, BeamSearchTransducerDecoder.DecodeResult decodeResult) {
+        if (snapshot == null) {
+            return;
+        }
+        synchronized (bufferLock) {
+            lastPartialFeatureCount = snapshot.featureCount;
+            lastPartialSegmentEndMs = snapshot.segmentEndMs;
+            lastPartialSegmentSequence = snapshot.segmentSequence;
+        }
         lastDecodedTimeStep = decodeResult == null ? 0 : Math.max(0, decodeResult.timeSteps);
         lastPartialCheckpoints = decoder == null ? Collections.emptyList() : decoder.copyCheckpoints();
+    }
+
+    private int lastFeatureCountForSegment(int segmentSequence) {
+        return segmentSequence == lastPartialSegmentSequence ? lastPartialFeatureCount : -1;
+    }
+
+    private int lastDecodedTimeStepForSegment(int segmentSequence) {
+        return segmentSequence == lastPartialSegmentSequence ? lastDecodedTimeStep : 0;
+    }
+
+    private boolean hasPartialResultForSegment(int segmentSequence) {
+        return segmentSequence == lastPartialSegmentSequence && lastPartialResult != null;
     }
 
     private static BeamSearchTransducerDecoder.DecodeCheckpoint selectCheckpointAtOrBefore(
@@ -437,35 +495,31 @@ public class StreamingInferenceEngine {
         return lastDecodeCallMetrics;
     }
 
-    private DecodedTokensResult decodedTokensFrom(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
+    private DecodedTokensResult decodedTokensFrom(
+            BeamSearchTransducerDecoder.DecodeResult decodeResult,
+            SegmentSnapshot snapshot
+    ) {
         if (decodeResult == null) {
             return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
         }
-        return timedDecodedTokensFrom(decodeResult).decodedTokens;
+        long startMs = snapshot == null ? -1L : snapshot.segmentStartMs;
+        long endMs = snapshot == null ? -1L : snapshot.segmentEndMs;
+        return timedDecodedTokensFrom(decodeResult, startMs, endMs).decodedTokens;
     }
 
     public void resetSegment() {
-        segmentStartMs = -1L;
-        segmentEndMs = -1L;
-        sampleBuffer = new ArrayList<>();
-        featureBuffer = new ArrayList<>();
-        lastPartialResult = null;
-        lastPartialDecodedTokens = null;
-        lastPartialFeatureCount = -1;
-        lastPartialSegmentEndMs = -1L;
-        lastDecodedTimeStep = 0;
-        lastPartialCheckpoints = Collections.emptyList();
+        synchronized (bufferLock) {
+            resetLiveSegmentLocked(false);
+        }
+        clearDecodeState(true);
         lastDecodeCallMetrics = DecodeCallMetrics.empty();
-        
-        if (featureExtractor != null) {
-            featureExtractor.reset();
-        }
-        if (decoder != null) {
-            decoder.reset();
-        }
     }
 
-    private TimedDecodedTokens timedDecodedTokensFrom(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
+    private TimedDecodedTokens timedDecodedTokensFrom(
+            BeamSearchTransducerDecoder.DecodeResult decodeResult,
+            long decodeSegmentStartMs,
+            long decodeSegmentEndMs
+    ) {
         if (decodeResult == null) {
             return new TimedDecodedTokens(
                     new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList()),
@@ -483,8 +537,8 @@ public class StreamingInferenceEngine {
                 decodeResult.tokenIds,
                 tokenTimeSteps,
                 decodeResult.timeSteps,
-                segmentStartMs,
-                segmentEndMs
+                decodeSegmentStartMs,
+                decodeSegmentEndMs
         );
         long timestampMs = SystemClock.elapsedRealtime() - timestampStartMs;
         return new TimedDecodedTokens(
@@ -512,6 +566,66 @@ public class StreamingInferenceEngine {
         perfTracker.addTimestampMs(metrics.timestampMs);
     }
 
+    private SegmentSnapshot captureFinalSnapshotAndResetLiveSegment() {
+        synchronized (bufferLock) {
+            if ((featureBuffer == null || featureBuffer.isEmpty())
+                    && (sampleBuffer == null || sampleBuffer.isEmpty())) {
+                return SegmentSnapshot.empty(liveSegmentSequence);
+            }
+
+            if (sampleBuffer != null && !sampleBuffer.isEmpty()) {
+                short[] remaining = new short[sampleBuffer.size()];
+                for (int i = 0; i < remaining.length; i++) {
+                    remaining[i] = sampleBuffer.get(i);
+                }
+                float[][] features = featureExtractor.extract(remaining);
+                Collections.addAll(featureBuffer, features);
+                if (perfTracker != null) {
+                    perfTracker.recordFeatureFramesSeen(features.length);
+                }
+                sampleBuffer.clear();
+            }
+
+            SegmentSnapshot snapshot = new SegmentSnapshot(
+                    featureBuffer.toArray(new float[0][]),
+                    featureBuffer.size(),
+                    segmentStartMs,
+                    segmentEndMs,
+                    liveSegmentSequence
+            );
+            resetLiveSegmentLocked(true);
+            return snapshot;
+        }
+    }
+
+    private void clearDecodeState(boolean resetDecoder) {
+        lastPartialResult = null;
+        lastPartialDecodedTokens = null;
+        synchronized (bufferLock) {
+            lastPartialFeatureCount = -1;
+            lastPartialSegmentEndMs = -1L;
+            lastPartialSegmentSequence = -1;
+        }
+        lastDecodedTimeStep = 0;
+        lastPartialCheckpoints = Collections.emptyList();
+        if (resetDecoder && decoder != null) {
+            decoder.reset();
+        }
+    }
+
+    private void resetLiveSegmentLocked(boolean advanceSequence) {
+        segmentStartMs = -1L;
+        segmentEndMs = -1L;
+        sampleBuffer = new ArrayList<>();
+        featureBuffer = new ArrayList<>();
+        if (featureExtractor != null) {
+            featureExtractor.reset();
+        }
+        if (advanceSequence) {
+            liveSegmentSequence++;
+        }
+    }
+
     static PartialDecodePlan planPartialDecode(
             boolean enablePhase2,
             int currentFeatureCount,
@@ -532,6 +646,21 @@ public class StreamingInferenceEngine {
         }
         int resumeStep = Math.max(0, lastDecodedTimeStep - Math.max(0, overlapSteps));
         return new PartialDecodePlan(PartialDecodeAction.RESUME_FROM_CHECKPOINT, resumeStep);
+    }
+
+    static boolean shouldReusePartialResult(
+            int snapshotSegmentSequence,
+            int lastPartialSegmentSequence,
+            int snapshotFeatureCount,
+            int lastPartialFeatureCount,
+            long snapshotSegmentEndMs,
+            long lastPartialSegmentEndMs
+    ) {
+        return snapshotSegmentSequence == lastPartialSegmentSequence
+                && snapshotFeatureCount == lastPartialFeatureCount
+                && snapshotSegmentEndMs >= 0L
+                && lastPartialSegmentEndMs >= 0L
+                && (snapshotSegmentEndMs - lastPartialSegmentEndMs) <= 600L;
     }
 
     enum PartialDecodeAction {
@@ -611,6 +740,44 @@ public class StreamingInferenceEngine {
             this.decodedTokens = decodedTokens;
             this.tokenDecodeMs = Math.max(0L, tokenDecodeMs);
             this.timestampMs = Math.max(0L, timestampMs);
+        }
+    }
+
+    private static final class SegmentSnapshot {
+        final float[][] features;
+        final int featureCount;
+        final long segmentStartMs;
+        final long segmentEndMs;
+        final int segmentSequence;
+
+        SegmentSnapshot(
+                float[][] features,
+                int featureCount,
+                long segmentStartMs,
+                long segmentEndMs,
+                int segmentSequence
+        ) {
+            this.features = features == null ? new float[0][] : features;
+            this.featureCount = Math.max(0, featureCount);
+            this.segmentStartMs = segmentStartMs;
+            this.segmentEndMs = segmentEndMs;
+            this.segmentSequence = Math.max(0, segmentSequence);
+        }
+
+        static SegmentSnapshot empty(int segmentSequence) {
+            return new SegmentSnapshot(new float[0][], 0, -1L, -1L, segmentSequence);
+        }
+
+        boolean isEmpty() {
+            return featureCount <= 0 || features.length == 0;
+        }
+    }
+
+    public static final class PreparedPartialDecode {
+        private final SegmentSnapshot snapshot;
+
+        PreparedPartialDecode(SegmentSnapshot snapshot) {
+            this.snapshot = snapshot == null ? SegmentSnapshot.empty(0) : snapshot;
         }
     }
     
