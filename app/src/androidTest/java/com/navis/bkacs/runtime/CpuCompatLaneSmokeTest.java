@@ -96,6 +96,9 @@ public class CpuCompatLaneSmokeTest {
             Assert.assertEquals("expected no partial full-decode fallback", 0, snapshot.partialFullDecodeFallbackCount);
             Assert.assertTrue("expected non-negative partial backlog max", snapshot.partialDecodeBacklogMax >= 0);
             Assert.assertTrue("expected non-negative partial coalesced count", snapshot.partialDecodeCoalescedCount >= 0);
+            Assert.assertTrue("expected non-negative audio chunk copy total", snapshot.audioChunkCopyMsTotal >= 0.0d);
+            Assert.assertTrue("expected non-negative feature extract total", snapshot.featureExtractMsTotal >= 0.0d);
+            Assert.assertTrue("expected feature extract calls", snapshot.featureExtractCallCount > 0);
             Assert.assertEquals("expected no dropped frames in sample smoke", 0, snapshot.droppedFrameCount);
         });
     }

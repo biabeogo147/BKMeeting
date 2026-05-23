@@ -98,6 +98,9 @@ public class RealtimePerfInstrumentationTest {
         Assert.assertEquals("partialFullDecodeFallbackCount should stay at 0", 0, snapshot.partialFullDecodeFallbackCount);
         Assert.assertTrue("partialDecodeBacklogMax should be >= 0", snapshot.partialDecodeBacklogMax >= 0);
         Assert.assertTrue("partialDecodeCoalescedCount should be >= 0", snapshot.partialDecodeCoalescedCount >= 0);
+        Assert.assertTrue("audioChunkCopyMsTotal should be >= 0", snapshot.audioChunkCopyMsTotal >= 0.0d);
+        Assert.assertTrue("featureExtractMsTotal should be >= 0", snapshot.featureExtractMsTotal >= 0.0d);
+        Assert.assertTrue("featureExtractCallCount should be > 0", snapshot.featureExtractCallCount > 0);
         Assert.assertEquals("droppedFrameCount should stay at 0 for sample harness", 0, snapshot.droppedFrameCount);
     }
 }

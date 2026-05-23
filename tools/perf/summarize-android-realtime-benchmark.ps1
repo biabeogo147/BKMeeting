@@ -72,6 +72,24 @@ function Get-ElapsedMs {
     return [double]($EndMs - $StartMs)
 }
 
+function Get-JsonMetric {
+    param(
+        [object]$Json,
+        [string]$Name
+    )
+
+    if ($null -eq $Json) {
+        return 0
+    }
+
+    $property = $Json.PSObject.Properties[$Name]
+    if ($null -eq $property) {
+        return 0
+    }
+
+    return [double]$property.Value
+}
+
 $runRootPath = (Resolve-Path -Path $RunRoot).Path
 $benchmarkFiles = @(Get-ChildItem -Path $runRootPath -Filter "benchmark.json" -Recurse | Sort-Object FullName)
 if ($benchmarkFiles.Count -eq 0) {
@@ -111,8 +129,17 @@ foreach ($file in $benchmarkFiles) {
         avgSavedStepsPerResume = Get-PerPartialMetric -Numerator ([double]$json.resumedDecodeStepsSavedEstimate) -MeaningfulPartialCount ([double]([Math]::Max(1, [double]$json.partialResumeCount)))
         partialDecodeBacklogMax = [double]$json.partialDecodeBacklogMax
         partialDecodeCoalescedCount = [double]$json.partialDecodeCoalescedCount
-        postProcessMsTotal = [double]$json.postProcessMsTotal
-        finalTotalMs = [double]$json.finalTotalMs
+        audioChunkCopyMsTotal = Get-JsonMetric -Json $json -Name "audioChunkCopyMsTotal"
+        featureExtractMsTotal = Get-JsonMetric -Json $json -Name "featureExtractMsTotal"
+        featureExtractCallCount = Get-JsonMetric -Json $json -Name "featureExtractCallCount"
+        avgFeatureExtractMsPerCall = Get-PerPartialMetric -Numerator (Get-JsonMetric -Json $json -Name "featureExtractMsTotal") -MeaningfulPartialCount ([double]([Math]::Max(1, (Get-JsonMetric -Json $json -Name "featureExtractCallCount"))))
+        featureMaterializeMsTotal = Get-JsonMetric -Json $json -Name "featureMaterializeMsTotal"
+        encoderRunMsTotal = Get-JsonMetric -Json $json -Name "encoderRunMsTotal"
+        decodeLoopMsTotal = Get-JsonMetric -Json $json -Name "decodeLoopMsTotal"
+        tokenDecodeMsTotal = Get-JsonMetric -Json $json -Name "tokenDecodeMsTotal"
+        timestampMsTotal = Get-JsonMetric -Json $json -Name "timestampMsTotal"
+        postProcessMsTotal = Get-JsonMetric -Json $json -Name "postProcessMsTotal"
+        finalTotalMs = Get-JsonMetric -Json $json -Name "finalTotalMs"
     }
 }
 
@@ -143,6 +170,15 @@ $summary = [ordered]@{
         avgSavedStepsPerResume = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.avgSavedStepsPerResume }))
         partialDecodeBacklogMax = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.partialDecodeBacklogMax }))
         partialDecodeCoalescedCount = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.partialDecodeCoalescedCount }))
+        audioChunkCopyMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.audioChunkCopyMsTotal }))
+        featureExtractMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.featureExtractMsTotal }))
+        featureExtractCallCount = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.featureExtractCallCount }))
+        avgFeatureExtractMsPerCall = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.avgFeatureExtractMsPerCall }))
+        featureMaterializeMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.featureMaterializeMsTotal }))
+        encoderRunMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.encoderRunMsTotal }))
+        decodeLoopMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.decodeLoopMsTotal }))
+        tokenDecodeMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.tokenDecodeMsTotal }))
+        timestampMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.timestampMsTotal }))
         postProcessMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.postProcessMsTotal }))
         finalTotalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.finalTotalMs }))
     }
@@ -175,10 +211,10 @@ foreach ($metricName in $summary.metrics.Keys) {
 $lines += ""
 $lines += "## Runs"
 $lines += ""
-$lines += "| Run | TTFP (ms) | First Partial (ms) | Partial P95 (ms) | Final (ms) | Partial Count | Decode Steps | Resume Count | Backlog Max | Coalesced | Decoder Runs | Saved Steps | Avg Decode/Partial |"
-$lines += "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+$lines += "| Run | TTFP (ms) | First Partial (ms) | Partial P95 (ms) | Final (ms) | Partial Count | Decode Steps | Resume Count | Backlog Max | Coalesced | Decoder Runs | Audio Copy (ms) | Feature Extract (ms) | Extract Calls | Avg Decode/Partial |"
+$lines += "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
 foreach ($run in $runs) {
-    $lines += "| $($run.runName) | $($run.ttfpMs) | $($run.firstPartialTotalMs) | $($run.partialTotalMsP95) | $($run.finalMs) | $($run.meaningfulPartialCount) | $($run.cumulativeDecodeSteps) | $($run.partialResumeCount) | $($run.partialDecodeBacklogMax) | $($run.partialDecodeCoalescedCount) | $($run.decoderSessionRuns) | $($run.resumedDecodeStepsSavedEstimate) | $($run.avgDecodeStepsPerMeaningfulPartial) |"
+    $lines += "| $($run.runName) | $($run.ttfpMs) | $($run.firstPartialTotalMs) | $($run.partialTotalMsP95) | $($run.finalMs) | $($run.meaningfulPartialCount) | $($run.cumulativeDecodeSteps) | $($run.partialResumeCount) | $($run.partialDecodeBacklogMax) | $($run.partialDecodeCoalescedCount) | $($run.decoderSessionRuns) | $($run.audioChunkCopyMsTotal) | $($run.featureExtractMsTotal) | $($run.featureExtractCallCount) | $($run.avgDecodeStepsPerMeaningfulPartial) |"
 }
 
 $lines | Set-Content -Path $summaryMdPath -Encoding UTF8

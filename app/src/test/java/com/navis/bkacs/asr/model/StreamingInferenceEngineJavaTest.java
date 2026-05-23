@@ -8,6 +8,9 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.List;
 
 import ai.onnxruntime.OrtException;
 
@@ -78,7 +81,8 @@ public class StreamingInferenceEngineJavaTest {
 
         engine.acceptAudioChunk(new AudioFrame(samples, 16000, 1, 1000L));
 
-        Assert.assertTrue(true);
+        Assert.assertEquals(320, sampleBufferSize(engine));
+        Assert.assertEquals(0, featureBufferSize(engine));
     }
 
     @Test
@@ -114,5 +118,57 @@ public class StreamingInferenceEngineJavaTest {
 
         Assert.assertEquals("Model not ready", result.rawText);
         Assert.assertTrue(result.tokens.isEmpty());
+    }
+
+    @Test
+    public void acceptAudioChunk_drainsFeatureWindowWithoutLosingRemainder() throws Exception {
+        StreamingInferenceEngine engine = new StreamingInferenceEngine(
+                inferenceConfig,
+                modelConfig,
+                null,
+                false,
+                sessionManager
+        );
+
+        short[] samples = new short[320];
+        for (int index = 0; index < 8; index++) {
+            engine.acceptAudioChunk(new AudioFrame(samples, 16000, 1, 1_000L + (index * 20L)));
+        }
+
+        Assert.assertEquals(0, sampleBufferSize(engine));
+        Assert.assertTrue(featureBufferSize(engine) > 0);
+
+        engine.acceptAudioChunk(new AudioFrame(samples, 16000, 1, 1_160L));
+        Assert.assertEquals(320, sampleBufferSize(engine));
+    }
+
+    private static int sampleBufferSize(StreamingInferenceEngine engine) {
+        try {
+            Field field = StreamingInferenceEngine.class.getDeclaredField("sampleBuffer");
+            field.setAccessible(true);
+            Object value = field.get(engine);
+            if (value == null) {
+                return 0;
+            }
+            if (value instanceof List) {
+                return ((List<?>) value).size();
+            }
+            Method sizeMethod = value.getClass().getDeclaredMethod("size");
+            sizeMethod.setAccessible(true);
+            return (Integer) sizeMethod.invoke(value);
+        } catch (Exception exception) {
+            throw new AssertionError("Unable to inspect sampleBuffer", exception);
+        }
+    }
+
+    private static int featureBufferSize(StreamingInferenceEngine engine) {
+        try {
+            Field field = StreamingInferenceEngine.class.getDeclaredField("featureBuffer");
+            field.setAccessible(true);
+            Object value = field.get(engine);
+            return value instanceof List ? ((List<?>) value).size() : 0;
+        } catch (Exception exception) {
+            throw new AssertionError("Unable to inspect featureBuffer", exception);
+        }
     }
 }

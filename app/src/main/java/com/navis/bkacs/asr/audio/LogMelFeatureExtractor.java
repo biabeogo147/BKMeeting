@@ -25,6 +25,9 @@ public class LogMelFeatureExtractor {
     private final float[] fftBuffer;
     private final float[] fftAmplitudes;
     private final float[] prevSamples;
+    private float[] normalizedSamplesScratch;
+    private final float[] powerSpectrumScratch;
+    private final float[] melEnergiesScratch;
     private int prevSampleCount;
 
     public LogMelFeatureExtractor() {
@@ -34,6 +37,9 @@ public class LogMelFeatureExtractor {
         this.fftBuffer = new float[N_FFT];
         this.fftAmplitudes = new float[N_FFT / 2];
         this.prevSamples = new float[WIN_LENGTH];
+        this.normalizedSamplesScratch = new float[0];
+        this.powerSpectrumScratch = new float[(N_FFT / 2) + 1];
+        this.melEnergiesScratch = new float[N_MELS];
         this.prevSampleCount = 0;
     }
 
@@ -51,7 +57,8 @@ public class LogMelFeatureExtractor {
      * Extract features with offset and length.
      */
     public float[][] extract(short[] samples, int offset, int length) {
-        float[] floatSamples = new float[length];
+        ensureNormalizedScratchCapacity(length);
+        float[] floatSamples = normalizedSamplesScratch;
         for (int i = 0; i < length; i++) {
             floatSamples[i] = samples[offset + i] / 32768.0f;
         }
@@ -83,19 +90,18 @@ public class LogMelFeatureExtractor {
 
             // power=2.0 => power spectrum
             int nFreq = N_FFT / 2 + 1;
-            float[] powerSpectrum = new float[nFreq];
-            powerSpectrum[0] = fftAmplitudes[0] * fftAmplitudes[0];
+            powerSpectrumScratch[0] = fftAmplitudes[0] * fftAmplitudes[0];
             for (int i = 1; i < nFreq - 1; i++) {
-                powerSpectrum[i] = fftAmplitudes[i] * fftAmplitudes[i];
+                powerSpectrumScratch[i] = fftAmplitudes[i] * fftAmplitudes[i];
             }
             // Nyquist bin can be missing from modulus output, keep safe fallback.
-            powerSpectrum[nFreq - 1] = (nFreq - 1 < fftAmplitudes.length)
+            powerSpectrumScratch[nFreq - 1] = (nFreq - 1 < fftAmplitudes.length)
                     ? fftAmplitudes[nFreq - 1] * fftAmplitudes[nFreq - 1]
                     : 0.0f;
 
-            float[] melEnergies = applyMelFilterbank(powerSpectrum);
+            applyMelFilterbank(powerSpectrumScratch, melEnergiesScratch);
             for (int i = 0; i < N_MELS; i++) {
-                features[frame][i] = (float) Math.log(Math.max(EPSILON, melEnergies[i]));
+                features[frame][i] = (float) Math.log(Math.max(EPSILON, melEnergiesScratch[i]));
             }
         }
 
@@ -128,9 +134,15 @@ public class LogMelFeatureExtractor {
         prevSampleCount = length;
     }
 
-    private float[] applyMelFilterbank(float[] powerSpectrum) {
+    private void ensureNormalizedScratchCapacity(int requiredLength) {
+        if (requiredLength <= normalizedSamplesScratch.length) {
+            return;
+        }
+        normalizedSamplesScratch = new float[requiredLength];
+    }
+
+    private void applyMelFilterbank(float[] powerSpectrum, float[] melEnergies) {
         int nFreq = powerSpectrum.length;
-        float[] melEnergies = new float[N_MELS];
         for (int melIdx = 0; melIdx < N_MELS; melIdx++) {
             float sum = 0.0f;
             int base = melIdx * nFreq;
@@ -139,7 +151,6 @@ public class LogMelFeatureExtractor {
             }
             melEnergies[melIdx] = sum;
         }
-        return melEnergies;
     }
 
     private float[] createMelFilterbank() {

@@ -9,6 +9,7 @@ import com.navis.bkacs.asr.api.AsrConfig;
 import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.LogMelFeatureExtractor;
+import com.navis.bkacs.asr.audio.ShortRingBuffer;
 import com.navis.bkacs.asr.decoder.BeamSearchTransducerDecoder;
 import com.navis.bkacs.asr.decoder.ZipformerEncoderInputPreparer;
 import com.navis.bkacs.asr.perf.StreamingPerfTracker;
@@ -28,6 +29,7 @@ public class StreamingInferenceEngine {
     private static final int BEAM_SIZE = 5;
     private static final int FEATURE_CHUNK_FRAMES = 16;
     private static final int SAMPLES_PER_FEATURE_FRAME = 160;
+    private static final int FEATURE_CHUNK_SAMPLES = FEATURE_CHUNK_FRAMES * SAMPLES_PER_FEATURE_FRAME;
     private static final int PARTIAL_RESUME_OVERLAP_STEPS = 16;
     
     private final AsrConfig.InferenceConfig config;
@@ -40,7 +42,7 @@ public class StreamingInferenceEngine {
     
     private long segmentStartMs = -1L;
     private long segmentEndMs = -1L;
-    private List<Short> sampleBuffer;
+    private ShortRingBuffer sampleBuffer;
     private List<float[]> featureBuffer;
     private int liveSegmentSequence;
     private BeamSearchTransducerDecoder.DecodeResult lastPartialResult;
@@ -110,22 +112,21 @@ public class StreamingInferenceEngine {
             }
             segmentEndMs = frame.captureTimeMs;
 
-            for (short sample : frame.samples) {
-                sampleBuffer.add(sample);
+            double audioChunkCopyMs = 0.0d;
+            long copyStartedAtNs = System.nanoTime();
+            sampleBuffer.append(frame.samples);
+            audioChunkCopyMs += nanosToMs(System.nanoTime() - copyStartedAtNs);
+
+            while (sampleBuffer.size() >= FEATURE_CHUNK_SAMPLES) {
+                short[] chunk = new short[FEATURE_CHUNK_SAMPLES];
+                copyStartedAtNs = System.nanoTime();
+                sampleBuffer.drainTo(chunk, 0, chunk.length);
+                audioChunkCopyMs += nanosToMs(System.nanoTime() - copyStartedAtNs);
+
+                appendExtractedFeatures(chunk);
             }
-
-            while (sampleBuffer.size() >= SAMPLES_PER_FEATURE_FRAME * FEATURE_CHUNK_FRAMES) {
-                short[] chunk = new short[SAMPLES_PER_FEATURE_FRAME * FEATURE_CHUNK_FRAMES];
-                for (int i = 0; i < chunk.length; i++) {
-                    chunk[i] = sampleBuffer.get(i);
-                }
-                sampleBuffer.subList(0, chunk.length).clear();
-
-                float[][] features = featureExtractor.extract(chunk);
-                Collections.addAll(featureBuffer, features);
-                if (perfTracker != null) {
-                    perfTracker.recordFeatureFramesSeen(features.length);
-                }
+            if (perfTracker != null && audioChunkCopyMs > 0.0d) {
+                perfTracker.addAudioChunkCopyMs(audioChunkCopyMs);
             }
         }
     }
@@ -566,6 +567,17 @@ public class StreamingInferenceEngine {
         perfTracker.addTimestampMs(metrics.timestampMs);
     }
 
+    private void appendExtractedFeatures(short[] samples) {
+        long extractStartedAtNs = System.nanoTime();
+        float[][] features = featureExtractor.extract(samples);
+        double featureExtractMs = nanosToMs(System.nanoTime() - extractStartedAtNs);
+        Collections.addAll(featureBuffer, features);
+        if (perfTracker != null) {
+            perfTracker.recordFeatureFramesSeen(features.length);
+            perfTracker.recordFeatureExtract(featureExtractMs, features.length);
+        }
+    }
+
     private SegmentSnapshot captureFinalSnapshotAndResetLiveSegment() {
         synchronized (bufferLock) {
             if ((featureBuffer == null || featureBuffer.isEmpty())
@@ -574,16 +586,12 @@ public class StreamingInferenceEngine {
             }
 
             if (sampleBuffer != null && !sampleBuffer.isEmpty()) {
-                short[] remaining = new short[sampleBuffer.size()];
-                for (int i = 0; i < remaining.length; i++) {
-                    remaining[i] = sampleBuffer.get(i);
-                }
-                float[][] features = featureExtractor.extract(remaining);
-                Collections.addAll(featureBuffer, features);
+                long copyStartedAtNs = System.nanoTime();
+                short[] remaining = sampleBuffer.drainAll();
                 if (perfTracker != null) {
-                    perfTracker.recordFeatureFramesSeen(features.length);
+                    perfTracker.addAudioChunkCopyMs(nanosToMs(System.nanoTime() - copyStartedAtNs));
                 }
-                sampleBuffer.clear();
+                appendExtractedFeatures(remaining);
             }
 
             SegmentSnapshot snapshot = new SegmentSnapshot(
@@ -596,6 +604,10 @@ public class StreamingInferenceEngine {
             resetLiveSegmentLocked(true);
             return snapshot;
         }
+    }
+
+    private static double nanosToMs(long durationNs) {
+        return Math.max(0L, durationNs) / 1_000_000.0d;
     }
 
     private void clearDecodeState(boolean resetDecoder) {
@@ -616,7 +628,7 @@ public class StreamingInferenceEngine {
     private void resetLiveSegmentLocked(boolean advanceSequence) {
         segmentStartMs = -1L;
         segmentEndMs = -1L;
-        sampleBuffer = new ArrayList<>();
+        sampleBuffer = new ShortRingBuffer(FEATURE_CHUNK_SAMPLES * 2);
         featureBuffer = new ArrayList<>();
         if (featureExtractor != null) {
             featureExtractor.reset();

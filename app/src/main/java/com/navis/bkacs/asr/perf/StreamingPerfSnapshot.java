@@ -34,6 +34,9 @@ public final class StreamingPerfSnapshot {
     public final int droppedFrameCount;
     public final int partialDecodeBacklogMax;
     public final int partialDecodeCoalescedCount;
+    public final double audioChunkCopyMsTotal;
+    public final double featureExtractMsTotal;
+    public final int featureExtractCallCount;
     public final long featureMaterializeMsTotal;
     public final long encoderRunMsTotal;
     public final long decodeLoopMsTotal;
@@ -70,6 +73,9 @@ public final class StreamingPerfSnapshot {
             int droppedFrameCount,
             int partialDecodeBacklogMax,
             int partialDecodeCoalescedCount,
+            double audioChunkCopyMsTotal,
+            double featureExtractMsTotal,
+            int featureExtractCallCount,
             long featureMaterializeMsTotal,
             long encoderRunMsTotal,
             long decodeLoopMsTotal,
@@ -105,6 +111,9 @@ public final class StreamingPerfSnapshot {
         this.droppedFrameCount = droppedFrameCount;
         this.partialDecodeBacklogMax = partialDecodeBacklogMax;
         this.partialDecodeCoalescedCount = partialDecodeCoalescedCount;
+        this.audioChunkCopyMsTotal = Math.max(0.0d, audioChunkCopyMsTotal);
+        this.featureExtractMsTotal = Math.max(0.0d, featureExtractMsTotal);
+        this.featureExtractCallCount = Math.max(0, featureExtractCallCount);
         this.featureMaterializeMsTotal = featureMaterializeMsTotal;
         this.encoderRunMsTotal = encoderRunMsTotal;
         this.decodeLoopMsTotal = decodeLoopMsTotal;

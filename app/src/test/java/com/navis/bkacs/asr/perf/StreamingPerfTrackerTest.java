@@ -3,6 +3,9 @@ package com.navis.bkacs.asr.perf;
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
 public class StreamingPerfTrackerTest {
 
     @Test
@@ -79,5 +82,48 @@ public class StreamingPerfTrackerTest {
 
         Assert.assertEquals(2, snapshot.partialDecodeBacklogMax);
         Assert.assertEquals(2, snapshot.partialDecodeCoalescedCount);
+    }
+
+    @Test
+    public void snapshot_capturesPhase5CopyAndExtractMetrics() throws Exception {
+        StreamingPerfTracker tracker = new StreamingPerfTracker("phase5");
+        invokeTracker(tracker, "addAudioChunkCopyMs", 3.5d);
+        invokeTracker(tracker, "recordFeatureExtract", 12.25d, 4);
+        invokeTracker(tracker, "recordFeatureExtract", 7.75d, 3);
+
+        StreamingPerfSnapshot snapshot = tracker.snapshot();
+
+        Assert.assertEquals(3.5d, readDoubleField(snapshot, "audioChunkCopyMsTotal"), 0.0001d);
+        Assert.assertEquals(20.0d, readDoubleField(snapshot, "featureExtractMsTotal"), 0.0001d);
+        Assert.assertEquals(2, readIntField(snapshot, "featureExtractCallCount"));
+    }
+
+    private static void invokeTracker(StreamingPerfTracker tracker, String methodName, Object... args) throws Exception {
+        Class<?>[] parameterTypes = new Class<?>[args.length];
+        for (int index = 0; index < args.length; index++) {
+            Object value = args[index];
+            if (value instanceof Double) {
+                parameterTypes[index] = double.class;
+            } else if (value instanceof Integer) {
+                parameterTypes[index] = int.class;
+            } else {
+                parameterTypes[index] = value.getClass();
+            }
+        }
+        Method method = StreamingPerfTracker.class.getDeclaredMethod(methodName, parameterTypes);
+        method.setAccessible(true);
+        method.invoke(tracker, args);
+    }
+
+    private static double readDoubleField(StreamingPerfSnapshot snapshot, String fieldName) throws Exception {
+        Field field = StreamingPerfSnapshot.class.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        return field.getDouble(snapshot);
+    }
+
+    private static int readIntField(StreamingPerfSnapshot snapshot, String fieldName) throws Exception {
+        Field field = StreamingPerfSnapshot.class.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        return field.getInt(snapshot);
     }
 }

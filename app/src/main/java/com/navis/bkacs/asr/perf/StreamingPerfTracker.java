@@ -31,6 +31,9 @@ public class StreamingPerfTracker {
     private int droppedFrameCount;
     private int partialDecodeBacklogMax;
     private int partialDecodeCoalescedCount;
+    private double audioChunkCopyMsTotal;
+    private double featureExtractMsTotal;
+    private int featureExtractCallCount;
     private long featureMaterializeMsTotal;
     private long encoderRunMsTotal;
     private long decodeLoopMsTotal;
@@ -157,6 +160,15 @@ public class StreamingPerfTracker {
         partialDecodeCoalescedCount++;
     }
 
+    public synchronized void addAudioChunkCopyMs(double durationMs) {
+        audioChunkCopyMsTotal += Math.max(0.0d, durationMs);
+    }
+
+    public synchronized void recordFeatureExtract(double durationMs, int producedFrames) {
+        featureExtractMsTotal += Math.max(0.0d, durationMs);
+        featureExtractCallCount++;
+    }
+
     public synchronized void addFeatureMaterializeMs(long durationMs) {
         featureMaterializeMsTotal += Math.max(0L, durationMs);
     }
@@ -224,6 +236,9 @@ public class StreamingPerfTracker {
                 droppedFrameCount,
                 partialDecodeBacklogMax,
                 partialDecodeCoalescedCount,
+                audioChunkCopyMsTotal,
+                featureExtractMsTotal,
+                featureExtractCallCount,
                 featureMaterializeMsTotal,
                 encoderRunMsTotal,
                 decodeLoopMsTotal,

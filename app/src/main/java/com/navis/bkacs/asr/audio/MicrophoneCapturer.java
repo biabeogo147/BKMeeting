@@ -61,9 +61,14 @@ public class MicrophoneCapturer {
             while (running.get()) {
                 int read = audioRecord.read(chunk, 0, chunk.length);
                 if (read > 0) {
-                    short[] copy = new short[read];
-                    System.arraycopy(chunk, 0, copy, 0, read);
-                    frameListener.onFrame(new AudioFrame(copy, config.sampleRate, config.channels, System.currentTimeMillis()));
+                    PreparedFrameBuffers prepared = prepareFrameBuffers(chunk, read);
+                    chunk = prepared.nextCaptureBuffer;
+                    frameListener.onFrame(new AudioFrame(
+                            prepared.frameSamples,
+                            config.sampleRate,
+                            config.channels,
+                            System.currentTimeMillis()
+                    ));
                 }
             }
             audioRecord.stop();
@@ -84,6 +89,28 @@ public class MicrophoneCapturer {
         if (audioRecord != null) {
             audioRecord.release();
             audioRecord = null;
+        }
+    }
+
+    static PreparedFrameBuffers prepareFrameBuffers(short[] captureBuffer, int read) {
+        if (captureBuffer == null || read <= 0) {
+            return new PreparedFrameBuffers(new short[0], captureBuffer == null ? new short[0] : captureBuffer);
+        }
+        if (read >= captureBuffer.length) {
+            return new PreparedFrameBuffers(captureBuffer, new short[captureBuffer.length]);
+        }
+        short[] frameSamples = new short[read];
+        System.arraycopy(captureBuffer, 0, frameSamples, 0, read);
+        return new PreparedFrameBuffers(frameSamples, captureBuffer);
+    }
+
+    static final class PreparedFrameBuffers {
+        final short[] frameSamples;
+        final short[] nextCaptureBuffer;
+
+        PreparedFrameBuffers(short[] frameSamples, short[] nextCaptureBuffer) {
+            this.frameSamples = frameSamples == null ? new short[0] : frameSamples;
+            this.nextCaptureBuffer = nextCaptureBuffer == null ? new short[0] : nextCaptureBuffer;
         }
     }
 }

@@ -496,6 +496,8 @@ powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-bench
 
 **Purpose:** Remove remaining Java-side overhead once the algorithmic waste is gone.
 
+Detailed execution plan: `docs/plans/active/2026-05-23-phase5-dsp-buffering-and-allocation-cleanup.md`
+
 ### Task 5.1: Replace boxed audio buffering
 
 **Files:**
