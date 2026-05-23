@@ -49,6 +49,7 @@ public class AsrConfigLoaderTest {
 
         Assert.assertEquals(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, config.asr.runtime.executionMode);
         Assert.assertTrue(config.asr.inference.enablePhase1);
+        Assert.assertTrue(config.asr.inference.enablePhase2);
         Assert.assertEquals("htp", config.asr.runtime.qnnBackendType);
         Assert.assertEquals("burst", config.asr.runtime.htpPerformanceMode);
         Assert.assertTrue(config.asr.runtime.enableProfiling);
@@ -61,7 +62,8 @@ public class AsrConfigLoaderTest {
     public void loadFromAssets_parsesInferenceEnablePhase1Toggle() throws Exception {
         String json = "{"
                 + "\"inference\":{"
-                + "\"enablePhase1\":false"
+                + "\"enablePhase1\":false,"
+                + "\"enablePhase2\":false"
                 + "}"
                 + "}";
         Context context = Mockito.mock(Context.class);
@@ -78,5 +80,6 @@ public class AsrConfigLoaderTest {
         );
 
         Assert.assertFalse(config.asr.inference.enablePhase1);
+        Assert.assertFalse(config.asr.inference.enablePhase2);
     }
 }

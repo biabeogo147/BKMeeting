@@ -203,6 +203,7 @@ public class StreamingInferenceEngine {
             long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
 
             PartialDecodePlan plan = planPartialDecode(
+                    config.enablePhase2,
                     featureBuffer.size(),
                     lastPartialFeatureCount,
                     lastPartialResult != null,
@@ -502,6 +503,7 @@ public class StreamingInferenceEngine {
     }
 
     static PartialDecodePlan planPartialDecode(
+            boolean enablePhase2,
             int currentFeatureCount,
             int lastPartialFeatureCount,
             boolean hasPartialResult,
@@ -515,7 +517,7 @@ public class StreamingInferenceEngine {
         if (!hasPartialResult || currentFeatureCount < lastPartialFeatureCount) {
             return new PartialDecodePlan(PartialDecodeAction.FULL_REDECODE, 0);
         }
-        if (!hasCheckpoint) {
+        if (!enablePhase2 || !hasCheckpoint) {
             return new PartialDecodePlan(PartialDecodeAction.FULL_REDECODE, 0);
         }
         int resumeStep = Math.max(0, lastDecodedTimeStep - Math.max(0, overlapSteps));

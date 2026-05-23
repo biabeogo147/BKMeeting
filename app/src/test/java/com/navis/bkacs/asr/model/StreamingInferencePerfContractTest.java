@@ -7,6 +7,7 @@ public class StreamingInferencePerfContractTest {
     @Test
     public void planPartialDecode_reusesCachedResultWhenNoNewFeaturesArrive() {
         StreamingInferenceEngine.PartialDecodePlan plan = StreamingInferenceEngine.planPartialDecode(
+                true,
                 64,
                 64,
                 true,
@@ -25,6 +26,7 @@ public class StreamingInferencePerfContractTest {
     @Test
     public void planPartialDecode_prefersCheckpointResumeWhenNewFeaturesArrive() {
         StreamingInferenceEngine.PartialDecodePlan plan = StreamingInferenceEngine.planPartialDecode(
+                true,
                 96,
                 64,
                 true,
@@ -47,10 +49,30 @@ public class StreamingInferencePerfContractTest {
     @Test
     public void planPartialDecode_fallsBackToFullDecodeWithoutCheckpoint() {
         StreamingInferenceEngine.PartialDecodePlan plan = StreamingInferenceEngine.planPartialDecode(
+                true,
                 96,
                 64,
                 true,
                 false,
+                80,
+                16
+        );
+
+        Assert.assertEquals(
+                StreamingInferenceEngine.PartialDecodeAction.FULL_REDECODE,
+                plan.action
+        );
+        Assert.assertEquals(0, plan.resumeStep);
+    }
+
+    @Test
+    public void planPartialDecode_disablesResumeWhenPhase2ToggleIsOff() {
+        StreamingInferenceEngine.PartialDecodePlan plan = StreamingInferenceEngine.planPartialDecode(
+                false,
+                96,
+                64,
+                true,
+                true,
                 80,
                 16
         );

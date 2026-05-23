@@ -117,17 +117,18 @@ public class AsrConfig {
     public static class InferenceConfig {
         public final boolean enableTokenTimestamps;
         public final boolean enablePhase1;
+        public final boolean enablePhase2;
         public final int emitPartialIntervalMs;
         public final int maxBufferedChunks;
         public final int intraOpThreads;
         public final int interOpThreads;
 
         public InferenceConfig() {
-            this(true, 200, 80, 2, 1, true);
+            this(true, 200, 80, 2, 1, true, true);
         }
 
         public InferenceConfig(boolean enableTokenTimestamps, int emitPartialIntervalMs, int maxBufferedChunks, int intraOpThreads, int interOpThreads) {
-            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, true);
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, true, true);
         }
 
         public InferenceConfig(
@@ -138,12 +139,25 @@ public class AsrConfig {
                 int interOpThreads,
                 boolean enablePhase1
         ) {
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, enablePhase1, true);
+        }
+
+        public InferenceConfig(
+                boolean enableTokenTimestamps,
+                int emitPartialIntervalMs,
+                int maxBufferedChunks,
+                int intraOpThreads,
+                int interOpThreads,
+                boolean enablePhase1,
+                boolean enablePhase2
+        ) {
             this.enableTokenTimestamps = enableTokenTimestamps;
             this.emitPartialIntervalMs = emitPartialIntervalMs;
             this.maxBufferedChunks = maxBufferedChunks;
             this.intraOpThreads = intraOpThreads;
             this.interOpThreads = interOpThreads;
             this.enablePhase1 = enablePhase1;
+            this.enablePhase2 = enablePhase2;
         }
     }
 

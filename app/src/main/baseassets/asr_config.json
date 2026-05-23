@@ -9,6 +9,7 @@
   "inference": {
     "enableTokenTimestamps": true,
     "enablePhase1": false,
+    "enablePhase2": true,
     "emitPartialIntervalMs": 200,
     "maxBufferedChunks": 80,
     "intraOpThreads": 2,

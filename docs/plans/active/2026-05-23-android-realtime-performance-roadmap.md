@@ -372,6 +372,17 @@ powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-bench
 
 **Purpose:** Spend quality budget only where the product actually needs it.
 
+Detailed execution plan:
+
+- `docs/plans/active/2026-05-23-phase3-first-partial-and-partial-policy.md`
+
+Phase 2 changed the emphasis for this phase:
+
+- tail re-decode waste is already down sharply
+- `TTFP` and first-partial cost are now the most important gaps
+- `decoderSessionRuns` are still high enough that suffix-cache reuse belongs in Phase 3
+- punctuation/final-path redesign stays out of scope for this phase
+
 ### Task 3.1: Introduce separate decode modes for partial and final
 
 **Files:**
