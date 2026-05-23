@@ -18,6 +18,7 @@ public class AsrConfigTest {
         Assert.assertEquals(300, config.vad.silenceDurationMs);
         Assert.assertEquals(50, config.vad.speechDurationMs);
         Assert.assertTrue(config.inference.enableTokenTimestamps);
+        Assert.assertTrue(config.inference.enablePhase1);
         Assert.assertEquals(200, config.inference.emitPartialIntervalMs);
         Assert.assertEquals(80, config.inference.maxBufferedChunks);
         Assert.assertEquals("zipformer/fp32", config.model.modelName);
@@ -38,7 +39,7 @@ public class AsrConfigTest {
                 new AsrConfig.PreprocessConfig(true, true, true),
                 new AsrConfig.PipelineConfig(false),
                 new AsrConfig.VadConfig(500, 100),
-                new AsrConfig.InferenceConfig(false, 500, 100, 4, 2),
+                new AsrConfig.InferenceConfig(false, 500, 100, 4, 2, false),
                 new AsrConfig.ModelConfig(
                         "custom/model",
                         "models/asr/custom/fp32",
@@ -52,6 +53,7 @@ public class AsrConfigTest {
         Assert.assertFalse(config.pipeline.enableVad);
         Assert.assertEquals(500, config.vad.silenceDurationMs);
         Assert.assertFalse(config.inference.enableTokenTimestamps);
+        Assert.assertFalse(config.inference.enablePhase1);
         Assert.assertEquals("custom/model", config.model.modelName);
         Assert.assertEquals("models/asr/custom/fp32", config.model.assetsBundleDir);
         Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);

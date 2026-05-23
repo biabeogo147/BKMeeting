@@ -81,7 +81,8 @@ public class StreamingInferenceEngine {
                     ioSpec,
                     BEAM_SIZE,
                     fixedEncoderFrames,
-                    encoderIoContract
+                    encoderIoContract,
+                    config.enablePhase1
             );
 
             if (modelPaths == null || modelPaths.tokensPath == null || modelPaths.tokensPath.trim().isEmpty()) {

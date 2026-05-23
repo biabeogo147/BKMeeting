@@ -52,7 +52,8 @@ public final class AsrConfigLoader {
                         inferNode.optInt("emitPartialIntervalMs", fallback.asr.inference.emitPartialIntervalMs),
                         inferNode.optInt("maxBufferedChunks", fallback.asr.inference.maxBufferedChunks),
                         inferNode.optInt("intraOpThreads", fallback.asr.inference.intraOpThreads),
-                        inferNode.optInt("interOpThreads", fallback.asr.inference.interOpThreads)
+                        inferNode.optInt("interOpThreads", fallback.asr.inference.interOpThreads),
+                        inferNode.optBoolean("enablePhase1", fallback.asr.inference.enablePhase1)
                 );
             }
 

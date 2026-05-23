@@ -48,11 +48,35 @@ public class AsrConfigLoaderTest {
         );
 
         Assert.assertEquals(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, config.asr.runtime.executionMode);
+        Assert.assertTrue(config.asr.inference.enablePhase1);
         Assert.assertEquals("htp", config.asr.runtime.qnnBackendType);
         Assert.assertEquals("burst", config.asr.runtime.htpPerformanceMode);
         Assert.assertTrue(config.asr.runtime.enableProfiling);
         Assert.assertEquals(ExecutionMode.QNN_HTP_STRICT, config.postProcess.runtime.executionMode);
         Assert.assertEquals("balanced", config.postProcess.runtime.htpPerformanceMode);
         Assert.assertFalse(config.postProcess.runtime.enableProfiling);
+    }
+
+    @Test
+    public void loadFromAssets_parsesInferenceEnablePhase1Toggle() throws Exception {
+        String json = "{"
+                + "\"inference\":{"
+                + "\"enablePhase1\":false"
+                + "}"
+                + "}";
+        Context context = Mockito.mock(Context.class);
+        AssetManager assets = Mockito.mock(AssetManager.class);
+        Mockito.when(context.getAssets()).thenReturn(assets);
+        Mockito.when(assets.open("asr_config.json")).thenReturn(
+                new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))
+        );
+
+        RecognitionSessionConfig config = AsrConfigLoader.loadFromAssets(
+                context,
+                "asr_config.json",
+                new RecognitionSessionConfig()
+        );
+
+        Assert.assertFalse(config.asr.inference.enablePhase1);
     }
 }

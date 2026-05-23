@@ -116,21 +116,34 @@ public class AsrConfig {
 
     public static class InferenceConfig {
         public final boolean enableTokenTimestamps;
+        public final boolean enablePhase1;
         public final int emitPartialIntervalMs;
         public final int maxBufferedChunks;
         public final int intraOpThreads;
         public final int interOpThreads;
 
         public InferenceConfig() {
-            this(true, 200, 80, 2, 1);
+            this(true, 200, 80, 2, 1, true);
         }
 
         public InferenceConfig(boolean enableTokenTimestamps, int emitPartialIntervalMs, int maxBufferedChunks, int intraOpThreads, int interOpThreads) {
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, true);
+        }
+
+        public InferenceConfig(
+                boolean enableTokenTimestamps,
+                int emitPartialIntervalMs,
+                int maxBufferedChunks,
+                int intraOpThreads,
+                int interOpThreads,
+                boolean enablePhase1
+        ) {
             this.enableTokenTimestamps = enableTokenTimestamps;
             this.emitPartialIntervalMs = emitPartialIntervalMs;
             this.maxBufferedChunks = maxBufferedChunks;
             this.intraOpThreads = intraOpThreads;
             this.interOpThreads = interOpThreads;
+            this.enablePhase1 = enablePhase1;
         }
     }
 

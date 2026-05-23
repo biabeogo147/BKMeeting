@@ -302,6 +302,10 @@ powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-bench
 
 **Purpose:** Stop recomputing the whole segment for every partial.
 
+Detailed execution plan:
+
+- `docs/plans/active/2026-05-23-phase2-incremental-partial-decode.md`
+
 ### Task 2.1: Split full rebuild from incremental append
 
 **Files:**

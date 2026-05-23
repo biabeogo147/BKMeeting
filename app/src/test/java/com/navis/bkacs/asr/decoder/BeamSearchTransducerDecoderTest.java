@@ -138,7 +138,8 @@ public class BeamSearchTransducerDecoderTest {
 
     @Test
     public void resolveEncoderOutputLen_prefersRuntimeLengthOverPaddedShape() throws Exception {
-        int resolved = invokeResolveEncoderOutputLen(
+        int resolved = invokeResolveActiveEncoderOutputLen(
+                true,
                 501,
                 501,
                 new long[]{251},
@@ -146,6 +147,19 @@ public class BeamSearchTransducerDecoderTest {
         );
 
         Assert.assertEquals(251, resolved);
+    }
+
+    @Test
+    public void resolveEncoderOutputLen_whenPhase1Disabled_usesFallbackLength() throws Exception {
+        int resolved = invokeResolveActiveEncoderOutputLen(
+                false,
+                501,
+                501,
+                new long[]{251},
+                new long[]{1}
+        );
+
+        Assert.assertEquals(501, resolved);
     }
 
     @Test
@@ -257,19 +271,21 @@ public class BeamSearchTransducerDecoderTest {
         return method.invoke(null, rawValue, rawShape, ioContract);
     }
 
-    private static int invokeResolveEncoderOutputLen(int fallbackLen,
-                                                     int availableFrames,
-                                                     Object rawLengthValue,
-                                                     long[] rawLengthShape) throws Exception {
+    private static int invokeResolveActiveEncoderOutputLen(boolean enablePhase1,
+                                                           int fallbackLen,
+                                                           int availableFrames,
+                                                           Object rawLengthValue,
+                                                           long[] rawLengthShape) throws Exception {
         Method method = BeamSearchTransducerDecoder.class.getDeclaredMethod(
-                "resolveEncoderOutputLen",
+                "resolveActiveEncoderOutputLen",
+                boolean.class,
                 int.class,
                 int.class,
                 Object.class,
                 long[].class
         );
         method.setAccessible(true);
-        return (int) method.invoke(null, fallbackLen, availableFrames, rawLengthValue, rawLengthShape);
+        return (int) method.invoke(null, enablePhase1, fallbackLen, availableFrames, rawLengthValue, rawLengthShape);
     }
 
     private static int invokeExtractEncoderOutputLength(Object rawLengthValue,
