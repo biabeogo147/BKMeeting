@@ -136,6 +136,25 @@ public class BeamSearchTransducerDecoderTest {
         Assert.assertArrayEquals(new float[]{3f, 4f}, readFrames(normalized)[1], 0.0001f);
     }
 
+    @Test
+    public void resolveEncoderOutputLen_prefersRuntimeLengthOverPaddedShape() throws Exception {
+        int resolved = invokeResolveEncoderOutputLen(
+                501,
+                501,
+                new long[]{251},
+                new long[]{1}
+        );
+
+        Assert.assertEquals(251, resolved);
+    }
+
+    @Test
+    public void extractEncoderOutputLength_supportsIntAndLongVectors() throws Exception {
+        Assert.assertEquals(251, invokeExtractEncoderOutputLength(new long[]{251}, new long[]{1}));
+        Assert.assertEquals(251, invokeExtractEncoderOutputLength(new int[]{251}, new long[]{1}));
+        Assert.assertEquals(-1, invokeExtractEncoderOutputLength(null, new long[0]));
+    }
+
     // ==================== Tests for Internal Helper Methods ====================
     // Note: The following tests use reflection to test private methods.
     // In production, consider making these package-private or using a test-friendly design.
@@ -236,6 +255,32 @@ public class BeamSearchTransducerDecoderTest {
         );
         method.setAccessible(true);
         return method.invoke(null, rawValue, rawShape, ioContract);
+    }
+
+    private static int invokeResolveEncoderOutputLen(int fallbackLen,
+                                                     int availableFrames,
+                                                     Object rawLengthValue,
+                                                     long[] rawLengthShape) throws Exception {
+        Method method = BeamSearchTransducerDecoder.class.getDeclaredMethod(
+                "resolveEncoderOutputLen",
+                int.class,
+                int.class,
+                Object.class,
+                long[].class
+        );
+        method.setAccessible(true);
+        return (int) method.invoke(null, fallbackLen, availableFrames, rawLengthValue, rawLengthShape);
+    }
+
+    private static int invokeExtractEncoderOutputLength(Object rawLengthValue,
+                                                        long[] rawLengthShape) throws Exception {
+        Method method = BeamSearchTransducerDecoder.class.getDeclaredMethod(
+                "extractEncoderOutputLength",
+                Object.class,
+                long[].class
+        );
+        method.setAccessible(true);
+        return (int) method.invoke(null, rawLengthValue, rawLengthShape);
     }
 
     private static float[][] readFrames(Object normalized) throws Exception {

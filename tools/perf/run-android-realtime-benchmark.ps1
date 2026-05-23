@@ -3,6 +3,7 @@ param(
     [string]$Serial = "emulator-5554",
     [int]$RunCount = 3,
     [string]$OutputRoot = "artifacts/perf",
+    [string]$SessionLabel = "phase0-baseline",
     [switch]$SkipBuild,
     [switch]$SkipInstall,
     [int]$LaunchTimeoutSeconds = 45,
@@ -21,7 +22,11 @@ $gradleWrapper = Join-Path -Path $repoRoot -ChildPath "gradlew.bat"
 $appApkPath = Join-Path -Path $repoRoot -ChildPath "app\build\outputs\apk\cpuCompat\debug\app-cpuCompat-debug.apk"
 $packageName = "com.navis.bkacs"
 $activityName = "com.navis.bkacs/.MainActivity"
-$sessionDirName = "{0}-phase0-baseline-{1}" -f (Get-Date -Format "yyyyMMdd"), (Get-Date -Format "HHmmss")
+$safeSessionLabel = ($SessionLabel -replace "[^A-Za-z0-9_-]", "-").Trim("-")
+if ([string]::IsNullOrWhiteSpace($safeSessionLabel)) {
+    $safeSessionLabel = "phase0-baseline"
+}
+$sessionDirName = "{0}-{1}-{2}" -f (Get-Date -Format "yyyyMMdd"), $safeSessionLabel, (Get-Date -Format "HHmmss")
 $sessionDir = Join-Path -Path $repoRoot -ChildPath (Join-Path $OutputRoot $sessionDirName)
 $summaryScript = Join-Path -Path $PSScriptRoot -ChildPath "summarize-android-realtime-benchmark.ps1"
 

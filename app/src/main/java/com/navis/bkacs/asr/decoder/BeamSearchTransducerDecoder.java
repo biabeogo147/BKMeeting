@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.PriorityQueue;
 
 /**
@@ -90,6 +91,7 @@ public class BeamSearchTransducerDecoder {
         
         // Extract encoder output
         OnnxTensor encoderOutTensor = (OnnxTensor) encoderResult.get(ioSpec.encoderOutput).get();
+        OnnxTensor encoderOutLensTensor = getOptionalTensor(encoderResult, ioSpec.encoderOutputLens);
         EncoderFrames normalizedOutput = extractEncoderFrames(
                 encoderOutTensor.getValue(),
                 encoderOutTensor.getInfo().getShape(),
@@ -97,7 +99,12 @@ public class BeamSearchTransducerDecoder {
         );
 
         this.encoderOutput = normalizedOutput.frames;
-        this.encoderOutputLen = normalizedOutput.outputLen;
+        this.encoderOutputLen = resolveEncoderOutputLen(
+                normalizedOutput.outputLen,
+                normalizedOutput.frames.length,
+                encoderOutLensTensor == null ? null : encoderOutLensTensor.getValue(),
+                encoderOutLensTensor == null ? null : encoderOutLensTensor.getInfo().getShape()
+        );
         this.currentTimeStep = 0;
         this.lastEncoderInputFrames = features.length;
         this.lastValidEncoderSteps = encoderOutputLen;
@@ -108,6 +115,9 @@ public class BeamSearchTransducerDecoder {
         // Close tensors
         xTensor.close();
         xLensTensor.close();
+        if (encoderOutLensTensor != null) {
+            encoderOutLensTensor.close();
+        }
         encoderOutTensor.close();
     }
 
@@ -165,6 +175,68 @@ public class BeamSearchTransducerDecoder {
         );
     }
 
+    static int resolveEncoderOutputLen(
+            int fallbackLen,
+            int availableFrames,
+            Object rawLengthValue,
+            long[] rawLengthShape
+    ) {
+        int resolved = extractEncoderOutputLength(rawLengthValue, rawLengthShape);
+        if (resolved < 0) {
+            resolved = fallbackLen;
+        }
+        if (availableFrames <= 0) {
+            return Math.max(0, resolved);
+        }
+        return Math.max(0, Math.min(resolved, availableFrames));
+    }
+
+    static int extractEncoderOutputLength(Object rawLengthValue, long[] rawLengthShape) {
+        if (rawLengthValue == null) {
+            return -1;
+        }
+
+        if (rawLengthValue instanceof long[]) {
+            long[] values = (long[]) rawLengthValue;
+            return values.length == 0 ? -1 : safeInt(values[0]);
+        }
+
+        if (rawLengthValue instanceof int[]) {
+            int[] values = (int[]) rawLengthValue;
+            return values.length == 0 ? -1 : Math.max(0, values[0]);
+        }
+
+        if (rawLengthValue instanceof long[][]) {
+            long[][] values = (long[][]) rawLengthValue;
+            return values.length == 0 || values[0] == null || values[0].length == 0 ? -1 : safeInt(values[0][0]);
+        }
+
+        if (rawLengthValue instanceof int[][]) {
+            int[][] values = (int[][]) rawLengthValue;
+            return values.length == 0 || values[0] == null || values[0].length == 0 ? -1 : Math.max(0, values[0][0]);
+        }
+
+        if (rawLengthValue instanceof Long) {
+            return safeInt((Long) rawLengthValue);
+        }
+
+        if (rawLengthValue instanceof Integer) {
+            return Math.max(0, (Integer) rawLengthValue);
+        }
+
+        if (rawLengthValue instanceof float[]) {
+            float[] values = (float[]) rawLengthValue;
+            return values.length == 0 ? -1 : Math.max(0, Math.round(values[0]));
+        }
+
+        if (rawLengthValue instanceof float[][]) {
+            float[][] values = (float[][]) rawLengthValue;
+            return values.length == 0 || values[0] == null || values[0].length == 0 ? -1 : Math.max(0, Math.round(values[0][0]));
+        }
+
+        return -1;
+    }
+
     private static long[] resolveEncoderOutputShape(AiHubIoContract ioContract) {
         if (ioContract == null || !ioContract.isPresent()) {
             return new long[0];
@@ -175,6 +247,18 @@ public class BeamSearchTransducerDecoder {
             }
         }
         return new long[0];
+    }
+
+    private static OnnxTensor getOptionalTensor(OrtSession.Result result, String outputName) throws OrtException {
+        if (result == null || outputName == null || outputName.trim().isEmpty()) {
+            return null;
+        }
+        Optional<OnnxValue> value = result.get(outputName);
+        if (value == null || !value.isPresent()) {
+            return null;
+        }
+        OnnxValue onnxValue = value.get();
+        return onnxValue instanceof OnnxTensor ? (OnnxTensor) onnxValue : null;
     }
     
     /**
@@ -391,6 +475,13 @@ public class BeamSearchTransducerDecoder {
             return OnnxTensor.createTensor(environment, (long[]) value);
         }
         throw new IllegalArgumentException("Unsupported encoder tensor input type: " + (value == null ? "null" : value.getClass()));
+    }
+
+    private static int safeInt(long value) {
+        if (value <= 0L) {
+            return 0;
+        }
+        return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) value;
     }
 
     private void resetLastPerfCounters() {

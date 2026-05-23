@@ -159,18 +159,42 @@ public class OnnxModelInspector {
         }
 
         for (Map.Entry<String, NodeInfo> entry : outputInfo.entrySet()) {
+            TensorInfo tensorInfo = entry.getValue() == null ? null : asTensorInfo(entry.getValue());
+            if (tensorInfo == null) {
+                continue;
+            }
+            long[] shape = tensorInfo.getShape();
+            if (shape.length >= 3 && isFloatingTensor(tensorInfo.type)) {
+                classification.encoderOutput = entry.getKey();
+                classification.encoderOutputDim = (int) shape[shape.length - 1];
+                break;
+            }
+        }
+
+        for (Map.Entry<String, NodeInfo> entry : outputInfo.entrySet()) {
+            TensorInfo tensorInfo = entry.getValue() == null ? null : asTensorInfo(entry.getValue());
+            if (tensorInfo == null) {
+                continue;
+            }
+            long[] shape = tensorInfo.getShape();
+            if (shape.length == 1 && isIntegralTensor(tensorInfo.type)) {
+                classification.encoderOutputLens = entry.getKey();
+                break;
+            }
+        }
+
+        for (Map.Entry<String, NodeInfo> entry : outputInfo.entrySet()) {
             String name = entry.getKey();
             TensorInfo tensorInfo = entry.getValue() == null ? null : asTensorInfo(entry.getValue());
             long[] shape = tensorInfo == null ? new long[0] : tensorInfo.getShape();
-            OnnxJavaType type = tensorInfo == null ? null : tensorInfo.type;
 
-            if (shape.length >= 3) {
+            if (classification.encoderOutput.equals("encoder_out") && shape.length >= 3) {
                 classification.encoderOutput = name;
                 classification.encoderOutputDim = (int) shape[shape.length - 1];
                 continue;
             }
 
-            if (shape.length == 1) {
+            if (classification.encoderOutputLens.equals("encoder_out_lens") && shape.length == 1) {
                 classification.encoderOutputLens = name;
                 continue;
             }

@@ -38,6 +38,20 @@ public class OnnxModelInspectorTest {
         Assert.assertEquals("encoder_out_lens", readField(classification, "encoderOutputLens"));
     }
 
+    @Test
+    public void classifyEncoderOutputs_prefersIntegralRankOneTensorForLengthOverLaterFloatVector() throws Exception {
+        Map<String, NodeInfo> outputInfo = new LinkedHashMap<>();
+        outputInfo.put("output_0", new NodeInfo("output_0", createTensorInfo(new long[]{1}, 6)));
+        outputInfo.put("output_1", new NodeInfo("output_1", createTensorInfo(new long[]{1}, 1)));
+        outputInfo.put("output_2", new NodeInfo("output_2", createTensorInfo(new long[]{1, 501, 512}, 1)));
+
+        Object classification = invokeClassifyEncoderOutputs(outputInfo);
+
+        Assert.assertEquals("output_2", readField(classification, "encoderOutput"));
+        Assert.assertEquals("output_0", readField(classification, "encoderOutputLens"));
+        Assert.assertEquals(512, readIntField(classification, "encoderOutputDim"));
+    }
+
     private static Object invokeClassifyEncoderOutputs(Map<String, NodeInfo> outputInfo) throws Exception {
         Method method = OnnxModelInspector.class.getDeclaredMethod("classifyEncoderOutputs", Map.class);
         method.setAccessible(true);
