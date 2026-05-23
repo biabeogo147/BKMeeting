@@ -151,7 +151,7 @@ That keeps model inventory and app-visible choices aligned with what is actually
 ## Practical guidance
 
 - Use `CPU_ONLY` as the default developer mode.
-- Use `AUTO_QNN_HTP_THEN_CPU` only when the custom ORT/QNN package is staged and you want to exercise fallback.
+- Use `AUTO_QNN_HTP_THEN_CPU` only on a packaged QNN-capable surface when you want to exercise fallback behavior.
 - Use `QNN_HTP_STRICT` only on a real Snapdragon validation target.
 - Keep tokenizer graphs on CPU in the first punctuation QNN slice even if the punctuation model session moves to QNN.
 

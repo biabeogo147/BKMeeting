@@ -18,7 +18,7 @@ Use unit tests for:
 Baseline command:
 
 ```bash
-./gradlew :app:testDebugUnitTest --no-daemon
+./gradlew :app:testCpuCompatDebugUnitTest :app:testQnnOfficialArm64DebugUnitTest --no-daemon
 ```
 
 On Windows, use `gradlew.bat`.
@@ -37,7 +37,8 @@ Build prerequisites:
 ```bash
 ./gradlew :app:assembleCpuCompatDebug --no-daemon
 ./gradlew :app:assembleCpuCompatDebugAndroidTest --no-daemon
-./gradlew :app:assembleQnnArm64Debug --no-daemon
+./gradlew :app:assembleQnnOfficialArm64Debug --no-daemon
+./gradlew :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
 ```
 
 ### 3. Physical-device validation
@@ -55,17 +56,15 @@ The maintained device runbook lives in `docs/qnn/playbook.md`.
 Before touching a device, keep this baseline green:
 
 ```bash
-./gradlew :app:printQnnRuntimePackageStatus --no-daemon
 ./gradlew :app:verifyQnnRuntimePackageInputs --no-daemon
-./gradlew :app:testDebugUnitTest --no-daemon
-./gradlew :app:assembleDebug --no-daemon
-./gradlew :app:assembleDebugAndroidTest --no-daemon
+./gradlew :app:testCpuCompatDebugUnitTest :app:testQnnOfficialArm64DebugUnitTest --no-daemon
+./gradlew :app:assembleCpuCompatDebug --no-daemon
+./gradlew :app:assembleQnnOfficialArm64Debug --no-daemon
+./gradlew :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
 ```
 
 Interpretation:
 
-- `printQnnRuntimePackageStatus`
-  - inventory only; prints which ORT runtime source and native QNN libs are visible
 - `verifyQnnRuntimePackageInputs`
   - hard gate; must pass before claiming the repo is ready for strict QNN device validation
 
@@ -162,7 +161,7 @@ adb shell am instrument -w -r \
 
 What this covers:
 
-- app boots on emulator without the arm64-only custom ORT JNI crash
+- app boots on emulator on the maintained `cpuCompat` surface
 - runtime detection classifies translated `arm64-v8a` on `x86_64` emulator as the CPU-safe lane
 - default lane selection is `zipformer/fp32` plus `vpcd_balanced`
 - `Test Sample` completes end-to-end on emulator

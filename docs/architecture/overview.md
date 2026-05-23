@@ -23,7 +23,6 @@ BKMeeting/
   modelassets/            install-time asset pack with model bundles
   docs/                   canonical docs and historical plans
   tools/qnn/              helper scripts for ORT/QNN packaging
-  third_party/            vendored sources used by the current QNN bring-up
 ```
 
 ## Canonical model namespaces
@@ -134,7 +133,7 @@ The repo already has:
 - AUTO fallback tests for ASR and VPCD
 - strict QNN device tests for ASR and VPCD
 
-The remaining proof point for QNN is real strict HTP execution on a Snapdragon device with the staged custom ORT/QNN runtime package.
+The official Android QNN lane has already been proven on a Snapdragon 8 Gen 2 target through strict precompiled device tests and real app smoke. Emulator-only work remains useful for shared app logic and UI contracts, but it does not replace physical-device HTP proof.
 
 ## Read next
 
