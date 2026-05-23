@@ -37,4 +37,19 @@ public class StreamingPerfTrackerTest {
         Assert.assertEquals("publish-test", snapshot.runLabel);
         Assert.assertEquals(100L, snapshot.getStoppedMs());
     }
+
+    @Test
+    public void snapshot_capturesIncrementalPartialCounters() {
+        StreamingPerfTracker tracker = new StreamingPerfTracker("phase2");
+        tracker.recordPartialReuseHit();
+        tracker.recordPartialResume(48L);
+        tracker.recordPartialFullDecodeFallback();
+
+        StreamingPerfSnapshot snapshot = tracker.snapshot();
+
+        Assert.assertEquals(1, snapshot.partialReuseHitCount);
+        Assert.assertEquals(1, snapshot.partialResumeCount);
+        Assert.assertEquals(1, snapshot.partialFullDecodeFallbackCount);
+        Assert.assertEquals(48L, snapshot.resumedDecodeStepsSavedEstimate);
+    }
 }

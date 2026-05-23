@@ -90,6 +90,8 @@ public class CpuCompatLaneSmokeTest {
             Assert.assertTrue("expected at least one meaningful partial", snapshot.meaningfulPartialCount > 0);
             Assert.assertTrue("expected non-negative ttfp", snapshot.getTtfpMs() >= 0L);
             Assert.assertTrue("expected final latency >= ttfp", snapshot.getFinalMs() >= snapshot.getTtfpMs());
+            Assert.assertTrue("expected partial resume path to activate", snapshot.partialResumeCount > 0);
+            Assert.assertEquals("expected no partial full-decode fallback", 0, snapshot.partialFullDecodeFallbackCount);
         });
     }
 

@@ -28,6 +28,7 @@ public class StreamingInferenceEngine {
     private static final int BEAM_SIZE = 5;
     private static final int FEATURE_CHUNK_FRAMES = 16;
     private static final int SAMPLES_PER_FEATURE_FRAME = 160;
+    private static final int PARTIAL_RESUME_OVERLAP_STEPS = 16;
     
     private final AsrConfig.InferenceConfig config;
     private final boolean modelReady;
@@ -44,6 +45,8 @@ public class StreamingInferenceEngine {
     private DecodedTokensResult lastPartialDecodedTokens;
     private int lastPartialFeatureCount;
     private long lastPartialSegmentEndMs;
+    private int lastDecodedTimeStep;
+    private List<BeamSearchTransducerDecoder.DecodeCheckpoint> lastPartialCheckpoints;
     private StreamingPerfTracker perfTracker;
     private DecodeCallMetrics lastDecodeCallMetrics = DecodeCallMetrics.empty();
     
@@ -181,6 +184,9 @@ public class StreamingInferenceEngine {
         }
 
         if (canReuseLastPartialResult()) {
+            if (perfTracker != null) {
+                perfTracker.recordPartialReuseHit();
+            }
             lastDecodeCallMetrics = DecodeCallMetrics.reused(SystemClock.elapsedRealtime() - totalStartMs);
             return lastPartialDecodedTokens == null
                     ? decodedTokensFrom(lastPartialResult)
@@ -196,6 +202,34 @@ public class StreamingInferenceEngine {
             decoder.encodeFeatures(features);
             long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
 
+            PartialDecodePlan plan = planPartialDecode(
+                    featureBuffer.size(),
+                    lastPartialFeatureCount,
+                    lastPartialResult != null,
+                    hasSavedCheckpoint(),
+                    lastDecodedTimeStep,
+                    PARTIAL_RESUME_OVERLAP_STEPS
+            );
+            boolean usedResumePath = false;
+            boolean countedFallback = false;
+            if (plan.action == PartialDecodeAction.RESUME_FROM_CHECKPOINT) {
+                BeamSearchTransducerDecoder.DecodeCheckpoint checkpoint =
+                        selectCheckpointAtOrBefore(lastPartialCheckpoints, plan.resumeStep);
+                if (checkpoint != null) {
+                    decoder.restoreCheckpoint(checkpoint);
+                    usedResumePath = true;
+                } else if (perfTracker != null) {
+                    perfTracker.recordPartialFullDecodeFallback();
+                    countedFallback = true;
+                }
+            } else if (plan.action == PartialDecodeAction.FULL_REDECODE
+                    && lastPartialResult != null
+                    && featureBuffer.size() > lastPartialFeatureCount
+                    && perfTracker != null) {
+                perfTracker.recordPartialFullDecodeFallback();
+                countedFallback = true;
+            }
+
             long decodeLoopStartMs = SystemClock.elapsedRealtime();
             while (decoder.decodeStep()) {
                 // Continue decoding
@@ -204,7 +238,16 @@ public class StreamingInferenceEngine {
 
             BeamSearchTransducerDecoder.DecodeResult partialResult = decoder.getPartialResult();
             BeamSearchTransducerDecoder.DecodePerfCounters counters = decoder.getLastPerfCounters();
+            updatePartialDecodeProgress(partialResult);
+            if (usedResumePath && perfTracker != null) {
+                perfTracker.recordPartialResume(Math.max(0, counters.validEncoderSteps - counters.decodeSteps));
+            } else if (!countedFallback
+                    && plan.action == PartialDecodeAction.RESUME_FROM_CHECKPOINT
+                    && perfTracker != null) {
+                perfTracker.recordPartialFullDecodeFallback();
+            }
             if (matchesPreviousPartial(partialResult)) {
+                lastPartialResult = partialResult;
                 lastDecodeCallMetrics = new DecodeCallMetrics(
                         counters.encoderInputFrames,
                         counters.validEncoderSteps,
@@ -219,8 +262,6 @@ public class StreamingInferenceEngine {
                         SystemClock.elapsedRealtime() - totalStartMs
                 );
                 recordPerfSample(lastDecodeCallMetrics);
-                lastPartialFeatureCount = featureBuffer.size();
-                lastPartialSegmentEndMs = segmentEndMs;
                 return lastPartialDecodedTokens == null
                         ? decodedTokensFrom(partialResult)
                         : lastPartialDecodedTokens;
@@ -228,8 +269,6 @@ public class StreamingInferenceEngine {
 
             TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(partialResult);
             lastPartialResult = partialResult;
-            lastPartialFeatureCount = featureBuffer.size();
-            lastPartialSegmentEndMs = segmentEndMs;
             lastPartialDecodedTokens = timedDecoded.decodedTokens;
             lastDecodeCallMetrics = new DecodeCallMetrics(
                     counters.encoderInputFrames,
@@ -352,6 +391,33 @@ public class StreamingInferenceEngine {
                 && decodeResult.tokenTimeSteps.equals(lastPartialResult.tokenTimeSteps);
     }
 
+    private boolean hasSavedCheckpoint() {
+        return lastPartialCheckpoints != null && !lastPartialCheckpoints.isEmpty();
+    }
+
+    private void updatePartialDecodeProgress(BeamSearchTransducerDecoder.DecodeResult decodeResult) {
+        lastPartialFeatureCount = featureBuffer == null ? -1 : featureBuffer.size();
+        lastPartialSegmentEndMs = segmentEndMs;
+        lastDecodedTimeStep = decodeResult == null ? 0 : Math.max(0, decodeResult.timeSteps);
+        lastPartialCheckpoints = decoder == null ? Collections.emptyList() : decoder.copyCheckpoints();
+    }
+
+    private static BeamSearchTransducerDecoder.DecodeCheckpoint selectCheckpointAtOrBefore(
+            List<BeamSearchTransducerDecoder.DecodeCheckpoint> checkpoints,
+            int timeStep
+    ) {
+        if (checkpoints == null || checkpoints.isEmpty()) {
+            return null;
+        }
+        for (int index = checkpoints.size() - 1; index >= 0; index--) {
+            BeamSearchTransducerDecoder.DecodeCheckpoint checkpoint = checkpoints.get(index);
+            if (checkpoint != null && checkpoint.timeStep <= timeStep) {
+                return checkpoint;
+            }
+        }
+        return checkpoints.get(0);
+    }
+
     public void setPerfTracker(StreamingPerfTracker perfTracker) {
         this.perfTracker = perfTracker;
     }
@@ -376,6 +442,8 @@ public class StreamingInferenceEngine {
         lastPartialDecodedTokens = null;
         lastPartialFeatureCount = -1;
         lastPartialSegmentEndMs = -1L;
+        lastDecodedTimeStep = 0;
+        lastPartialCheckpoints = Collections.emptyList();
         lastDecodeCallMetrics = DecodeCallMetrics.empty();
         
         if (featureExtractor != null) {
@@ -431,6 +499,43 @@ public class StreamingInferenceEngine {
         perfTracker.addDecodeLoopMs(metrics.decodeLoopMs);
         perfTracker.addTokenDecodeMs(metrics.tokenDecodeMs);
         perfTracker.addTimestampMs(metrics.timestampMs);
+    }
+
+    static PartialDecodePlan planPartialDecode(
+            int currentFeatureCount,
+            int lastPartialFeatureCount,
+            boolean hasPartialResult,
+            boolean hasCheckpoint,
+            int lastDecodedTimeStep,
+            int overlapSteps
+    ) {
+        if (hasPartialResult && currentFeatureCount == lastPartialFeatureCount) {
+            return new PartialDecodePlan(PartialDecodeAction.REUSE_CACHED, 0);
+        }
+        if (!hasPartialResult || currentFeatureCount < lastPartialFeatureCount) {
+            return new PartialDecodePlan(PartialDecodeAction.FULL_REDECODE, 0);
+        }
+        if (!hasCheckpoint) {
+            return new PartialDecodePlan(PartialDecodeAction.FULL_REDECODE, 0);
+        }
+        int resumeStep = Math.max(0, lastDecodedTimeStep - Math.max(0, overlapSteps));
+        return new PartialDecodePlan(PartialDecodeAction.RESUME_FROM_CHECKPOINT, resumeStep);
+    }
+
+    enum PartialDecodeAction {
+        REUSE_CACHED,
+        RESUME_FROM_CHECKPOINT,
+        FULL_REDECODE
+    }
+
+    static final class PartialDecodePlan {
+        final PartialDecodeAction action;
+        final int resumeStep;
+
+        PartialDecodePlan(PartialDecodeAction action, int resumeStep) {
+            this.action = action == null ? PartialDecodeAction.FULL_REDECODE : action;
+            this.resumeStep = Math.max(0, resumeStep);
+        }
     }
 
     public static final class DecodeCallMetrics {

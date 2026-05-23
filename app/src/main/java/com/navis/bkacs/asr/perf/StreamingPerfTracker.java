@@ -19,6 +19,10 @@ public class StreamingPerfTracker {
     private long cumulativeDecodeSteps;
     private int decoderSessionRuns;
     private int joinerSessionRuns;
+    private int partialReuseHitCount;
+    private int partialResumeCount;
+    private int partialFullDecodeFallbackCount;
+    private long resumedDecodeStepsSavedEstimate;
     private int maxQueueDepth;
     private int droppedFrameCount;
     private long featureMaterializeMsTotal;
@@ -95,6 +99,19 @@ public class StreamingPerfTracker {
         this.stoppedAtMs = stoppedAtMs;
     }
 
+    public synchronized void recordPartialReuseHit() {
+        partialReuseHitCount++;
+    }
+
+    public synchronized void recordPartialResume(long savedDecodeStepsEstimate) {
+        partialResumeCount++;
+        resumedDecodeStepsSavedEstimate += Math.max(0L, savedDecodeStepsEstimate);
+    }
+
+    public synchronized void recordPartialFullDecodeFallback() {
+        partialFullDecodeFallbackCount++;
+    }
+
     public synchronized void recordDuplicatePartialSuppressed() {
         duplicatePartialSuppressedCount++;
     }
@@ -166,6 +183,10 @@ public class StreamingPerfTracker {
                 cumulativeDecodeSteps,
                 decoderSessionRuns,
                 joinerSessionRuns,
+                partialReuseHitCount,
+                partialResumeCount,
+                partialFullDecodeFallbackCount,
+                resumedDecodeStepsSavedEstimate,
                 maxQueueDepth,
                 droppedFrameCount,
                 featureMaterializeMsTotal,

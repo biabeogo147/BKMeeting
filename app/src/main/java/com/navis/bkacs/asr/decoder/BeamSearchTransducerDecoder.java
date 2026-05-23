@@ -25,6 +25,7 @@ import java.util.PriorityQueue;
 public class BeamSearchTransducerDecoder {
     private static final int BLANK_TOKEN_ID = 0;
     private static final int BEAM_SIZE_DEFAULT = 5;
+    private static final int CHECKPOINT_STRIDE = 8;
     
     private final OrtEnvironment environment;
     private final OrtSession encoderSession;
@@ -35,6 +36,7 @@ public class BeamSearchTransducerDecoder {
     private final int fixedEncoderFrames;
     private final AiHubIoContract encoderIoContract;
     private final boolean enablePhase1ValidOutputLength;
+    private final List<DecodeCheckpoint> checkpoints = new ArrayList<>();
     
     private float[][] encoderOutput; // [time][encoderDim]
     private int encoderOutputLen;
@@ -115,6 +117,7 @@ public class BeamSearchTransducerDecoder {
 
         // Initialize beams
         initializeBeams();
+        resetCheckpointsWithCurrentBeams();
         
         // Close tensors
         xTensor.close();
@@ -325,6 +328,7 @@ public class BeamSearchTransducerDecoder {
 
         currentTimeStep++;
         lastDecodeSteps++;
+        captureCheckpointIfNeeded();
         return currentTimeStep < encoderOutputLen;
     }
     
@@ -361,6 +365,7 @@ public class BeamSearchTransducerDecoder {
         this.currentTimeStep = 0;
         resetLastPerfCounters();
         initializeBeams();
+        resetCheckpointsWithCurrentBeams();
     }
 
     public DecodePerfCounters getLastPerfCounters() {
@@ -372,10 +377,45 @@ public class BeamSearchTransducerDecoder {
                 lastJoinerSessionRuns
         );
     }
+
+    public List<DecodeCheckpoint> copyCheckpoints() {
+        List<DecodeCheckpoint> copies = new ArrayList<>(checkpoints.size());
+        for (DecodeCheckpoint checkpoint : checkpoints) {
+            copies.add(checkpoint.copy());
+        }
+        return copies;
+    }
+
+    public DecodeCheckpoint getCheckpointAtOrBefore(int timeStep) {
+        for (int index = checkpoints.size() - 1; index >= 0; index--) {
+            DecodeCheckpoint checkpoint = checkpoints.get(index);
+            if (checkpoint.timeStep <= timeStep) {
+                return checkpoint.copy();
+            }
+        }
+        return checkpoints.isEmpty() ? null : checkpoints.get(0).copy();
+    }
+
+    public void restoreCheckpoint(DecodeCheckpoint checkpoint) {
+        if (checkpoint == null) {
+            initializeBeams();
+            resetCheckpointsWithCurrentBeams();
+            currentTimeStep = 0;
+            return;
+        }
+        beams = checkpoint.copyBeams();
+        currentTimeStep = Math.max(0, Math.min(checkpoint.timeStep, encoderOutputLen));
+        checkpoints.clear();
+        checkpoints.add(new DecodeCheckpoint(currentTimeStep, beams));
+    }
     
     private void initializeBeams() {
         beams = new ArrayList<>();
         beams.add(new BeamHypothesis());
+    }
+
+    static int computeResumeStep(int lastDecodedTimeStep, int overlapSteps) {
+        return Math.max(0, lastDecodedTimeStep - Math.max(0, overlapSteps));
     }
     
     private float[][] runDecoder(List<Integer> tokens) throws OrtException {
@@ -511,6 +551,23 @@ public class BeamSearchTransducerDecoder {
         lastDecoderSessionRuns = 0;
         lastJoinerSessionRuns = 0;
     }
+
+    private void resetCheckpointsWithCurrentBeams() {
+        checkpoints.clear();
+        checkpoints.add(new DecodeCheckpoint(currentTimeStep, beams));
+    }
+
+    private void captureCheckpointIfNeeded() {
+        if (beams == null) {
+            return;
+        }
+        if (currentTimeStep == encoderOutputLen || currentTimeStep % CHECKPOINT_STRIDE == 0) {
+            if (!checkpoints.isEmpty() && checkpoints.get(checkpoints.size() - 1).timeStep == currentTimeStep) {
+                return;
+            }
+            checkpoints.add(new DecodeCheckpoint(currentTimeStep, beams));
+        }
+    }
     
     /**
      * Represents a beam hypothesis with token history and scores.
@@ -556,6 +613,24 @@ public class BeamSearchTransducerDecoder {
         }
     }
 
+    public static final class DecodeCheckpoint {
+        public final int timeStep;
+        private final List<BeamHypothesis> beams;
+
+        public DecodeCheckpoint(int timeStep, List<BeamHypothesis> beams) {
+            this.timeStep = Math.max(0, timeStep);
+            this.beams = deepCopyBeams(beams);
+        }
+
+        public List<BeamHypothesis> copyBeams() {
+            return deepCopyBeams(beams);
+        }
+
+        DecodeCheckpoint copy() {
+            return new DecodeCheckpoint(timeStep, beams);
+        }
+    }
+
     public static final class DecodePerfCounters {
         public final int encoderInputFrames;
         public final int validEncoderSteps;
@@ -576,6 +651,19 @@ public class BeamSearchTransducerDecoder {
             this.decoderSessionRuns = Math.max(0, decoderSessionRuns);
             this.joinerSessionRuns = Math.max(0, joinerSessionRuns);
         }
+    }
+
+    private static List<BeamHypothesis> deepCopyBeams(List<BeamHypothesis> sourceBeams) {
+        List<BeamHypothesis> copies = new ArrayList<>();
+        if (sourceBeams == null) {
+            return copies;
+        }
+        for (BeamHypothesis beam : sourceBeams) {
+            if (beam != null) {
+                copies.add(beam.copy());
+            }
+        }
+        return copies;
     }
     
     /**

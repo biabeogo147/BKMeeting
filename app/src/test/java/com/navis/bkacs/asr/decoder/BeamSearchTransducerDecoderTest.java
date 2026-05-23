@@ -169,6 +169,33 @@ public class BeamSearchTransducerDecoderTest {
         Assert.assertEquals(-1, invokeExtractEncoderOutputLength(null, new long[0]));
     }
 
+    @Test
+    public void decodeCheckpoint_copiesBeamsIndependently() {
+        BeamSearchTransducerDecoder.BeamHypothesis hypothesis = new BeamSearchTransducerDecoder.BeamHypothesis();
+        hypothesis.addToken(7, -0.5f, 3);
+
+        BeamSearchTransducerDecoder.DecodeCheckpoint checkpoint =
+                new BeamSearchTransducerDecoder.DecodeCheckpoint(12, Collections.singletonList(hypothesis));
+
+        hypothesis.addToken(8, -0.2f, 4);
+
+        List<BeamSearchTransducerDecoder.BeamHypothesis> firstCopy = checkpoint.copyBeams();
+        Assert.assertEquals(Arrays.asList(7), firstCopy.get(0).tokens);
+        Assert.assertEquals(Arrays.asList(3), firstCopy.get(0).tokenTimeSteps);
+
+        firstCopy.get(0).addToken(9, -0.1f, 5);
+        List<BeamSearchTransducerDecoder.BeamHypothesis> secondCopy = checkpoint.copyBeams();
+        Assert.assertEquals(Arrays.asList(7), secondCopy.get(0).tokens);
+        Assert.assertEquals(Arrays.asList(3), secondCopy.get(0).tokenTimeSteps);
+    }
+
+    @Test
+    public void computeResumeStep_appliesOverlapWithoutGoingNegative() throws Exception {
+        Assert.assertEquals(80, invokeComputeResumeStep(96, 16));
+        Assert.assertEquals(10, invokeComputeResumeStep(10, 0));
+        Assert.assertEquals(0, invokeComputeResumeStep(8, 16));
+    }
+
     // ==================== Tests for Internal Helper Methods ====================
     // Note: The following tests use reflection to test private methods.
     // In production, consider making these package-private or using a test-friendly design.
@@ -297,6 +324,17 @@ public class BeamSearchTransducerDecoderTest {
         );
         method.setAccessible(true);
         return (int) method.invoke(null, rawLengthValue, rawLengthShape);
+    }
+
+    private static int invokeComputeResumeStep(int lastDecodedTimeStep,
+                                               int overlapSteps) throws Exception {
+        Method method = BeamSearchTransducerDecoder.class.getDeclaredMethod(
+                "computeResumeStep",
+                int.class,
+                int.class
+        );
+        method.setAccessible(true);
+        return (int) method.invoke(null, lastDecodedTimeStep, overlapSteps);
     }
 
     private static float[][] readFrames(Object normalized) throws Exception {
