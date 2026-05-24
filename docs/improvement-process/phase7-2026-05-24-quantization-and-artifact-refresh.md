@@ -14,6 +14,9 @@
 - implemented `VPCD-L2 decoder_expanded` AIMET policy support in `python-model-test/src/quantize/projects/vpcd.py`
 - recovered the interrupted AI Hub compile for `VPCD-L2` and wrote persistent `compile-run` / `live-run` records
 - materialized an Android-ready bundle candidate for `VPCD-L2` under `python-model-test/build/phase7/android-bundles/`
+- implemented `VPCD-L3 broader_attention_ffn` and `VPCD-L4 aggressive_int8` AIMET policy support, then ran both through the host-side golden gate
+- implemented Zipformer component-bundle materialization so `decoder` and `joiner` can be promoted lane-by-lane without forcing an all-three quantized bundle
+- ran `ZIP-L1` and `ZIP-L2` host-side golden gates, then captured AI Hub prepared/compile/live records for the surviving component lanes
 
 ## Key Discovery
 
@@ -107,6 +110,56 @@ Quantization expansion compared to `L1`:
 
 This means `L2` is the first real Phase 7 VPCD challenger that materially expands quantized coverage while still staying golden-clean on the current host-side gate.
 
+### `VPCD-L3-broader-attention-ffn`
+
+Host-side candidate root:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/vpcd-l3-broader-attention-ffn`
+
+Report:
+
+- [vpcd-l3-broader-attention-ffn-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l3-broader-attention-ffn-golden.json)
+
+Result:
+
+- `sample_count = 2`
+- `exact_match_count = 0`
+- `exact_match_rate = 0.0`
+- `normalized_cer = 7.161538`
+- `critical_regression_count = 5`
+- `passed = false`
+
+Interpretation:
+
+- `L3` widened quantization too aggressively for the current VPCD graph family
+- the model collapsed into repetitive punctuation/token noise on both golden samples
+- because the host-side gate failed hard, there is no compile/live evidence for `L3`
+
+### `VPCD-L4-aggressive-int8`
+
+Host-side candidate root:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/vpcd-l4-aggressive-int8`
+
+Report:
+
+- [vpcd-l4-aggressive-int8-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l4-aggressive-int8-golden.json)
+
+Result:
+
+- `sample_count = 2`
+- `exact_match_count = 0`
+- `exact_match_rate = 0.0`
+- `normalized_cer = 9.753846`
+- `critical_regression_count = 5`
+- `passed = false`
+
+Interpretation:
+
+- `L4` performed even worse than `L3`
+- int8 activations plus the broader policy are beyond the safe quality envelope for this punctuation model
+- `L4` is rejected before any AI Hub compile attempt
+
 ## AI Hub Compile And Live Evidence
 
 ### `VPCD-L2-decoder-expanded`
@@ -192,6 +245,101 @@ Result:
 - `critical_regression_count = 0`
 - `passed = true`
 
+## Phase 7 Zipformer Candidate Results
+
+### `ZIP-L1-decoder-qnn`
+
+Host-side candidate root:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/zip-l1-decoder-qnn`
+
+Reports:
+
+- [zip-l1-decoder-qnn-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l1-decoder-qnn-golden.json)
+- [zip-l1-decoder-qnn-compiled-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l1-decoder-qnn-compiled-metadata.json)
+
+Result:
+
+- `sample_count = 2`
+- `exact_match_count = 2`
+- `exact_match_rate = 1.0`
+- `normalized_cer = 0.0`
+- `critical_regression_count = 0`
+- `passed = true`
+
+AI Hub evidence:
+
+- prepared: [prepared-artifact-20260524-phase7-zip-l1-decoder.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_decoder_option1/prepared-artifact-20260524-phase7-zip-l1-decoder.json)
+- compile: [compile-run-20260524-phase7-zip-l1-decoder.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_decoder_option1/compile-run-20260524-phase7-zip-l1-decoder.json)
+- live: [live-run-20260524-phase7-zip-l1-decoder.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_decoder_option1/live-run-20260524-phase7-zip-l1-decoder.json)
+
+Key fields:
+
+- `compile job id = j5mv2xr95`
+- `target_model_id = mnl4og0em`
+- `live inference job id = jp8w9yoop`
+- `input_specs = y: ((1, 2), int64)`
+
+Interpretation:
+
+- `ZIP-L1` proves the decoder can move to a quantized QNN-ready candidate without transcript drift on the current golden set
+- this becomes the reusable decoder evidence base for all later Zipformer lanes that keep the same decoder artifact
+
+### `ZIP-L2-decoder-joiner-qnn`
+
+Host-side candidate root:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/zip-l2-decoder-joiner-qnn`
+
+Reports:
+
+- [zip-l2-decoder-joiner-qnn-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l2-decoder-joiner-qnn-golden.json)
+- [zip-l2-decoder-joiner-qnn-compiled-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l2-decoder-joiner-qnn-compiled-metadata.json)
+
+Result:
+
+- `sample_count = 2`
+- `exact_match_count = 2`
+- `exact_match_rate = 1.0`
+- `normalized_cer = 0.0`
+- `critical_regression_count = 0`
+- `passed = true`
+
+AI Hub evidence:
+
+- decoder evidence is inherited from `ZIP-L1`
+- joiner prepared: [prepared-artifact-20260524-phase7-zip-l2-joiner.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_joiner_option1/prepared-artifact-20260524-phase7-zip-l2-joiner.json)
+- joiner compile: [compile-run-20260524-phase7-zip-l2-joiner.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_joiner_option1/compile-run-20260524-phase7-zip-l2-joiner.json)
+- joiner live: [live-run-20260524-phase7-zip-l2-joiner.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_joiner_option1/live-run-20260524-phase7-zip-l2-joiner.json)
+
+Key fields:
+
+- `compile job id = jgkrnxzn5`
+- `target_model_id = mqyzjwx5n`
+- `live inference job id = j56qj4jyg`
+- `input_specs = encoder_out: ((1, 512), float32), decoder_out: ((1, 512), float32)`
+
+Interpretation:
+
+- `ZIP-L2` is the strongest surviving Zipformer challenger because it offloads farther than `L1` while preserving exact transcript parity
+- this is the current Phase 7 Zipformer frontrunner for future app integration
+
+### `ZIP-L3-all-three-cohesive`
+
+Primary evidence:
+
+- [quantization_report.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/quantize/zipformer/qnn_u16u8/quantization_report.json)
+
+Observed outcome:
+
+- the earlier all-three quantized evaluation already failed on `sample-2`
+- the candidate also cannot be replayed cleanly through the current host-side Phase 7 harness because the ONNX external-data layout triggers a `HasExternalDataInMemory` loader failure
+
+Interpretation:
+
+- `ZIP-L3` is rejected for this pass
+- there is no reason to spend AI Hub compile budget on this lane until the host-side quality issue is resolved first
+
 ## Shipping Compiled Metadata Snapshots
 
 ### `VPCD-L0-control`
@@ -226,11 +374,27 @@ Important fields:
 - after that upgrade, the source control bundles ran correctly
 - the shipping precompiled bundles still correctly fail host-side CPU loading, and the new scripts now explain why instead of leaving a raw ORT stack trace
 
+## Current Winner Set
+
+- `VPCD winner = VPCD-L2-decoder-expanded`
+- `Zipformer winner = ZIP-L2-decoder-joiner-qnn`
+
+Why these two:
+
+- both pass the host-side golden gate cleanly
+- both have compile/live evidence on the AI Hub side for the pieces they need
+- both push quantized/QNN coverage farther than the safer fallback lanes
+
+Fallback set if app integration needs the lowest-risk variants first:
+
+- `VPCD fallback = VPCD-L1-parity-matmul-only`
+- `Zipformer fallback = ZIP-L1-decoder-qnn`
+
 ## Next Step
 
-The next useful move is no longer `L1`.
+The next useful move is no longer opening more Phase 7 lanes.
 
-It is one of these two:
+It is to wait for the later cloud-device session, then benchmark these winner lanes inside the Android app:
 
-1. treat `VPCD-L2` as the current Phase 7 VPCD frontrunner and move it into app-level benchmark/device testing later
-2. open `VPCD-L3-broader-attention-ffn` only if we still need more punctuation latency headroom after testing `L2`
+1. `VPCD-L2-decoder-expanded`
+2. `ZIP-L2-decoder-joiner-qnn`
