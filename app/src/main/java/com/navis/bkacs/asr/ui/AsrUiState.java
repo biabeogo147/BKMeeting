@@ -10,6 +10,7 @@ public class AsrUiState {
     public final RecognizerState state;
     public final String realtimeText;
     public final String finalText;
+    public final String rawFinalText;
     public final List<TokenTimestamp> tokens;
     public final String selectedAsrModelName;
     public final String selectedPunctuationModelName;
@@ -19,10 +20,12 @@ public class AsrUiState {
     public final String runtimeTargetProfile;
     public final String runtimeLaneSummary;
     public final String lastError;
+    public final boolean isFinalPromotionPending;
 
     public AsrUiState() {
         this(
                 RecognizerState.IDLE,
+                "",
                 "",
                 "",
                 Collections.emptyList(),
@@ -33,7 +36,8 @@ public class AsrUiState {
                 false,
                 "",
                 "",
-                null
+                null,
+                false
         );
     }
 
@@ -53,6 +57,7 @@ public class AsrUiState {
                 state,
                 realtimeText,
                 finalText,
+                "",
                 tokens,
                 selectedAsrModelName,
                 selectedPunctuationModelName,
@@ -61,7 +66,8 @@ public class AsrUiState {
                 isRunningSampleTest,
                 "",
                 "",
-                lastError
+                lastError,
+                false
         );
     }
 
@@ -69,6 +75,7 @@ public class AsrUiState {
             RecognizerState state,
             String realtimeText,
             String finalText,
+            String rawFinalText,
             List<TokenTimestamp> tokens,
             String selectedAsrModelName,
             String selectedPunctuationModelName,
@@ -77,11 +84,13 @@ public class AsrUiState {
             boolean isRunningSampleTest,
             String runtimeTargetProfile,
             String runtimeLaneSummary,
-            String lastError
+            String lastError,
+            boolean isFinalPromotionPending
     ) {
         this.state = state;
         this.realtimeText = realtimeText;
         this.finalText = finalText;
+        this.rawFinalText = rawFinalText == null ? "" : rawFinalText;
         this.tokens = tokens == null ? Collections.emptyList() : tokens;
         this.selectedAsrModelName = selectedAsrModelName == null ? "" : selectedAsrModelName;
         this.selectedPunctuationModelName = selectedPunctuationModelName == null ? "" : selectedPunctuationModelName;
@@ -91,5 +100,6 @@ public class AsrUiState {
         this.runtimeTargetProfile = runtimeTargetProfile == null ? "" : runtimeTargetProfile;
         this.runtimeLaneSummary = runtimeLaneSummary == null ? "" : runtimeLaneSummary;
         this.lastError = lastError;
+        this.isFinalPromotionPending = isFinalPromotionPending;
     }
 }

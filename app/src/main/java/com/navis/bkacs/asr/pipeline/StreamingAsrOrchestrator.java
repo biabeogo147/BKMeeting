@@ -27,10 +27,13 @@ import com.navis.bkacs.postprocess.runtime.PunctuationRuntime;
 import com.navis.bkacs.runtime.OrtRuntimeAvailabilityChecker;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -50,6 +53,8 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final Object queueLock = new Object();
     private final Object partialDispatchLock = new Object();
+    private final Object promotionStateLock = new Object();
+    private final Queue<Future<?>> pendingPromotionFutures = new ArrayDeque<>();
 
     private RecognitionSessionConfig config = new RecognitionSessionConfig();
     private RecognitionListener listener;
@@ -65,11 +70,14 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
 
     private ExecutorService pipelineExecutor;
     private ExecutorService decodeExecutor;
+    private ExecutorService punctuationExecutor;
     private Queue<AudioFrame> queue;
     private long lastPartialEmitAt = 0L;
     private StreamingPerfTracker perfTracker;
     private boolean partialDecodeInFlight;
     private PartialDecodeRequest pendingPartialRequest;
+    private long activeRunId;
+    private long latestFinalizationId;
 
     private enum PartialEmissionMode {
         LIVE_REALTIME,
@@ -191,7 +199,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
         running.set(false);
         microphone.stop();
-        flushFinalSegment();
+        waitForFinalPromotion(flushFinalSegment(true));
         emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
         finishPerfRun();
     }
@@ -219,7 +227,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 processFrame(frame, partialEmissionMode);
             }
         }
-        flushFinalSegment();
+        waitForFinalPromotion(flushFinalSegment(true));
         emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
         finishPerfRun();
     }
@@ -267,6 +275,11 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             t.setPriority(Thread.NORM_PRIORITY);
             return t;
         });
+        punctuationExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "asr-punctuation-worker");
+            t.setPriority(Thread.NORM_PRIORITY);
+            return t;
+        });
 
         pipelineExecutor.execute(() -> {
             while (!Thread.currentThread().isInterrupted()) {
@@ -303,7 +316,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 maybeEmitPartial(processed.captureTimeMs, partialEmissionMode);
             }
         } else if (decision == VadDecision.END_OF_SEGMENT) {
-            flushFinalSegment();
+            flushFinalSegment(false);
         }
     }
 
@@ -477,23 +490,52 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
     }
 
-    private void flushFinalSegment() {
+    private Future<?> flushFinalSegment(boolean terminalSegment) {
         clearPendingPartialDecodeRequests();
         waitForPartialDecodeIdle();
         if (segmentAssembler == null || segmentAssembler.isEmpty()) {
             if (inference != null) {
                 inference.resetSegment();
             }
-            return;
+            return null;
         }
         long finalStartedAtMs = SystemClock.elapsedRealtime();
-        DecodeResult result = postProcessDecode(inference.finalizeSegment(), true);
-        long finalTotalMs = SystemClock.elapsedRealtime() - finalStartedAtMs;
-        if (perfTracker != null) {
-            perfTracker.recordFinalResult(SystemClock.elapsedRealtime(), finalTotalMs);
+        DecodedTokensResult decodedTokens = inference.finalizeSegment();
+        if (!isPhase6Enabled()) {
+            DecodeResult result = postProcessDecode(decodedTokens, true);
+            long finalTotalMs = SystemClock.elapsedRealtime() - finalStartedAtMs;
+            if (perfTracker != null) {
+                perfTracker.recordFinalResult(SystemClock.elapsedRealtime(), finalTotalMs);
+            }
+            emit(new RecognitionEvent.FinalResult(result.text, result.tokens));
+            segmentAssembler.clear();
+            return null;
         }
-        emit(new RecognitionEvent.FinalResult(result.text, result.tokens));
+
+        if (decodedTokens == null) {
+            segmentAssembler.clear();
+            return null;
+        }
+
+        long rawFinalVisibleAtMs = SystemClock.elapsedRealtime();
+        long rawFinalTotalMs = rawFinalVisibleAtMs - finalStartedAtMs;
+        if (perfTracker != null) {
+            perfTracker.recordRawFinalVisible(rawFinalVisibleAtMs, rawFinalTotalMs);
+        }
+        emit(new RecognitionEvent.RawFinalResult(decodedTokens.rawText, decodedTokens.tokens));
+
+        long runId = snapshotActiveRunId();
+        long finalizationId = nextFinalizationId();
         segmentAssembler.clear();
+
+        return runPhase6PromotionAsync(
+                decodedTokens,
+                finalStartedAtMs,
+                rawFinalVisibleAtMs,
+                terminalSegment,
+                runId,
+                finalizationId
+        );
     }
 
     private DecodeResult postProcessDecode(DecodedTokensResult decodedTokens, boolean shouldPostProcess) {
@@ -519,6 +561,133 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 && modelConfig.isRealtime;
     }
 
+    private boolean isPhase6Enabled() {
+        return config != null && config.asr != null && config.asr.inference.enablePhase6;
+    }
+
+    private Future<?> runPhase6PromotionAsync(
+            DecodedTokensResult decodedTokens,
+            long finalStartedAtMs,
+            long rawFinalVisibleAtMs,
+            boolean terminalSegment,
+            long runId,
+            long finalizationId
+    ) {
+        Future<?> task;
+        try {
+            task = punctuationExecutor.submit(() -> {
+            long promotionStartedAtMs = SystemClock.elapsedRealtime();
+            if (perfTracker != null) {
+                perfTracker.recordPunctuationPromotionStarted(promotionStartedAtMs);
+            }
+
+            String promotedText;
+            boolean shouldApplyPunctuation = config != null
+                    && config.postProcess != null
+                    && config.postProcess.enabled
+                    && punctuationRuntime != null;
+            if (shouldApplyPunctuation) {
+                long postProcessStartedAtMs = SystemClock.elapsedRealtime();
+                try {
+                    promotedText = punctuationRuntime.process(decodedTokens);
+                } finally {
+                    if (perfTracker != null) {
+                        perfTracker.addPostProcessMs(SystemClock.elapsedRealtime() - postProcessStartedAtMs);
+                    }
+                }
+            } else {
+                promotedText = decodedTokens.rawText;
+            }
+
+            long promotionCompletedAtMs = SystemClock.elapsedRealtime();
+            long promotionDurationMs = promotionCompletedAtMs - promotionStartedAtMs;
+            boolean changedText = isMeaningfullyDifferent(decodedTokens.rawText, promotedText);
+
+            if (perfTracker != null) {
+                perfTracker.recordPunctuatedFinalVisible(promotionCompletedAtMs, promotionDurationMs, changedText);
+                perfTracker.recordFinalResult(promotionCompletedAtMs, promotionCompletedAtMs - finalStartedAtMs);
+            }
+
+            if (changedText && isCurrentFinalization(runId, finalizationId)) {
+                emit(new RecognitionEvent.FinalResult(promotedText, decodedTokens.tokens));
+            }
+            return null;
+            });
+        } catch (RejectedExecutionException rejectedExecutionException) {
+            emit(new RecognitionEvent.Error(
+                    "FINAL_PROMOTION_FAILED",
+                    rejectedExecutionException.getMessage(),
+                    rejectedExecutionException
+            ));
+            return null;
+        }
+        synchronized (promotionStateLock) {
+            pendingPromotionFutures.offer(task);
+        }
+        return task;
+    }
+
+    private static boolean isMeaningfullyDifferent(String rawText, String promotedText) {
+        return !normalizeTextForComparison(rawText).equals(normalizeTextForComparison(promotedText));
+    }
+
+    private static String normalizeTextForComparison(String text) {
+        return text == null ? "" : text.trim();
+    }
+
+    private long snapshotActiveRunId() {
+        synchronized (promotionStateLock) {
+            return activeRunId;
+        }
+    }
+
+    private long nextFinalizationId() {
+        synchronized (promotionStateLock) {
+            latestFinalizationId++;
+            return latestFinalizationId;
+        }
+    }
+
+    private boolean isCurrentFinalization(long runId, long finalizationId) {
+        synchronized (promotionStateLock) {
+            return activeRunId == runId && latestFinalizationId == finalizationId;
+        }
+    }
+
+    private List<Future<?>> drainPendingPromotionFutures(Future<?> promotionFuture) {
+        List<Future<?>> futuresToWait = new ArrayList<>();
+        synchronized (promotionStateLock) {
+            while (!pendingPromotionFutures.isEmpty()) {
+                futuresToWait.add(pendingPromotionFutures.poll());
+            }
+        }
+        if (promotionFuture != null && !futuresToWait.contains(promotionFuture)) {
+            futuresToWait.add(promotionFuture);
+        }
+        return futuresToWait;
+    }
+
+    private void waitForFinalPromotion(Future<?> promotionFuture) {
+        for (Future<?> future : drainPendingPromotionFutures(promotionFuture)) {
+            if (future == null) {
+                continue;
+            }
+            try {
+                future.get();
+            } catch (InterruptedException interruptedException) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (ExecutionException executionException) {
+                Throwable cause = executionException.getCause();
+                emit(new RecognitionEvent.Error(
+                        "FINAL_PROMOTION_FAILED",
+                        cause == null ? executionException.getMessage() : cause.getMessage(),
+                        cause == null ? executionException : cause
+                ));
+            }
+        }
+    }
+
     private void releasePipelineOnly() {
         if (pipelineExecutor != null) {
             pipelineExecutor.shutdownNow();
@@ -527,6 +696,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         if (decodeExecutor != null) {
             decodeExecutor.shutdownNow();
             decodeExecutor = null;
+        }
+        if (punctuationExecutor != null) {
+            punctuationExecutor.shutdownNow();
+            punctuationExecutor = null;
         }
         if (vad != null) {
             vad.close();
@@ -547,6 +720,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             partialDecodeInFlight = false;
             pendingPartialRequest = null;
         }
+        synchronized (promotionStateLock) {
+            latestFinalizationId = 0L;
+            pendingPromotionFutures.clear();
+        }
         if (punctuationRuntime != null) {
             punctuationRuntime.release();
             punctuationRuntime = null;
@@ -565,6 +742,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         StreamingPerfTracker.clearLatestSnapshot();
         perfTracker = new StreamingPerfTracker(runLabel);
         perfTracker.markRunStarted(SystemClock.elapsedRealtime());
+        synchronized (promotionStateLock) {
+            activeRunId++;
+            latestFinalizationId = 0L;
+        }
         if (inference != null) {
             inference.setPerfTracker(perfTracker);
         }

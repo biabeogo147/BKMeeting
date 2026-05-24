@@ -14,6 +14,12 @@ public final class StreamingPerfSnapshot {
     public final long firstPartialAtMs;
     public final long finalResultAtMs;
     public final long stoppedAtMs;
+    public final long rawFinalVisibleAtMs;
+    public final long punctuationStartedAtMs;
+    public final long punctuatedFinalVisibleAtMs;
+    public final long rawFinalVisibleMs;
+    public final long punctuationStartedMs;
+    public final long punctuatedFinalVisibleMs;
     public final long firstPartialTotalMs;
     public final long firstPartialDecodeSteps;
     public final int firstPartialDecoderSessionRuns;
@@ -44,6 +50,10 @@ public final class StreamingPerfSnapshot {
     public final long timestampMsTotal;
     public final long postProcessMsTotal;
     public final long finalTotalMs;
+    public final long rawFinalTotalMs;
+    public final long punctuationPromotionMs;
+    public final int finalPromotionChangedTextCount;
+    public final int finalPromotionNoopCount;
     public final List<Long> partialTotalMsSamples;
     public final List<Long> partialEventOffsetsMs;
 
@@ -53,6 +63,9 @@ public final class StreamingPerfSnapshot {
             long firstPartialAtMs,
             long finalResultAtMs,
             long stoppedAtMs,
+            long rawFinalVisibleAtMs,
+            long punctuationStartedAtMs,
+            long punctuatedFinalVisibleAtMs,
             long firstPartialTotalMs,
             long firstPartialDecodeSteps,
             int firstPartialDecoderSessionRuns,
@@ -83,6 +96,10 @@ public final class StreamingPerfSnapshot {
             long timestampMsTotal,
             long postProcessMsTotal,
             long finalTotalMs,
+            long rawFinalTotalMs,
+            long punctuationPromotionMs,
+            int finalPromotionChangedTextCount,
+            int finalPromotionNoopCount,
             List<Long> partialTotalMsSamples,
             List<Long> partialEventOffsetsMs
     ) {
@@ -91,6 +108,12 @@ public final class StreamingPerfSnapshot {
         this.firstPartialAtMs = firstPartialAtMs;
         this.finalResultAtMs = finalResultAtMs;
         this.stoppedAtMs = stoppedAtMs;
+        this.rawFinalVisibleAtMs = rawFinalVisibleAtMs;
+        this.punctuationStartedAtMs = punctuationStartedAtMs;
+        this.punctuatedFinalVisibleAtMs = punctuatedFinalVisibleAtMs;
+        this.rawFinalVisibleMs = elapsedFromStart(rawFinalVisibleAtMs);
+        this.punctuationStartedMs = elapsedFromStart(punctuationStartedAtMs);
+        this.punctuatedFinalVisibleMs = elapsedFromStart(punctuatedFinalVisibleAtMs);
         this.firstPartialTotalMs = Math.max(-1L, firstPartialTotalMs);
         this.firstPartialDecodeSteps = Math.max(-1L, firstPartialDecodeSteps);
         this.firstPartialDecoderSessionRuns = Math.max(-1, firstPartialDecoderSessionRuns);
@@ -121,6 +144,10 @@ public final class StreamingPerfSnapshot {
         this.timestampMsTotal = timestampMsTotal;
         this.postProcessMsTotal = postProcessMsTotal;
         this.finalTotalMs = finalTotalMs;
+        this.rawFinalTotalMs = Math.max(-1L, rawFinalTotalMs);
+        this.punctuationPromotionMs = Math.max(-1L, punctuationPromotionMs);
+        this.finalPromotionChangedTextCount = Math.max(0, finalPromotionChangedTextCount);
+        this.finalPromotionNoopCount = Math.max(0, finalPromotionNoopCount);
         this.partialTotalMsSamples = immutableCopy(partialTotalMsSamples);
         this.partialEventOffsetsMs = immutableCopy(partialEventOffsetsMs);
     }

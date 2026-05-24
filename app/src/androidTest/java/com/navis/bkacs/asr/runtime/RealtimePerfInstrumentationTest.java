@@ -51,7 +51,8 @@ public class RealtimePerfInstrumentationTest {
         );
 
         CountDownLatch initialized = new CountDownLatch(1);
-        CountDownLatch finalResult = new CountDownLatch(1);
+        CountDownLatch finalTextReady = new CountDownLatch(1);
+        CountDownLatch stopped = new CountDownLatch(1);
         AtomicReference<String> lastError = new AtomicReference<>("");
         List<RecognizerState> states = new CopyOnWriteArrayList<>();
 
@@ -62,9 +63,13 @@ public class RealtimePerfInstrumentationTest {
                 states.add(state);
                 if (state == RecognizerState.INITIALIZED) {
                     initialized.countDown();
+                } else if (state == RecognizerState.STOPPED) {
+                    stopped.countDown();
                 }
+            } else if (event instanceof RecognitionEvent.RawFinalResult) {
+                finalTextReady.countDown();
             } else if (event instanceof RecognitionEvent.FinalResult) {
-                finalResult.countDown();
+                finalTextReady.countDown();
             } else if (event instanceof RecognitionEvent.Error) {
                 RecognitionEvent.Error error = (RecognitionEvent.Error) event;
                 lastError.set(error.getCode() + ": " + error.getMessage());
@@ -81,8 +86,12 @@ public class RealtimePerfInstrumentationTest {
         engine.runSample("speech/sample-1.mp3");
 
         Assert.assertTrue(
-                "sample run did not emit final result; states=" + states + " error=" + lastError.get(),
-                finalResult.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                "sample run did not publish final text; states=" + states + " error=" + lastError.get(),
+                finalTextReady.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        );
+        Assert.assertTrue(
+                "sample run did not stop cleanly; states=" + states + " error=" + lastError.get(),
+                stopped.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         );
 
         StreamingPerfSnapshot snapshot = StreamingPerfTracker.getLatestSnapshot();
@@ -101,6 +110,14 @@ public class RealtimePerfInstrumentationTest {
         Assert.assertTrue("audioChunkCopyMsTotal should be >= 0", snapshot.audioChunkCopyMsTotal >= 0.0d);
         Assert.assertTrue("featureExtractMsTotal should be >= 0", snapshot.featureExtractMsTotal >= 0.0d);
         Assert.assertTrue("featureExtractCallCount should be > 0", snapshot.featureExtractCallCount > 0);
+        Assert.assertTrue("rawFinalVisibleMs should be > 0", snapshot.rawFinalVisibleMs > 0L);
+        Assert.assertTrue("rawFinalTotalMs should be > 0", snapshot.rawFinalTotalMs > 0L);
+        Assert.assertTrue("punctuationStartedMs should be >= rawFinalVisibleMs", snapshot.punctuationStartedMs >= snapshot.rawFinalVisibleMs);
+        Assert.assertTrue("punctuatedFinalVisibleMs should be >= rawFinalVisibleMs", snapshot.punctuatedFinalVisibleMs >= snapshot.rawFinalVisibleMs);
+        Assert.assertTrue(
+                "expected at least one final promotion outcome",
+                snapshot.finalPromotionChangedTextCount + snapshot.finalPromotionNoopCount > 0
+        );
         Assert.assertEquals("droppedFrameCount should stay at 0 for sample harness", 0, snapshot.droppedFrameCount);
     }
 }

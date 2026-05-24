@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class PunctuationInferenceEngineTest {
     @Test
@@ -161,6 +162,38 @@ public class PunctuationInferenceEngineTest {
 
         Assert.assertEquals("punctuated", result);
         Assert.assertEquals(List.of(7, 2), tokenizer.lastDecodedIds);
+    }
+
+    @Test
+    public void process_reusesCachedOutputWhenNormalizedInputIsUnchanged() throws Exception {
+        Map<String, NodeInfo> fixedShapeInputInfo = new LinkedHashMap<>();
+        fixedShapeInputInfo.put("input_ids", new NodeInfo("input_ids", createTensorInfo(new long[]{1, 4}, 8)));
+        fixedShapeInputInfo.put("attention_mask", new NodeInfo("attention_mask", createTensorInfo(new long[]{1, 4}, 8)));
+        fixedShapeInputInfo.put("decoder_input_ids", new NodeInfo("decoder_input_ids", createTensorInfo(new long[]{1, 3}, 8)));
+        fixedShapeInputInfo.put("decoder_attention_mask", new NodeInfo("decoder_attention_mask", createTensorInfo(new long[]{1, 3}, 8)));
+        RecordingTokenizer tokenizer = new RecordingTokenizer();
+        AtomicInteger sessionRunCount = new AtomicInteger();
+        PunctuationInferenceEngine engine = createEngine(
+                new PostProcessConfig(),
+                tokenizer,
+                fixedShapeInputInfo,
+                AiHubIoContract.none(),
+                inputs -> {
+                    sessionRunCount.incrementAndGet();
+                    long[][] decoderInputIds = (long[][]) inputs.get("decoder_input_ids");
+                    if (decoderInputIds[0][1] == 0L) {
+                        return logitsWithTokenAtPosition(0, 7);
+                    }
+                    return logitsWithTokenAtPosition(1, 2);
+                },
+                3
+        );
+
+        DecodedTokensResult decodedTokens = new DecodedTokensResult(Collections.emptyList(), "xin chao", Collections.emptyList());
+
+        Assert.assertEquals("punctuated", engine.process(decodedTokens));
+        Assert.assertEquals("punctuated", engine.process(decodedTokens));
+        Assert.assertEquals(2, sessionRunCount.get());
     }
 
     private static PunctuationInferenceEngine createEngine(PostProcessConfig config) throws Exception {

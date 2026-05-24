@@ -110,6 +110,9 @@ foreach ($file in $benchmarkFiles) {
         ttfpMs = $ttfpMs
         finalMs = $finalMs
         stoppedMs = $stoppedMs
+        rawFinalVisibleMs = Get-JsonMetric -Json $json -Name "rawFinalVisibleMs"
+        punctuationStartedMs = Get-JsonMetric -Json $json -Name "punctuationStartedMs"
+        punctuatedFinalVisibleMs = Get-JsonMetric -Json $json -Name "punctuatedFinalVisibleMs"
         firstPartialTotalMs = [double]$json.firstPartialTotalMs
         firstPartialDecodeSteps = [double]$json.firstPartialDecodeSteps
         firstPartialDecoderSessionRuns = [double]$json.firstPartialDecoderSessionRuns
@@ -140,6 +143,10 @@ foreach ($file in $benchmarkFiles) {
         timestampMsTotal = Get-JsonMetric -Json $json -Name "timestampMsTotal"
         postProcessMsTotal = Get-JsonMetric -Json $json -Name "postProcessMsTotal"
         finalTotalMs = Get-JsonMetric -Json $json -Name "finalTotalMs"
+        rawFinalTotalMs = Get-JsonMetric -Json $json -Name "rawFinalTotalMs"
+        punctuationPromotionMs = Get-JsonMetric -Json $json -Name "punctuationPromotionMs"
+        finalPromotionChangedTextCount = Get-JsonMetric -Json $json -Name "finalPromotionChangedTextCount"
+        finalPromotionNoopCount = Get-JsonMetric -Json $json -Name "finalPromotionNoopCount"
     }
 }
 
@@ -151,6 +158,9 @@ $summary = [ordered]@{
         ttfpMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.ttfpMs }))
         finalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.finalMs }))
         stoppedMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.stoppedMs }))
+        rawFinalVisibleMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.rawFinalVisibleMs }))
+        punctuationStartedMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.punctuationStartedMs }))
+        punctuatedFinalVisibleMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.punctuatedFinalVisibleMs }))
         firstPartialTotalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.firstPartialTotalMs }))
         firstPartialDecodeSteps = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.firstPartialDecodeSteps }))
         firstPartialDecoderSessionRuns = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.firstPartialDecoderSessionRuns }))
@@ -181,6 +191,10 @@ $summary = [ordered]@{
         timestampMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.timestampMsTotal }))
         postProcessMsTotal = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.postProcessMsTotal }))
         finalTotalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.finalTotalMs }))
+        rawFinalTotalMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.rawFinalTotalMs }))
+        punctuationPromotionMs = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.punctuationPromotionMs }))
+        finalPromotionChangedTextCount = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.finalPromotionChangedTextCount }))
+        finalPromotionNoopCount = Get-Stats -Values ([double[]]($runs | ForEach-Object { $_.finalPromotionNoopCount }))
     }
     runs = $runs
 }
@@ -211,10 +225,10 @@ foreach ($metricName in $summary.metrics.Keys) {
 $lines += ""
 $lines += "## Runs"
 $lines += ""
-$lines += "| Run | TTFP (ms) | First Partial (ms) | Partial P95 (ms) | Final (ms) | Partial Count | Decode Steps | Resume Count | Backlog Max | Coalesced | Decoder Runs | Audio Copy (ms) | Feature Extract (ms) | Extract Calls | Avg Decode/Partial |"
+$lines += "| Run | TTFP (ms) | Raw Final (ms) | Punctuated Final (ms) | Promotion (ms) | First Partial (ms) | Partial P95 (ms) | Final (ms) | Partial Count | Decode Steps | Resume Count | Decoder Runs | Promotion Changed | Promotion No-op | Avg Decode/Partial |"
 $lines += "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
 foreach ($run in $runs) {
-    $lines += "| $($run.runName) | $($run.ttfpMs) | $($run.firstPartialTotalMs) | $($run.partialTotalMsP95) | $($run.finalMs) | $($run.meaningfulPartialCount) | $($run.cumulativeDecodeSteps) | $($run.partialResumeCount) | $($run.partialDecodeBacklogMax) | $($run.partialDecodeCoalescedCount) | $($run.decoderSessionRuns) | $($run.audioChunkCopyMsTotal) | $($run.featureExtractMsTotal) | $($run.featureExtractCallCount) | $($run.avgDecodeStepsPerMeaningfulPartial) |"
+    $lines += "| $($run.runName) | $($run.ttfpMs) | $($run.rawFinalVisibleMs) | $($run.punctuatedFinalVisibleMs) | $($run.punctuationPromotionMs) | $($run.firstPartialTotalMs) | $($run.partialTotalMsP95) | $($run.finalMs) | $($run.meaningfulPartialCount) | $($run.cumulativeDecodeSteps) | $($run.partialResumeCount) | $($run.decoderSessionRuns) | $($run.finalPromotionChangedTextCount) | $($run.finalPromotionNoopCount) | $($run.avgDecodeStepsPerMeaningfulPartial) |"
 }
 
 $lines | Set-Content -Path $summaryMdPath -Encoding UTF8

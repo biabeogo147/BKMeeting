@@ -99,6 +99,14 @@ public class CpuCompatLaneSmokeTest {
             Assert.assertTrue("expected non-negative audio chunk copy total", snapshot.audioChunkCopyMsTotal >= 0.0d);
             Assert.assertTrue("expected non-negative feature extract total", snapshot.featureExtractMsTotal >= 0.0d);
             Assert.assertTrue("expected feature extract calls", snapshot.featureExtractCallCount > 0);
+            Assert.assertTrue("expected raw final visibility metric", snapshot.rawFinalVisibleMs > 0L);
+            Assert.assertTrue("expected raw final total metric", snapshot.rawFinalTotalMs > 0L);
+            Assert.assertTrue("expected punctuation to start after raw final", snapshot.punctuationStartedMs >= snapshot.rawFinalVisibleMs);
+            Assert.assertTrue("expected punctuated final visibility metric", snapshot.punctuatedFinalVisibleMs >= snapshot.rawFinalVisibleMs);
+            Assert.assertTrue(
+                    "expected at least one final promotion outcome",
+                    snapshot.finalPromotionChangedTextCount + snapshot.finalPromotionNoopCount > 0
+            );
             Assert.assertEquals("expected no dropped frames in sample smoke", 0, snapshot.droppedFrameCount);
         });
     }

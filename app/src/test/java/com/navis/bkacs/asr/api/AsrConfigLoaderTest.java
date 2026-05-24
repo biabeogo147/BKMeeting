@@ -12,6 +12,7 @@ import org.mockito.Mockito;
 import org.robolectric.RobolectricTestRunner;
 
 import java.io.ByteArrayInputStream;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 
 @RunWith(RobolectricTestRunner.class)
@@ -52,6 +53,8 @@ public class AsrConfigLoaderTest {
         Assert.assertTrue(config.asr.inference.enablePhase2);
         Assert.assertTrue(config.asr.inference.enablePhase3);
         Assert.assertTrue(config.asr.inference.enablePhase4);
+        Assert.assertTrue(readEnablePhase5(config.asr.inference));
+        Assert.assertTrue(readEnablePhase6(config.asr.inference));
         Assert.assertEquals(1, config.asr.inference.partialBeamSize);
         Assert.assertEquals(5, config.asr.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.BEAM, config.asr.inference.partialDecodeMode);
@@ -71,6 +74,8 @@ public class AsrConfigLoaderTest {
                 + "\"enablePhase2\":false,"
                 + "\"enablePhase3\":false,"
                 + "\"enablePhase4\":false,"
+                + "\"enablePhase5\":true,"
+                + "\"enablePhase6\":false,"
                 + "\"partialBeamSize\":2,"
                 + "\"finalBeamSize\":6,"
                 + "\"partialDecodeMode\":\"GREEDY\""
@@ -93,8 +98,53 @@ public class AsrConfigLoaderTest {
         Assert.assertFalse(config.asr.inference.enablePhase2);
         Assert.assertFalse(config.asr.inference.enablePhase3);
         Assert.assertFalse(config.asr.inference.enablePhase4);
+        Assert.assertTrue(readEnablePhase5(config.asr.inference));
+        Assert.assertFalse(readEnablePhase6(config.asr.inference));
         Assert.assertEquals(2, config.asr.inference.partialBeamSize);
         Assert.assertEquals(6, config.asr.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY, config.asr.inference.partialDecodeMode);
+    }
+
+    @Test
+    public void loadFromAssets_parsesInferenceEnablePhase5Toggle() throws Exception {
+        String json = "{"
+                + "\"inference\":{"
+                + "\"enablePhase5\":false,"
+                + "\"enablePhase6\":false"
+                + "}"
+                + "}";
+        Context context = Mockito.mock(Context.class);
+        AssetManager assets = Mockito.mock(AssetManager.class);
+        Mockito.when(context.getAssets()).thenReturn(assets);
+        Mockito.when(assets.open("asr_config.json")).thenReturn(
+                new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))
+        );
+
+        RecognitionSessionConfig config = AsrConfigLoader.loadFromAssets(
+                context,
+                "asr_config.json",
+                new RecognitionSessionConfig()
+        );
+
+        Assert.assertFalse(readEnablePhase5(config.asr.inference));
+        Assert.assertFalse(readEnablePhase6(config.asr.inference));
+    }
+
+    private static boolean readEnablePhase5(AsrConfig.InferenceConfig inferenceConfig) {
+        try {
+            Field field = AsrConfig.InferenceConfig.class.getField("enablePhase5");
+            return field.getBoolean(inferenceConfig);
+        } catch (Exception exception) {
+            throw new AssertionError("enablePhase5 field should exist on InferenceConfig", exception);
+        }
+    }
+
+    private static boolean readEnablePhase6(AsrConfig.InferenceConfig inferenceConfig) {
+        try {
+            Field field = AsrConfig.InferenceConfig.class.getField("enablePhase6");
+            return field.getBoolean(inferenceConfig);
+        } catch (Exception exception) {
+            throw new AssertionError("enablePhase6 field should exist on InferenceConfig", exception);
+        }
     }
 }

@@ -531,77 +531,133 @@ powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-bench
 
 ---
 
-## Phase 6: Model And Runtime Experiment Track
+## Phase 6: Final Path And Punctuation Promotion
 
-**Purpose:** Prepare model/runtime experiments without mixing them into shared-path work too early.
+Detailed execution plan:
 
-**Important:** This phase is split intentionally.
+- `docs/plans/active/2026-05-24-phase6-final-path-and-punctuation-promotion.md`
 
-- `6A` can run now on host/emulator.
-- `6B` must wait for a Snapdragon device and therefore cannot claim true NPU speedup yet.
+**Purpose:** Attack the biggest remaining user-visible delay after Phases 2-5 by making raw final text visible earlier, then promoting punctuated final text asynchronously.
 
-### Phase 6A: Host/Emulator-safe experiment prep
+**Important:** this phase stays emulator-safe and targets shared app logic, so its wins should carry over to Snapdragon/NPU devices too.
+
+- This phase does **not** change model artifacts, quantization recipes, or QNN provider packaging.
+- Quantization and artifact regeneration are intentionally deferred to the next phase so app-contract changes and model changes can be measured independently.
+
+### Phase 6A: Host/Emulator-safe final-path split
+
+**Files:**
+- Modify: `app/src/main/java/com/navis/bkacs/asr/pipeline/StreamingAsrOrchestrator.java`
+- Modify: `app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngine.java`
+- Modify: `app/src/main/java/com/navis/bkacs/asr/ui/AsrViewModel.java`
+- Modify: `app/src/main/java/com/navis/bkacs/MainActivity.java`
+- Modify: `app/src/main/java/com/navis/bkacs/asr/perf/StreamingPerfTracker.java`
+- Modify: `app/src/main/java/com/navis/bkacs/asr/perf/StreamingPerfSnapshot.java`
+
+- [ ] **Step 1: Publish raw final before punctuation**
+
+- [ ] **Step 2: Move punctuation promotion off the critical path**
+
+- [ ] **Step 3: Add explicit final-path metrics**
+
+**Phase 6A success gate:**
+
+- `rawFinalVisibleMs` materially beats the old punctuated-only final latency
+- `ttfpMs` and partial UX do not regress materially
+- punctuated final remains correct
+
+### Phase 6B: Async punctuation optimization
+
+Runs after `Phase 6A` is green.
+
+- [ ] **Step 1: Add punctuation short-circuits and no-op suppression**
+- [ ] **Step 2: Benchmark raw-final vs punctuated-final visibility**
+- [ ] **Step 3: Keep promoted final correctness green**
+
+**Phase 6B success gate:**
+
+- `punctuationPromotionMs` drops materially vs `Phase 6A`
+- promoted final text stays correct
+- raw-final and punctuated-final ordering stays stable in user QA
+
+---
+
+## Phase 7: Quantization And Artifact Refresh
+
+Detailed execution plan:
+
+- `docs/plans/active/2026-05-24-phase7-quantization-and-artifact-refresh.md`
+
+**Purpose:** Regenerate model artifacts after the app-side final-path contract is stable, using stronger quantization experiments and broader artifact coverage to reduce runtime cost on both CPU fallback and Snapdragon/QNN lanes.
+
+**Important:** this phase is where model changes happen. It is intentionally separated from `Phase 6` so we can attribute wins or regressions either to app logic or to model artifacts.
+
+### Phase 7A: Host/Emulator-safe artifact experiment prep
 
 **Files:**
 - Modify: `python-model-test/On_device_Ai_option1_pilots.ipynb`
 - Create: `docs/qnn/realtime-experiment-matrix.md`
-- Modify: `app/src/main/java/com/navis/bkacs/runtime/QnnProviderOptions.java`
-- Modify: `app/src/main/java/com/navis/bkacs/runtime/OrtSessionOptionsFactory.java`
+- Modify: `modelassets/src/main/assets/models/asr/zipformer/*/bundle_manifest.json`
+- Modify: `modelassets/src/main/assets/models/punctuation/vpcd/*/bundle_manifest.json`
 
-- [ ] **Step 1: Define an experiment matrix**
+- [ ] **Step 1: Define the quantization experiment matrix**
 
-Track at least:
+Track at minimum:
 
-- ASR encoder artifact: current precompiled vs shorter-shape bucket experiments
-- quantization recipe: current `u16/u8` vs `w8a8`
-- provider knobs: `htp_performance_mode`, `vtcm_mb`, `enable_htp_shared_memory_allocator`, `htp_graph_finalization_optimization_mode`, `offload_graph_io_quantization`
-- punctuation runtime placement: final-only vs optional deferred postprocess
+- `Zipformer encoder-only precompiled` vs `encoder+decoder+joiner` experiment lanes
+- stronger decoder/joiner quantization candidates for Zipformer
+- deeper layer quantization candidates for VPCD
+- retained vs precompiled artifact refresh
+- package size, session creation time, final correctness, and emulator latency deltas
 
-- [ ] **Step 2: Measure only safe local metrics**
+- [ ] **Step 2: Regenerate candidate artifacts without changing the shipping lane yet**
 
-Allowed local claims:
+- [ ] **Step 3: Compare candidates on emulator-safe metrics**
 
-- APK/package size
-- model bundle size
+Allowed claims:
+
+- package/bundle size
 - session creation time
-- final correctness
+- correctness on sample fixtures
 - emulator CPU behavior
 
-Not allowed local claims:
+Not allowed claims:
 
-- "NPU is faster" without device evidence
+- real NPU speedup without Snapdragon evidence
 
-**Phase 6A success gate:**
+**Phase 7A success gate:**
 
 - experiment matrix doc exists
-- each candidate has an owner metric and an accept/reject rule
+- every candidate has an accept/reject rule
+- at least one candidate lane is selected for device validation
 
-### Phase 6B: Deferred Snapdragon validation
+### Phase 7B: Deferred Snapdragon/QNN validation
 
 Blocked until device access returns.
 
 - [ ] **Step 1: Re-run the benchmark protocol on `qnnOfficialArm64`**
-- [ ] **Step 2: Compare retained/precompiled and provider-option sweeps**
-- [ ] **Step 3: Promote only the winning experiment lane**
+- [ ] **Step 2: Compare retained/precompiled and quantized artifact sweeps**
+- [ ] **Step 3: Evaluate QNN provider-option sweeps only after the winning artifacts are chosen**
+- [ ] **Step 4: Promote only the winning artifact lane**
 
-**Phase 6B success gate:**
+**Phase 7B success gate:**
 
-- chosen lane beats previous Snapdragon baseline by the target amount defined in the experiment matrix
+- chosen quantized lane beats the previous Snapdragon baseline by the target amount defined in the experiment matrix
 - strict QNN tests remain green
 
 ---
 
-## Phase 7: Optional Final-Latency Polish
+## Phase 8: Optional Final-Latency Polish
 
-**Purpose:** Only after partial UX is genuinely realtime, shrink final punctuation and postprocess delay.
+**Purpose:** Only after partial UX is genuinely realtime and the winning artifact lane is chosen, polish any remaining latency edge cases.
 
 ### Candidate work
 
-- final punctuation off the ingest/decode critical path
 - bounded decode length or early-stop heuristics in punctuation
-- optional async punctuation promotion of `tv_final`
+- UI polish for raw-final to promoted-final transition
+- low-risk provider knobs or thread tuning that did not belong in earlier phases
 
-**Rule:** Do not start Phase 7 until Phases `1` through `5` are green.
+**Rule:** Do not start Phase 8 until Phases `1` through `7` are green enough to establish the new default lane.
 
 ---
 
@@ -641,7 +697,8 @@ Capture and keep:
 - [ ] Phase 2 makes partial decode incremental by measurable counters.
 - [ ] Phase 3 spends less compute on partial than final while preserving final quality.
 - [ ] Phase 4 prevents decode work from blocking ingest freshness.
-- [ ] Phase 5 reduces Java-side DSP/allocation overhead.
-- [ ] Phase 6A defines a clean model/runtime experiment matrix.
-- [ ] Phase 6B is clearly blocked on device access instead of being faked with emulator claims.
+- [ ] Phase 5 reduces Java-side DSP/allocation overhead or is explicitly left disabled by evidence.
+- [ ] Phase 6 splits raw final visibility from punctuated final promotion without regressing partial UX.
+- [ ] Phase 7 defines and evaluates the quantization/artifact experiment matrix.
+- [ ] Phase 7B is clearly blocked on device access instead of being faked with emulator claims.
 - [ ] Every phase leaves behind a benchmark artifact folder with explicit deltas vs the previous phase.

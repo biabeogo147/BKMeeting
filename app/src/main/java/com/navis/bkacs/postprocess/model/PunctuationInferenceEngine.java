@@ -30,6 +30,8 @@ public class PunctuationInferenceEngine {
     private final AiHubIoContract aiHubIoContract;
     private final int maxSourceLength;
     private final int maxDecodeLength;
+    private String lastNormalizedInput = "";
+    private String lastOutput = "";
 
     public PunctuationInferenceEngine(PostProcessConfig config,
                                       PunctuationOnnxSessionManager sessionManager,
@@ -63,11 +65,15 @@ public class PunctuationInferenceEngine {
         this.maxDecodeLength = Math.max(1, maxDecodeLength);
     }
 
-    public String process(DecodedTokensResult decodedTokens) {
+    public synchronized String process(DecodedTokensResult decodedTokens) {
         String fallback = decodedTokens == null ? "" : decodedTokens.rawText;
         String normalizedText = normalizeInputText(fallback);
         if (normalizedText.isEmpty() || sessionBinding == null) {
             return fallback;
+        }
+
+        if (normalizedText.equals(lastNormalizedInput)) {
+            return lastOutput.isEmpty() ? fallback : lastOutput;
         }
 
         try {
@@ -99,12 +105,19 @@ public class PunctuationInferenceEngine {
             }
 
             if (decoderIds.size() <= 1) {
+                lastNormalizedInput = normalizedText;
+                lastOutput = fallback;
                 return fallback;
             }
             List<Integer> generatedIds = decoderIds.subList(1, decoderIds.size());
             String result = tokenizer.decode(generatedIds);
-            return result.isEmpty() ? fallback : result;
+            String finalOutput = result.isEmpty() ? fallback : result;
+            lastNormalizedInput = normalizedText;
+            lastOutput = finalOutput;
+            return finalOutput;
         } catch (Exception e) {
+            lastNormalizedInput = normalizedText;
+            lastOutput = fallback;
             return fallback;
         }
     }

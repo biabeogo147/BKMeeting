@@ -116,6 +116,7 @@ public class AsrViewModel extends AndroidViewModel {
                 current.state,
                 "",
                 "",
+                current.rawFinalText,
                 current.tokens,
                 current.selectedAsrModelName,
                 current.selectedPunctuationModelName,
@@ -124,7 +125,8 @@ public class AsrViewModel extends AndroidViewModel {
                 true,
                 current.runtimeTargetProfile,
                 current.runtimeLaneSummary,
-                null
+                null,
+                false
         ));
         engineExecutor.execute(() -> engine.runSample(SAMPLE_ASSET_PATH));
     }
@@ -145,6 +147,7 @@ public class AsrViewModel extends AndroidViewModel {
                 current.state,
                 current.realtimeText,
                 current.finalText,
+                current.rawFinalText,
                 current.tokens,
                 getSelectedAsrModelName(),
                 getSelectedPunctuationModelName(),
@@ -153,7 +156,8 @@ public class AsrViewModel extends AndroidViewModel {
                 current.isRunningSampleTest,
                 current.runtimeTargetProfile,
                 buildLaneSummary(),
-                null
+                null,
+                current.isFinalPromotionPending
         ));
         RecognitionSessionConfig sessionConfig = buildSessionConfig();
         engineExecutor.execute(() -> {
@@ -200,6 +204,7 @@ public class AsrViewModel extends AndroidViewModel {
                     current.state,
                     partial.getText(),
                     current.finalText,
+                    current.rawFinalText,
                     partial.getTokens(),
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
@@ -208,7 +213,29 @@ public class AsrViewModel extends AndroidViewModel {
                     current.isRunningSampleTest,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
-                    null
+                    null,
+                    current.isFinalPromotionPending
+            ));
+            return;
+        }
+
+        if (event instanceof RecognitionEvent.RawFinalResult) {
+            RecognitionEvent.RawFinalResult result = (RecognitionEvent.RawFinalResult) event;
+            postUiState(new AsrUiState(
+                    current.state,
+                    "",
+                    result.getText(),
+                    result.getText(),
+                    result.getTokens(),
+                    current.selectedAsrModelName,
+                    current.selectedPunctuationModelName,
+                    false,
+                    false,
+                    current.isRunningSampleTest,
+                    current.runtimeTargetProfile,
+                    current.runtimeLaneSummary,
+                    null,
+                    true
             ));
             return;
         }
@@ -219,6 +246,7 @@ public class AsrViewModel extends AndroidViewModel {
                     current.state,
                     "",
                     result.getText(),
+                    current.rawFinalText,
                     result.getTokens(),
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
@@ -227,7 +255,8 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
-                    null
+                    null,
+                    false
             ));
             return;
         }
@@ -238,6 +267,7 @@ public class AsrViewModel extends AndroidViewModel {
                     state,
                     current.realtimeText,
                     current.finalText,
+                    current.rawFinalText,
                     current.tokens,
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
@@ -246,7 +276,8 @@ public class AsrViewModel extends AndroidViewModel {
                     state == RecognizerState.STOPPED ? false : current.isRunningSampleTest,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
-                    current.lastError
+                    current.lastError,
+                    state == RecognizerState.STOPPED ? false : current.isFinalPromotionPending
             ));
             return;
         }
@@ -258,6 +289,7 @@ public class AsrViewModel extends AndroidViewModel {
                     current.state,
                     current.realtimeText,
                     current.finalText,
+                    current.rawFinalText,
                     current.tokens,
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
@@ -266,7 +298,8 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
-                    message
+                    message,
+                    false
             ));
             emitEffect(message);
         }
@@ -277,6 +310,7 @@ public class AsrViewModel extends AndroidViewModel {
                 current.state,
                 current.realtimeText,
                 current.finalText,
+                current.rawFinalText,
                 current.tokens,
                 getSelectedAsrModelName(),
                 getSelectedPunctuationModelName(),
@@ -285,7 +319,8 @@ public class AsrViewModel extends AndroidViewModel {
                 isRunningSampleTest,
                 runtimeTargetProfile.label,
                 buildLaneSummary(),
-                lastError
+                lastError,
+                current.isFinalPromotionPending
         ));
     }
 

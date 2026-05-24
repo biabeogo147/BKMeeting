@@ -42,6 +42,24 @@ public abstract class RecognitionEvent {
         }
     }
 
+    public static final class RawFinalResult extends RecognitionEvent {
+        private final String text;
+        private final List<TokenTimestamp> tokens;
+
+        public RawFinalResult(String text, List<TokenTimestamp> tokens) {
+            this.text = text;
+            this.tokens = tokens == null ? Collections.emptyList() : tokens;
+        }
+
+        public String getText() {
+            return text;
+        }
+
+        public List<TokenTimestamp> getTokens() {
+            return tokens;
+        }
+    }
+
     public static final class StateChanged extends RecognitionEvent {
         private final RecognizerState state;
 

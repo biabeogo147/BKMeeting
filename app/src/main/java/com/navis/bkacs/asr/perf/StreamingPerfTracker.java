@@ -11,6 +11,9 @@ public class StreamingPerfTracker {
     private long firstPartialAtMs = -1L;
     private long finalResultAtMs = -1L;
     private long stoppedAtMs = -1L;
+    private long rawFinalVisibleAtMs = -1L;
+    private long punctuationStartedAtMs = -1L;
+    private long punctuatedFinalVisibleAtMs = -1L;
     private long firstPartialTotalMs = -1L;
     private long firstPartialDecodeSteps = -1L;
     private int firstPartialDecoderSessionRuns = -1;
@@ -41,6 +44,10 @@ public class StreamingPerfTracker {
     private long timestampMsTotal;
     private long postProcessMsTotal;
     private long finalTotalMs;
+    private long rawFinalTotalMs = -1L;
+    private long punctuationPromotionMs = -1L;
+    private int finalPromotionChangedTextCount;
+    private int finalPromotionNoopCount;
     private final List<Long> partialTotalMsSamples = new ArrayList<>();
     private final List<Long> partialEventOffsetsMs = new ArrayList<>();
 
@@ -103,6 +110,27 @@ public class StreamingPerfTracker {
     public synchronized void recordFinalResult(long eventAtMs, long finalTotalMs) {
         finalResultAtMs = eventAtMs;
         this.finalTotalMs = Math.max(0L, finalTotalMs);
+    }
+
+    public synchronized void recordRawFinalVisible(long eventAtMs, long rawFinalTotalMs) {
+        rawFinalVisibleAtMs = eventAtMs;
+        this.rawFinalTotalMs = Math.max(0L, rawFinalTotalMs);
+    }
+
+    public synchronized void recordPunctuationPromotionStarted(long eventAtMs) {
+        punctuationStartedAtMs = eventAtMs;
+    }
+
+    public synchronized void recordPunctuatedFinalVisible(long eventAtMs, long punctuationPromotionMs, boolean changedText) {
+        this.punctuationPromotionMs = Math.max(0L, punctuationPromotionMs);
+        if (changedText) {
+            if (punctuatedFinalVisibleAtMs < 0L) {
+                punctuatedFinalVisibleAtMs = eventAtMs;
+            }
+            finalPromotionChangedTextCount++;
+        } else {
+            finalPromotionNoopCount++;
+        }
     }
 
     public synchronized void recordDecodeAttemptWork(
@@ -216,6 +244,9 @@ public class StreamingPerfTracker {
                 firstPartialAtMs,
                 finalResultAtMs,
                 stoppedAtMs,
+                rawFinalVisibleAtMs,
+                punctuationStartedAtMs,
+                punctuatedFinalVisibleAtMs,
                 firstPartialTotalMs,
                 firstPartialDecodeSteps,
                 firstPartialDecoderSessionRuns,
@@ -246,6 +277,10 @@ public class StreamingPerfTracker {
                 timestampMsTotal,
                 postProcessMsTotal,
                 finalTotalMs,
+                rawFinalTotalMs,
+                punctuationPromotionMs,
+                finalPromotionChangedTextCount,
+                finalPromotionNoopCount,
                 partialTotalMsSamples,
                 partialEventOffsetsMs
         );

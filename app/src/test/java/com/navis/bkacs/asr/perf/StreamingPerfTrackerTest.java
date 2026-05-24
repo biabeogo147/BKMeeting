@@ -98,12 +98,36 @@ public class StreamingPerfTrackerTest {
         Assert.assertEquals(2, readIntField(snapshot, "featureExtractCallCount"));
     }
 
+    @Test
+    public void snapshot_capturesPhase6RawFinalAndPromotionMetrics() throws Exception {
+        StreamingPerfTracker tracker = new StreamingPerfTracker("phase6");
+        tracker.markRunStarted(1_000L);
+        invokeTracker(tracker, "recordRawFinalVisible", 1_450L, 90L);
+        invokeTracker(tracker, "recordPunctuationPromotionStarted", 1_460L);
+        invokeTracker(tracker, "recordPunctuatedFinalVisible", 1_720L, 260L, true);
+        invokeTracker(tracker, "recordPunctuatedFinalVisible", 1_750L, 120L, false);
+
+        StreamingPerfSnapshot snapshot = tracker.snapshot();
+
+        Assert.assertEquals(450L, readLongField(snapshot, "rawFinalVisibleMs"));
+        Assert.assertEquals(90L, readLongField(snapshot, "rawFinalTotalMs"));
+        Assert.assertEquals(460L, readLongField(snapshot, "punctuationStartedMs"));
+        Assert.assertEquals(720L, readLongField(snapshot, "punctuatedFinalVisibleMs"));
+        Assert.assertEquals(120L, readLongField(snapshot, "punctuationPromotionMs"));
+        Assert.assertEquals(1, readIntField(snapshot, "finalPromotionChangedTextCount"));
+        Assert.assertEquals(1, readIntField(snapshot, "finalPromotionNoopCount"));
+    }
+
     private static void invokeTracker(StreamingPerfTracker tracker, String methodName, Object... args) throws Exception {
         Class<?>[] parameterTypes = new Class<?>[args.length];
         for (int index = 0; index < args.length; index++) {
             Object value = args[index];
             if (value instanceof Double) {
                 parameterTypes[index] = double.class;
+            } else if (value instanceof Long) {
+                parameterTypes[index] = long.class;
+            } else if (value instanceof Boolean) {
+                parameterTypes[index] = boolean.class;
             } else if (value instanceof Integer) {
                 parameterTypes[index] = int.class;
             } else {
@@ -125,5 +149,11 @@ public class StreamingPerfTrackerTest {
         Field field = StreamingPerfSnapshot.class.getDeclaredField(fieldName);
         field.setAccessible(true);
         return field.getInt(snapshot);
+    }
+
+    private static long readLongField(StreamingPerfSnapshot snapshot, String fieldName) throws Exception {
+        Field field = StreamingPerfSnapshot.class.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        return field.getLong(snapshot);
     }
 }

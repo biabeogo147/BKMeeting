@@ -12,6 +12,8 @@
     "enablePhase2": true,
     "enablePhase3": true,
     "enablePhase4": false,
+    "enablePhase5": false,
+    "enablePhase6": true,
     "partialBeamSize": 1,
     "finalBeamSize": 5,
     "partialDecodeMode": "BEAM",
