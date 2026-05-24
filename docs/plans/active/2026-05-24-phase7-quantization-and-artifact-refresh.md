@@ -8,6 +8,19 @@
 
 **Tech Stack:** Qualcomm AI Hub / Workbench, local AIMET quantization artifacts, ONNX Runtime Android, QNN official lane, `golden_samples.jsonl`, `expected_outputs.jsonl`, PowerShell benchmark tooling, emulator QA, deferred Snapdragon validation.
 
+## Control Evidence Rule
+
+Every Phase 7 lane now carries two linked evidence surfaces:
+
+1. `Host-side golden gate`
+   - must run on a CPU-loadable source bundle under `python-model-test/build/...`
+   - this is the only place where exact-match, normalized-CER, and critical-regression gates are enforced
+2. `Compiled artifact evidence`
+   - comes from the shipping `precompiled_qnn_onnx` bundle under `BKMeeting/modelassets/...`
+   - plus AI Hub `prepared-artifact`, `compile-run`, `live-run`, and `hybrid-run` records
+
+This split is required because the shipping `precompiled_qnn_onnx` bundles contain `QNNContext` artifacts and cannot be loaded host-side with plain `CPUExecutionProvider`.
+
 ---
 
 ## Why Phase 7 Is Now VPCD-First
@@ -52,6 +65,10 @@ This phase is intentionally fail-closed:
 
 Use [golden_samples.jsonl](/D:/DS-AI/BKMeeting-Research/BKMeeting/modelassets/src/main/assets/models/punctuation/vpcd/precompiled_qnn_onnx/golden_samples.jsonl) as the source of truth.
 
+For the host-side golden gate, run against the CPU-loadable control source bundle:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128`
+
 A VPCD candidate passes host-side quality only if all of these hold:
 
 1. the canonical sample `"chào các bạn hôm nay..."` matches the expected punctuated output exactly after whitespace normalization
@@ -66,6 +83,10 @@ A VPCD candidate passes host-side quality only if all of these hold:
 ### Zipformer pass gate
 
 Use [expected_outputs.jsonl](/D:/DS-AI/BKMeeting-Research/BKMeeting/modelassets/src/main/assets/models/asr/zipformer/precompiled_qnn_onnx/expected_outputs.jsonl) as the source of truth.
+
+For the host-side golden gate, run against the CPU-loadable control source bundle:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/model_bundle/zipformer/fp32`
 
 A Zipformer candidate passes host-side quality only if all of these hold:
 
@@ -295,13 +316,15 @@ It must output:
 Run:
 
 ```powershell
-python D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_vpcd_golden.py --candidate control --model-root D:\DS-AI\BKMeeting-Research\BKMeeting\modelassets\src\main\assets\models\punctuation\vpcd\precompiled_qnn_onnx
+D:\Anaconda\envs\speech2text\python.exe D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_vpcd_golden.py --candidate VPCD-L0-control --model-root D:\DS-AI\BKMeeting-Research\python-model-test\build\model_bundle\vpcd\qnn_fixed_1024x128
 ```
 
 Expected:
 
 - baseline report written
 - canonical sample exact
+- compiled shipping metadata gathered separately from:
+  - `python-model-test/build/aihub/records/vpcd_option1_local_aimet/*`
 
 - [ ] **Step 3: Write the failing Zipformer golden harness**
 
@@ -321,13 +344,15 @@ It must output:
 Run:
 
 ```powershell
-python D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_zipformer_golden.py --candidate control --model-root D:\DS-AI\BKMeeting-Research\BKMeeting\modelassets\src\main\assets\models\asr\zipformer\precompiled_qnn_onnx
+D:\Anaconda\envs\speech2text\python.exe D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_zipformer_golden.py --candidate ZIP-L0-control --model-root D:\DS-AI\BKMeeting-Research\python-model-test\build\model_bundle\zipformer\fp32 --repo-root D:\DS-AI\BKMeeting-Research\python-model-test
 ```
 
 Expected:
 
 - baseline report written
 - `sample-1` exact
+- compiled shipping metadata gathered separately from:
+  - `python-model-test/build/aihub/records/zipformer_encoder_option1/*`
 
 **Task 2 success gate:**
 
@@ -359,6 +384,8 @@ Record:
 
 Use the existing local AIMET parity candidate already referenced in the notebook.
 
+After a lane survives the host-side golden gate, upload that prepared artifact to AI Hub and submit a compile job before it can enter app benchmarks.
+
 - [ ] **Step 3: Run the VPCD golden harness**
 
 If it fails the hard gate:
@@ -370,13 +397,15 @@ If it fails the hard gate:
 
 Expand quantized coverage deeper into decoder-side projections.
 
+This lane also requires a fresh AI Hub compile job before benchmark promotion.
+
 - [ ] **Step 5: Run the VPCD golden harness again**
 
 Fail closed.
 
 - [ ] **Step 6: Run `VPCD-L3-broader-attention-ffn`**
 
-Only if `L1` and `L2` do not hit the latency target.
+Only if `L1` and `L2` do not hit the latency target. This lane still needs a fresh AI Hub compile job before benchmark promotion.
 
 - [ ] **Step 7: Run `VPCD-L4-aggressive-int8` only if needed**
 
@@ -462,7 +491,7 @@ Record:
 
 - [ ] **Step 2: Generate `ZIP-L1-decoder-qnn`**
 
-Only `decoder` moves toward a quantized QNN candidate.
+Only `decoder` moves toward a quantized QNN candidate, then upload and compile that lane on AI Hub before benchmark promotion.
 
 - [ ] **Step 3: Run the Zipformer golden harness**
 
@@ -470,7 +499,7 @@ Fail closed on transcript mismatch.
 
 - [ ] **Step 4: Generate `ZIP-L2-decoder-joiner-qnn`**
 
-Move both `decoder` and `joiner` toward QNN candidates.
+Move both `decoder` and `joiner` toward QNN candidates, then upload and compile that lane on AI Hub before benchmark promotion.
 
 - [ ] **Step 5: Run the Zipformer golden harness again**
 
