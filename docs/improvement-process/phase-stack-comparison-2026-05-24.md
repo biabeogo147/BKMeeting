@@ -1,63 +1,123 @@
-# Phase Stack Comparison: `phase2-only` vs `phase2-phase3` vs `phase2-3-5`
+# Phase Stack Comparison: Current Metric Schema Baselines
 
 Date: `2026-05-24`
 Target: Android emulator `emulator-5554`
 Sample flow: tap `TEST SAMPLE` on the default `zipformer/fp32` + `vpcd balanced` configuration.
 
-## Scope
+## Why This Rerun Exists
 
-This note compares three runtime stacks that all keep `Phase 1` and `Phase 4` disabled:
+Earlier `phase2-only` and `phase2+phase3` reports were captured before the current benchmark schema existed.
 
-| Profile | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Source of truth |
-| --- | --- | --- | --- | --- | --- | --- |
-| `phase2-only` | off | on | off | off | off | [phase2 benchmark summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260523-phase2-incremental-partial-decode-150337/summary.md) |
-| `phase2-phase3` | off | on | on | off | off | [phase3 benchmark summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260523-phase3-first-partial-policy-193548/summary.md) |
-| `phase2-3-5` | off | on | on | off | on | [phase5 benchmark summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260523-phase5-dsp-buffering-233708/summary.md) |
+By `2026-05-24`, the benchmark suite had gained additional fields such as:
 
-## User-Visible Output
+- `rawFinalVisibleMs`
+- `rawFinalTotalMs`
+- `punctuationStartedMs`
+- `punctuationPromotionMs`
+- `punctuatedFinalVisibleMs`
+- `finalPromotionChangedTextCount`
+- `finalPromotionNoopCount`
 
-### Canonical final text
+To make the next-phase decisions on one consistent metric schema, both older stacks were rerun on the current codebase.
 
-The canonical punctuated final result captured on emulator user-flow runs is:
+## Profiles Compared
 
-`Chào các bạn, hôm nay chúng ta cùng nhau đến với bài học Deep Learning phần số 13 đáng lý, bài này đã học từ ngày 21/12/2020, năm nhưng vì nghỉ Tết chúng ta dời lịch đến ngày 22/2/2026.`
+All three profiles below were measured with the same current benchmark harness and summary format.
 
-### Output behavior by profile
+| Profile | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 | Source of truth |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `phase2-only` | off | on | off | off | off | off | [phase2-only full-metrics summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase2-only-full-metrics-115604/summary.md) |
+| `phase2-phase3` | off | on | on | off | off | off | [phase2-phase3 full-metrics summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase2-phase3-full-metrics-120124/summary.md) |
+| `phase6` | off | on | on | off | off | on | [phase6 summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase6-final-path-110419/summary.md) |
 
-| Profile | Mid-run UI | End-state UI | Final text evidence |
-| --- | --- | --- | --- |
-| `phase2-only` | `tv_state=RUNNING`, `tv_realtime` fills with raw partial transcript | `tv_state=STOPPED`, `tv_last_error` empty, `tv_final` populated | exact text captured in [phase2 ui-final.xml](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/android-ui/20260523-phase2-user-flow/ui-final.xml) |
-| `phase2-phase3` | instrumentation proves partial appears before final and smoke flow stays green | instrumentation proves final state is reached without regression | no dedicated retained `ui-final.xml` snapshot was archived for this profile; functional proof comes from [phase3 report](/D:/DS-AI/BKMeeting-Research/BKMeeting/docs/improvement-process/phase3-2026-05-23-first-partial-and-partial-policy.md) |
-| `phase2-3-5` | `tv_state=RUNNING`, `tv_realtime` shows raw uppercase partial text | `tv_state=STOPPED`, `tv_last_error` empty, `tv_final` populated | exact text captured in [phase235 ui-final.xml](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/android-ui/20260524-phase235-config-check/ui-final.xml) |
+## Important Interpretation Rule
 
-## Benchmark Comparison
+For stacks with `Phase 6` disabled:
 
-The table below is the fairest apples-to-apples comparison because each row comes from the stored benchmark summary for that phase stack, using the same 3-run harness.
+- `rawFinalVisibleMs`
+- `rawFinalTotalMs`
+- `punctuationStartedMs`
+- `punctuationPromotionMs`
+- `punctuatedFinalVisibleMs`
+- `finalPromotionChangedTextCount`
+- `finalPromotionNoopCount`
 
-| Metric | `phase2-only` | `phase2-phase3` | `phase2-3-5` |
+will appear in the schema, but the timing fields remain `-1` and the counts remain `0`.
+
+That is expected. It means:
+
+- the metric suite is now the same across all profiles
+- but the two-stage final-path contract is only active when `Phase 6` is enabled
+
+## User-Visible Contract Snapshot
+
+### `phase2-only`
+
+- one-stage final contract
+- `tv_realtime` fills during decode
+- `tv_final` only appears after punctuation has finished
+
+### `phase2-phase3`
+
+- still one-stage final contract
+- better partial responsiveness than `phase2-only`
+- `tv_final` still waits for punctuation to finish
+
+### `phase6`
+
+- two-stage final contract
+- `tv_realtime` shows live partial text
+- a raw final becomes available internally around `6.16s` median
+- promoted punctuated final appears much later around `43.57s` median
+
+Representative user-flow artifacts for `Phase 6`:
+
+- [ui-mid.xml](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase6-final-path-110419/run-01/ui-mid.xml)
+- [ui-final.xml](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase6-final-path-110419/run-01/ui-final.xml)
+- [phase6 report](/D:/DS-AI/BKMeeting-Research/BKMeeting/docs/improvement-process/phase6-2026-05-24-final-path-and-punctuation-promotion.md)
+
+## Apples-to-Apples Metric Comparison
+
+### Core latency and decode metrics
+
+| Metric | `phase2-only` | `phase2-phase3` | `phase6` |
 | --- | ---: | ---: | ---: |
-| `ttfpMs` median | 152 | 78 | 159 |
-| `finalMs` median | 40343 | 33541 | 39657 |
-| `meaningfulPartialCount` median | 14 | 14 | 13 |
-| `cumulativeDecodeSteps` median | 867 | 867 | 860 |
-| `decoderSessionRuns` median | 4319 | 1727 | 1720 |
-| `joinerSessionRuns` median | 4319 | 2139 | 2132 |
-| `partialResumeCount` median | 14 | 14 | 13 |
+| `ttfpMs` median | 476 | 192 | 271 |
+| `finalMs` median | 47617 | 44272 | 43572 |
+| `stoppedMs` median | 47617 | 44272 | 43573 |
+| `firstPartialTotalMs` median | 271 | 107 | 139 |
+| `partialTotalMsP95` median | 633 | 358 | 362 |
+| `meaningfulPartialCount` median | 13 | 13 | 13 |
+| `cumulativeDecodeSteps` median | 860 | 860 | 860 |
+| `decoderSessionRuns` median | 4288 | 1720 | 1720 |
+| `joinerSessionRuns` median | 4288 | 2132 | 2132 |
+| `partialResumeCount` median | 13 | 13 | 13 |
 | `partialFullDecodeFallbackCount` median | 0 | 0 | 0 |
-| `postProcessMsTotal` median | 32553 | 29340 | 33989 |
-| `finalTotalMs` median | 34784 | 31094 | 36572 |
 
-### Extra metrics that only become available after later phases
+### Final-path and punctuation metrics
 
-| Metric | `phase2-only` | `phase2-phase3` | `phase2-3-5` |
+| Metric | `phase2-only` | `phase2-phase3` | `phase6` |
 | --- | ---: | ---: | ---: |
-| `firstPartialTotalMs` median | n/a | 27 | 72 |
-| `partialTotalMsP95` median | n/a | 260 | 332 |
-| `audioChunkCopyMsTotal` median | n/a | n/a | 2.27 |
-| `featureExtractMsTotal` median | n/a | n/a | 224.21 |
-| `featureExtractCallCount` median | n/a | n/a | 86 |
-| `avgFeatureExtractMsPerCall` median | n/a | n/a | 2.61 |
-| `decodeLoopMsTotal` median | n/a | n/a | 2839 |
+| `rawFinalVisibleMs` median | -1 | -1 | 6164 |
+| `rawFinalTotalMs` median | -1 | -1 | 2777 |
+| `punctuationStartedMs` median | -1 | -1 | 6173 |
+| `punctuationPromotionMs` median | -1 | -1 | 37399 |
+| `punctuatedFinalVisibleMs` median | -1 | -1 | 43572 |
+| `finalPromotionChangedTextCount` median | 0 | 0 | 1 |
+| `finalPromotionNoopCount` median | 0 | 0 | 0 |
+| `postProcessMsTotal` median | 36796 | 37426 | 37399 |
+| `finalTotalMs` median | 39397 | 40286 | 40160 |
+
+### DSP / buffering observability
+
+| Metric | `phase2-only` | `phase2-phase3` | `phase6` |
+| --- | ---: | ---: | ---: |
+| `audioChunkCopyMsTotal` median | 0.97 | 1.04 | 0.99 |
+| `featureExtractMsTotal` median | 255.74 | 240.93 | 258.63 |
+| `featureExtractCallCount` median | 86 | 86 | 86 |
+| `avgFeatureExtractMsPerCall` median | 2.97 | 2.80 | 3.01 |
+| `decodeLoopMsTotal` median | 6629 | 3358 | 3096 |
+| `encoderRunMsTotal` median | 2715 | 2892 | 2746 |
 
 ## Relative Readout
 
@@ -65,85 +125,109 @@ The table below is the fairest apples-to-apples comparison because each row come
 
 | Metric | Delta |
 | --- | ---: |
-| `ttfpMs` | `-48.68%` |
-| `finalMs` | `-16.86%` |
-| `decoderSessionRuns` | `-60.01%` |
-| `joinerSessionRuns` | `-50.47%` |
-| `postProcessMsTotal` | `-9.87%` |
-| `finalTotalMs` | `-10.61%` |
+| `ttfpMs` | `-59.66%` |
+| `finalMs` | `-7.02%` |
+| `firstPartialTotalMs` | `-60.52%` |
+| `partialTotalMsP95` | `-43.44%` |
+| `decoderSessionRuns` | `-59.89%` |
+| `joinerSessionRuns` | `-50.28%` |
+| `decodeLoopMsTotal` | `-49.34%` |
 
 Interpretation:
 
-- `phase2-phase3` is the strongest overall emulator profile among the three for first visible response and whole-sample completion.
-- The main win of `Phase 3` is not fewer decode timesteps; it is much cheaper decoder/joiner work per partial.
+- `Phase 3` is still a very strong win over `phase2-only`.
+- The biggest gains remain in first visible response and decoder-session volume.
+- On the current schema rerun, `Phase 3` still wins clearly even though the absolute times are slower than the historical `2026-05-23` run.
 
-### `phase2-3-5` vs `phase2-phase3`
+### `phase6` vs `phase2-phase3`
 
 | Metric | Delta |
 | --- | ---: |
-| `ttfpMs` | `+103.85%` |
-| `finalMs` | `+18.23%` |
-| `meaningfulPartialCount` | `-7.14%` |
-| `decoderSessionRuns` | `-0.41%` |
-| `joinerSessionRuns` | `-0.33%` |
-| `postProcessMsTotal` | `+15.84%` |
-| `finalTotalMs` | `+17.62%` |
+| `ttfpMs` | `+41.15%` |
+| `finalMs` | `-1.58%` |
+| `firstPartialTotalMs` | `+29.91%` |
+| `partialTotalMsP95` | `+1.12%` |
+| `decoderSessionRuns` | `0%` |
+| `joinerSessionRuns` | `0%` |
+| `postProcessMsTotal` | `-0.07%` |
+| `finalTotalMs` | `-0.31%` |
 
 Interpretation:
 
-- `Phase 5` keeps the major `Phase 2` and `Phase 3` decode-structure wins.
-- But on the current emulator benchmark, `phase2-3-5` is slower than `phase2-phase3` for first partial and final completion.
-- The value of `Phase 5` today is mostly in DSP/buffer cleanup and better observability, not yet in headline latency.
+- `Phase 6` does **not** make VPCD materially slower than `phase2-phase3`.
+- The punctuation cost is effectively the same:
+  - `phase2-phase3 postProcessMsTotal = 37426`
+  - `phase6 punctuationPromotionMs = 37399`
+- This means the large cost is inherent to the current punctuation path itself, not introduced by `Phase 6`.
+- The main regressions introduced by `Phase 6` on emulator are:
+  - worse `ttfpMs`
+  - worse `firstPartialTotalMs`
+  - a more expensive final-path contract around the same punctuation cost
 
-### `phase2-3-5` vs `phase2-only`
+### `phase6` vs `phase2-only`
 
 | Metric | Delta |
 | --- | ---: |
-| `ttfpMs` | `+4.61%` |
-| `finalMs` | `-1.70%` |
-| `decoderSessionRuns` | `-60.18%` |
-| `joinerSessionRuns` | `-50.64%` |
-| `finalTotalMs` | `+5.14%` |
+| `ttfpMs` | `-43.07%` |
+| `finalMs` | `-8.49%` |
+| `firstPartialTotalMs` | `-48.71%` |
+| `decoderSessionRuns` | `-59.89%` |
+| `joinerSessionRuns` | `-50.28%` |
+| `postProcessMsTotal` | `+1.64%` |
 
 Interpretation:
 
-- Even with the `Phase 5` regression relative to `phase2-phase3`, the stack still preserves most of the heavy decoder-session reduction first introduced by `Phase 3`.
-- The mixed result suggests the next optimization phase should target final-path cost and post-process cost rather than DSP allocation alone.
+- Even with the `Phase 6` regressions against `phase2-phase3`, the decode-side wins from `Phase 3` are still preserved.
+- That is why `phase6` remains much better than `phase2-only` in decode responsiveness, but still not better than the simpler `phase2-phase3` stack overall.
 
-## Exact User-Flow Validation For `phase2-3-5`
+## What This Rerun Clarified
 
-The benchmark table above uses the stored 3-run median from the `Phase 5` benchmark. Separately, the current default config on `2026-05-24` was tested again like a normal user by launching the app, tapping `TEST SAMPLE`, and capturing the UI and `logcat`.
+### 1. The new metrics are now applied consistently
 
-Artifacts:
+Both older stacks now have the full current schema in their benchmark outputs.
 
-- [phase235 ui-mid.xml](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/android-ui/20260524-phase235-config-check/ui-mid.xml)
-- [phase235 ui-final.xml](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/android-ui/20260524-phase235-config-check/ui-final.xml)
-- [phase235 logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/android-ui/20260524-phase235-config-check/logcat.txt)
+That means future comparisons can use:
 
-Observed from that exact run:
+- the same field names
+- the same summary script
+- the same benchmark harness
 
-| Observation | Value |
-| --- | --- |
-| mid-run state | `RUNNING` |
-| partial text visible | yes |
-| end state | `STOPPED` |
-| last error | empty |
-| final text | canonical punctuated text shown above |
-| first partial offset | about `250ms` after run start |
-| `firstPartialTotalMs` | `85` |
-| `meaningfulPartialCount` | `13` |
-| `cumulativeDecodeSteps` | `860` |
-| `decoderSessionRuns` | `1720` |
-| `postProcessMsTotal` | `33076` |
-| `finalTotalMs` | `35768` |
-| whole-run wall clock | about `38954ms` |
+without mixing historical schemas.
 
-## Bottom Line
+### 2. VPCD is the same bottleneck across `phase2-phase3` and `phase6`
 
-If the question is “which stack gives the best output today on emulator,” the answer is:
+This rerun resolved the earlier ambiguity.
 
-1. `phase2-phase3` is the best current latency profile.
-2. `phase2-3-5` is functionally correct and keeps the shared-path structural wins, but it is not yet the best performer.
-3. `phase2-only` is already much better than pre-Phase-2 baseline, but it is clearly behind `phase2-phase3` on first visible response.
+The key numbers are:
 
-That means the current default stack `phase2-3-5` is acceptable for correctness and observability, but the best pure performance reference to beat in later phases is still `phase2-phase3`.
+- `phase2-phase3 postProcessMsTotal median = 37426`
+- `phase6 punctuationPromotionMs median = 37399`
+
+These are effectively the same.
+
+So the correct conclusion is:
+
+- `Phase 6` did **not** make VPCD meaningfully slower
+- the punctuation model path is simply very expensive in both stacks
+- `Phase 6` mostly changed **when** and **how** final-path work is exposed, not the underlying punctuation cost
+
+### 3. The best pure baseline before the next phase is still `phase2-phase3`
+
+From the current-schema reruns:
+
+- `phase2-phase3` is still the cleanest baseline to beat
+- `phase2-only` is clearly behind it
+- `phase6` adds useful observability and a better split of final-path stages, but it does not beat `phase2-phase3` on overall UX yet
+
+## Recommended Baseline Going Into The Next Phase
+
+For performance evaluation before the next phase:
+
+1. Treat `phase2-phase3` as the primary latency baseline.
+2. Keep `phase6` as the best observability / final-path diagnosis reference.
+3. Use `phase2-only` only as a lower baseline for measuring Phase 3 wins.
+
+That gives a clean decision frame:
+
+- if the next phase targets partial UX, compare against `phase2-phase3`
+- if the next phase targets punctuation/final-path cost, compare against both `phase2-phase3` and `phase6`
