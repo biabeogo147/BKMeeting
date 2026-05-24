@@ -11,6 +11,9 @@
 - implemented reusable helpers in `python-model-test/src/aihub/phase7.py`
 - added unit coverage in `python-model-test/test/test_aihub_phase7.py`
 - generated control metadata snapshots for the current shipping compiled bundles
+- implemented `VPCD-L2 decoder_expanded` AIMET policy support in `python-model-test/src/quantize/projects/vpcd.py`
+- recovered the interrupted AI Hub compile for `VPCD-L2` and wrote persistent `compile-run` / `live-run` records
+- materialized an Android-ready bundle candidate for `VPCD-L2` under `python-model-test/build/phase7/android-bundles/`
 
 ## Key Discovery
 
@@ -45,6 +48,130 @@ Result:
 - `canonical_exact_match = true`
 - `critical_regression_count = 0`
 - `passed = true`
+
+## Phase 7 VPCD Candidate Results
+
+### `VPCD-L1-parity-matmul-only`
+
+Host-side candidate root:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/vpcd-l1-parity-matmul-only`
+
+Reports:
+
+- [vpcd-l1-parity-matmul-only-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l1-parity-matmul-only-golden.json)
+- [vpcd-l1-parity-matmul-only-host-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l1-parity-matmul-only-host-metadata.json)
+
+Result:
+
+- `sample_count = 2`
+- `exact_match_count = 2`
+- `exact_match_rate = 1.0`
+- `normalized_cer = 0.0`
+- `critical_regression_count = 0`
+- `passed = true`
+
+Important interpretation:
+
+- `VPCD-L1` is not a new challenger lane anymore
+- the current shipping compiled lane already corresponds to this parity-matmul-only recipe family
+- so `L1` serves as the quantified bridge between the host-side golden harness and the shipping `precompiled_qnn_onnx` artifact
+
+### `VPCD-L2-decoder-expanded`
+
+Host-side candidate root:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/vpcd-l2-decoder-expanded`
+
+Reports:
+
+- [vpcd-l2-decoder-expanded-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-golden.json)
+- [vpcd-l2-decoder-expanded-host-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-host-metadata.json)
+- [vpcd-l2-decoder-expanded-compiled-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-compiled-metadata.json)
+
+Result:
+
+- `sample_count = 2`
+- `exact_match_count = 2`
+- `exact_match_rate = 1.0`
+- `normalized_cer = 0.0`
+- `critical_regression_count = 0`
+- `passed = true`
+
+Quantization expansion compared to `L1`:
+
+- `L1 quantizable_matmul_node_count = 96`
+- `L2 quantizable_matmul_node_count = 264`
+- `L1 excluded_node_count = 1765`
+- `L2 excluded_node_count = 1`
+
+This means `L2` is the first real Phase 7 VPCD challenger that materially expands quantized coverage while still staying golden-clean on the current host-side gate.
+
+## AI Hub Compile And Live Evidence
+
+### `VPCD-L2-decoder-expanded`
+
+Prepared record:
+
+- [prepared-artifact-20260524-phase7-vpcd-l2.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/prepared-artifact-20260524-phase7-vpcd-l2.json)
+
+Compile record:
+
+- [compile-run-20260524-phase7-vpcd-l2.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/compile-run-20260524-phase7-vpcd-l2.json)
+
+Live-run record:
+
+- [live-run-20260524-phase7-vpcd-l2.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/live-run-20260524-phase7-vpcd-l2.json)
+
+Key fields:
+
+- `compile job id = jgkrzz8w5`
+- `target_model_id = mqp7o12vq`
+- `device_name = Samsung Galaxy S23 (Family)`
+- `qairt_version = 2.45`
+- `compile_options = --target_runtime precompiled_qnn_onnx --truncate_64bit_io --qairt_version 2.45`
+- `live inference job id = jgd7ww4rg`
+
+Recovery note:
+
+- the original compile submit had already succeeded
+- the local script only crashed because the Windows console encoding could not print the AI Hub progress spinner
+- the compile result was recovered safely by reloading job `jgkrzz8w5`, forcing `verbose = false`, and then writing the persistent compile record
+
+## Deployment Packaging
+
+Deployment package:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/deploy/vpcd/20260524-phase7-vpcd-l2`
+
+Android-ready candidate bundle:
+
+- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/android-bundles/vpcd-l2-decoder-expanded`
+
+Bundle manifest:
+
+- [bundle_manifest.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/android-bundles/vpcd-l2-decoder-expanded/bundle_manifest.json)
+
+Current intent:
+
+- this bundle is not promoted into `BKMeeting/modelassets` yet
+- it is the prepared Android-side candidate to use in a later app benchmark or Snapdragon validation pass
+
+## Hybrid Evidence Status
+
+`VPCD-L2` does not yet have a completed `hybrid-run` record.
+
+Reason:
+
+- the current `run_vpcd_split_runtime_evaluation(...)` path issues many step-wise AI Hub inference jobs for one restored sentence
+- that is workable for diagnostics, but it is too expensive and slow to use as the default evidence loop for every VPCD challenger lane
+
+Current interpretation:
+
+- `host golden` is complete
+- `compile evidence` is complete
+- `single live-run evidence` is complete
+- `hybrid evidence` is still pending a cheaper loop or a later targeted diagnostic run
 
 ### `ZIP-L0-control`
 
@@ -101,9 +228,9 @@ Important fields:
 
 ## Next Step
 
-`Task 3` can now start for real:
+The next useful move is no longer `L1`.
 
-1. run `VPCD-L1-parity-matmul-only`
-2. gate it with `eval_vpcd_golden.py`
-3. only if it passes, upload and compile on AI Hub
-4. only after compile succeeds, move it into app benchmark comparison
+It is one of these two:
+
+1. treat `VPCD-L2` as the current Phase 7 VPCD frontrunner and move it into app-level benchmark/device testing later
+2. open `VPCD-L3-broader-attention-ffn` only if we still need more punctuation latency headroom after testing `L2`
