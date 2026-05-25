@@ -647,17 +647,50 @@ Blocked until device access returns.
 
 ---
 
-## Phase 8: Optional Final-Latency Polish
+## Phase 8: VPCD Realtime Acceleration
 
-**Purpose:** Only after partial UX is genuinely realtime and the winning artifact lane is chosen, polish any remaining latency edge cases.
+Detailed execution plan:
+
+- `docs/plans/active/2026-05-25-phase8-vpcd-realtime-acceleration.md`
+
+**Purpose:** After Phase 7 selected the best current artifact family, focus entirely on the remaining punctuation bottleneck. This phase is VPCD-first and aims to make punctuation fast enough for a genuinely realtime-feeling app path by combining smaller artifact shapes, stricter punctuation-only benchmarking, and bounded-runtime strategies.
+
+### Phase 8A: Artifact shrink and punctuation-only benchmarking
+
+- [ ] **Step 1: Freeze a punctuation-only baseline**
+- [ ] **Step 2: Generate smaller-shape VPCD candidates**
+- [ ] **Step 3: Run golden quality gates before Android benchmarking**
+- [ ] **Step 4: Benchmark surviving artifact lanes in isolation**
+
+**Phase 8A success gate:**
+
+- at least one `GREEN` VPCD artifact lane beats the punctuation-only control by at least `35%`
+- a primary and fallback artifact lane are selected
+
+### Phase 8B: Runtime shrink and app-path promotion
+
+- [ ] **Step 1: Add bounded runtime strategies for punctuation**
+- [ ] **Step 2: Benchmark runtime lanes on the surviving artifact winner**
+- [ ] **Step 3: Promote only the best app-level VPCD lane**
+
+**Phase 8B success gate:**
+
+- app-level `punctuationPromotionMs` drops by at least `50%` vs the current `Phase 6` control
+- final text remains inside the `GREEN` or approved `YELLOW` quality envelope
+
+---
+
+## Phase 9: Optional Final-Latency Polish
+
+**Purpose:** Only after partial UX is genuinely realtime and the winning VPCD lane is chosen, polish any remaining latency edge cases.
 
 ### Candidate work
 
-- bounded decode length or early-stop heuristics in punctuation
+- bounded decode length or early-stop heuristics not already absorbed into `Phase 8`
 - UI polish for raw-final to promoted-final transition
 - low-risk provider knobs or thread tuning that did not belong in earlier phases
 
-**Rule:** Do not start Phase 8 until Phases `1` through `7` are green enough to establish the new default lane.
+**Rule:** Do not start Phase 9 until Phases `1` through `8` are green enough to establish the new default lane.
 
 ---
 
@@ -701,4 +734,5 @@ Capture and keep:
 - [ ] Phase 6 splits raw final visibility from punctuated final promotion without regressing partial UX.
 - [ ] Phase 7 defines and evaluates the quantization/artifact experiment matrix.
 - [ ] Phase 7B is clearly blocked on device access instead of being faked with emulator claims.
+- [ ] Phase 8 produces a faster primary and fallback VPCD lane with explicit golden-sample evidence.
 - [ ] Every phase leaves behind a benchmark artifact folder with explicit deltas vs the previous phase.
