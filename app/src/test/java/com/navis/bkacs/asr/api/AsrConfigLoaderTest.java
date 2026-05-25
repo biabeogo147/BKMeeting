@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.AssetManager;
 
 import com.navis.bkacs.runtime.ExecutionMode;
+import com.navis.bkacs.postprocess.api.PostProcessConfig;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -27,6 +28,13 @@ public class AsrConfigLoaderTest {
                 + "\"enableProfiling\":true"
                 + "},"
                 + "\"postProcess\":{"
+                + "\"strategy\":{"
+                + "\"mode\":\"OVERLAP_CHUNKS\","
+                + "\"tailWindowTokenCount\":20,"
+                + "\"chunkTokenCount\":40,"
+                + "\"chunkOverlapTokenCount\":6,"
+                + "\"fastPromoteTailTokenCount\":12"
+                + "},"
                 + "\"runtime\":{"
                 + "\"executionMode\":\"QNN_HTP_STRICT\","
                 + "\"qnnBackendType\":\"htp\","
@@ -64,6 +72,11 @@ public class AsrConfigLoaderTest {
         Assert.assertEquals(ExecutionMode.QNN_HTP_STRICT, config.postProcess.runtime.executionMode);
         Assert.assertEquals("balanced", config.postProcess.runtime.htpPerformanceMode);
         Assert.assertFalse(config.postProcess.runtime.enableProfiling);
+        Assert.assertEquals(PostProcessConfig.StrategyConfig.Mode.OVERLAP_CHUNKS, config.postProcess.strategy.mode);
+        Assert.assertEquals(20, config.postProcess.strategy.tailWindowTokenCount);
+        Assert.assertEquals(40, config.postProcess.strategy.chunkTokenCount);
+        Assert.assertEquals(6, config.postProcess.strategy.chunkOverlapTokenCount);
+        Assert.assertEquals(12, config.postProcess.strategy.fastPromoteTailTokenCount);
     }
 
     @Test

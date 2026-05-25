@@ -1,6 +1,7 @@
 package com.navis.bkacs.asr.runtime;
 
 import android.content.Context;
+import android.os.Bundle;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -13,6 +14,8 @@ import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 import com.navis.bkacs.asr.perf.StreamingPerfSnapshot;
 import com.navis.bkacs.asr.perf.StreamingPerfTracker;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
+import com.navis.bkacs.postprocess.api.PostProcessConfig;
+import com.navis.bkacs.runtime.BenchmarkConfigOverrides;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -44,11 +47,20 @@ public class RealtimePerfInstrumentationTest {
         StreamingPerfTracker.clearLatestSnapshot();
 
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Bundle arguments = InstrumentationRegistry.getArguments();
         RecognitionSessionConfig config = AsrConfigLoader.loadFromAssets(
                 appContext,
                 "asr_config.json",
                 new RecognitionSessionConfig()
         );
+        PostProcessConfig postProcessConfig = new PostProcessConfig(
+                config.postProcess.enabled,
+                config.postProcess.windowTokenCount,
+                BenchmarkConfigOverrides.readModelConfig(arguments, config.postProcess.model),
+                config.postProcess.runtime,
+                BenchmarkConfigOverrides.readStrategyConfig(arguments, config.postProcess.strategy)
+        );
+        config = new RecognitionSessionConfig(config.asr, postProcessConfig);
 
         CountDownLatch initialized = new CountDownLatch(1);
         CountDownLatch finalTextReady = new CountDownLatch(1);

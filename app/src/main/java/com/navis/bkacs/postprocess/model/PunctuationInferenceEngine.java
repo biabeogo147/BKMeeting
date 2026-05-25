@@ -30,7 +30,7 @@ public class PunctuationInferenceEngine {
     private final AiHubIoContract aiHubIoContract;
     private final int maxSourceLength;
     private final int maxDecodeLength;
-    private String lastNormalizedInput = "";
+    private String lastCacheKey = "";
     private String lastOutput = "";
 
     public PunctuationInferenceEngine(PostProcessConfig config,
@@ -67,89 +67,157 @@ public class PunctuationInferenceEngine {
 
     public synchronized String process(DecodedTokensResult decodedTokens) {
         String fallback = decodedTokens == null ? "" : decodedTokens.rawText;
-        String normalizedText = normalizeInputText(fallback);
-        if (normalizedText.isEmpty() || sessionBinding == null) {
+        String normalizedFullText = normalizeWhitespace(fallback);
+        if (normalizedFullText.isEmpty() || sessionBinding == null) {
             return fallback;
         }
 
-        if (normalizedText.equals(lastNormalizedInput)) {
+        PostProcessConfig.StrategyConfig strategyConfig =
+                config == null || config.strategy == null
+                        ? PostProcessConfig.StrategyConfig.defaultsForWindow(
+                                config == null ? 24 : config.windowTokenCount
+                        )
+                        : config.strategy;
+        String cacheKey = buildCacheKey(normalizedFullText, strategyConfig);
+
+        if (cacheKey.equals(lastCacheKey)) {
             return lastOutput.isEmpty() ? fallback : lastOutput;
         }
 
         try {
-            long[] inputIds = tokenizer.encode(normalizedText, maxSourceLength);
-            if (inputIds.length == 0) {
-                return fallback;
-            }
-
-            long[] attentionMask = ones(inputIds.length);
-            List<Integer> decoderIds = new ArrayList<>();
-            decoderIds.add(tokenizer.getDecoderStartTokenId());
-
-            for (int step = 0; step < maxDecodeLength; step++) {
-                long[] decoderInputIds = toLongArray(decoderIds);
-                long[] decoderAttentionMask = ones(decoderInputIds.length);
-                PreparedInputs preparedInputs = sessionBinding.buildInputs(
-                        inputIds,
-                        attentionMask,
-                        decoderInputIds,
-                        decoderAttentionMask,
-                        tokenizer.getPadTokenId()
-                );
-                Object logits = sessionRunner.run(preparedInputs.inputs);
-                int nextTokenId = argmaxLogitsAtPosition(logits, preparedInputs.activeDecoderIndex);
-                decoderIds.add(nextTokenId);
-                if (nextTokenId == tokenizer.getEosTokenId()) {
-                    break;
-                }
-            }
-
-            if (decoderIds.size() <= 1) {
-                lastNormalizedInput = normalizedText;
-                lastOutput = fallback;
-                return fallback;
-            }
-            List<Integer> generatedIds = decoderIds.subList(1, decoderIds.size());
-            String result = tokenizer.decode(generatedIds);
-            String finalOutput = result.isEmpty() ? fallback : result;
-            lastNormalizedInput = normalizedText;
+            String finalOutput = processWithStrategy(normalizedFullText, strategyConfig, fallback);
+            lastCacheKey = cacheKey;
             lastOutput = finalOutput;
             return finalOutput;
         } catch (Exception e) {
-            lastNormalizedInput = normalizedText;
+            lastCacheKey = cacheKey;
             lastOutput = fallback;
             return fallback;
         }
     }
 
     String normalizeInputText(String rawText) {
+        String normalized = normalizeWhitespace(rawText);
+        if (normalized.isEmpty()) {
+            return "";
+        }
+        PostProcessConfig.StrategyConfig strategyConfig =
+                config == null || config.strategy == null
+                        ? PostProcessConfig.StrategyConfig.defaultsForWindow(
+                                config == null ? 24 : config.windowTokenCount
+                        )
+                        : config.strategy;
+        switch (strategyConfig.mode) {
+            case TAIL_WINDOW:
+                return PunctuationTextSegmentation.tailWindow(normalized, strategyConfig.tailWindowTokenCount).windowText;
+            case FAST_PROMOTE_THEN_REFINE:
+                return PunctuationTextSegmentation.tailWindow(normalized, strategyConfig.fastPromoteTailTokenCount).windowText;
+            case FULL_TRANSCRIPT:
+            case OVERLAP_CHUNKS:
+            default:
+                return normalized;
+        }
+    }
+
+    private String processWithStrategy(
+            String normalizedFullText,
+            PostProcessConfig.StrategyConfig strategyConfig,
+            String fallback
+    ) throws Exception {
+        switch (strategyConfig.mode) {
+            case TAIL_WINDOW: {
+                PunctuationTextSegmentation.TailWindowPlan plan =
+                        PunctuationTextSegmentation.tailWindow(normalizedFullText, strategyConfig.tailWindowTokenCount);
+                String punctuatedWindow = runSinglePass(plan.windowText, plan.windowText);
+                return punctuatedWindow.isEmpty() ? fallback : plan.mergePromotedWindow(punctuatedWindow);
+            }
+            case OVERLAP_CHUNKS: {
+                List<PunctuationTextSegmentation.ChunkPlan> chunks =
+                        PunctuationTextSegmentation.overlapChunks(
+                                normalizedFullText,
+                                strategyConfig.chunkTokenCount,
+                                strategyConfig.chunkOverlapTokenCount
+                        );
+                List<PunctuationTextSegmentation.ChunkResult> results = new ArrayList<>(chunks.size());
+                for (PunctuationTextSegmentation.ChunkPlan chunk : chunks) {
+                    String punctuatedChunk = runSinglePass(chunk.windowText, chunk.windowText);
+                    results.add(new PunctuationTextSegmentation.ChunkResult(
+                            chunk.windowText,
+                            punctuatedChunk.isEmpty() ? chunk.windowText : punctuatedChunk,
+                            chunk.overlapTokenCount
+                    ));
+                }
+                String merged = PunctuationTextSegmentation.stitchChunkOutputs(results);
+                return merged.isEmpty() ? fallback : merged;
+            }
+            case FAST_PROMOTE_THEN_REFINE: {
+                PunctuationTextSegmentation.TailWindowPlan plan =
+                        PunctuationTextSegmentation.tailWindow(normalizedFullText, strategyConfig.fastPromoteTailTokenCount);
+                String punctuatedWindow = runSinglePass(plan.windowText, plan.windowText);
+                return punctuatedWindow.isEmpty() ? fallback : plan.mergePromotedWindow(punctuatedWindow);
+            }
+            case FULL_TRANSCRIPT:
+            default: {
+                String punctuated = runSinglePass(normalizedFullText, fallback);
+                return punctuated.isEmpty() ? fallback : punctuated;
+            }
+        }
+    }
+
+    private String runSinglePass(String normalizedText, String fallbackText) throws Exception {
+        if (normalizedText == null || normalizedText.isEmpty()) {
+            return fallbackText == null ? "" : fallbackText;
+        }
+
+        long[] inputIds = tokenizer.encode(normalizedText, maxSourceLength);
+        if (inputIds.length == 0) {
+            return fallbackText == null ? "" : fallbackText;
+        }
+
+        long[] attentionMask = ones(inputIds.length);
+        List<Integer> decoderIds = new ArrayList<>();
+        decoderIds.add(tokenizer.getDecoderStartTokenId());
+
+        for (int step = 0; step < maxDecodeLength; step++) {
+            long[] decoderInputIds = toLongArray(decoderIds);
+            long[] decoderAttentionMask = ones(decoderInputIds.length);
+            PreparedInputs preparedInputs = sessionBinding.buildInputs(
+                    inputIds,
+                    attentionMask,
+                    decoderInputIds,
+                    decoderAttentionMask,
+                    tokenizer.getPadTokenId()
+            );
+            Object logits = sessionRunner.run(preparedInputs.inputs);
+            int nextTokenId = argmaxLogitsAtPosition(logits, preparedInputs.activeDecoderIndex);
+            decoderIds.add(nextTokenId);
+            if (nextTokenId == tokenizer.getEosTokenId()) {
+                break;
+            }
+        }
+
+        if (decoderIds.size() <= 1) {
+            return fallbackText == null ? "" : fallbackText;
+        }
+        List<Integer> generatedIds = decoderIds.subList(1, decoderIds.size());
+        String result = tokenizer.decode(generatedIds);
+        return result.isEmpty() ? (fallbackText == null ? "" : fallbackText) : result;
+    }
+
+    private static String normalizeWhitespace(String rawText) {
         if (rawText == null) {
             return "";
         }
-        String trimmed = rawText.trim();
-        if (trimmed.isEmpty()) {
-            return "";
-        }
+        return rawText.trim().replaceAll("\\s+", " ");
+    }
 
-        PostProcessConfig.ModelConfig modelConfig = config == null ? null : config.model;
-        if (modelConfig == null || !modelConfig.isRealtime) {
-            return trimmed;
-        }
-
-        int windowTokenCount = Math.max(1, config.windowTokenCount);
-        String[] tokens = trimmed.split("\\s+");
-        if (tokens.length <= windowTokenCount) {
-            return trimmed;
-        }
-
-        StringBuilder builder = new StringBuilder();
-        for (int i = tokens.length - windowTokenCount; i < tokens.length; i++) {
-            if (builder.length() > 0) {
-                builder.append(' ');
-            }
-            builder.append(tokens[i]);
-        }
-        return builder.toString();
+    private static String buildCacheKey(String normalizedFullText, PostProcessConfig.StrategyConfig strategyConfig) {
+        return strategyConfig.mode.name()
+                + "|tail=" + strategyConfig.tailWindowTokenCount
+                + "|chunk=" + strategyConfig.chunkTokenCount
+                + "|overlap=" + strategyConfig.chunkOverlapTokenCount
+                + "|fast=" + strategyConfig.fastPromoteTailTokenCount
+                + "|text=" + normalizedFullText;
     }
 
     static int argmaxLogitsAtPosition(Object logits, int position) {

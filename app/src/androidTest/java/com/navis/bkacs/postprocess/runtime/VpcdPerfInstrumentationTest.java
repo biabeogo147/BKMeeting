@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.navis.bkacs.asr.model.DecodedTokensResult;
 import com.navis.bkacs.runtime.QnnInstrumentationTestSupport;
 import com.navis.bkacs.runtime.RuntimeConfig;
+import com.navis.bkacs.runtime.BenchmarkConfigOverrides;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 
 import org.json.JSONArray;
@@ -30,16 +31,28 @@ public class VpcdPerfInstrumentationTest {
     @Test
     public void runGoldenSamples_reportsPunctuationOnlyMetrics() throws Exception {
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        android.os.Bundle arguments = InstrumentationRegistry.getArguments();
         List<QnnInstrumentationTestSupport.GoldenSample> samples =
                 QnnInstrumentationTestSupport.readGoldenSamples(GOLDEN_ASSET);
         Assert.assertFalse("expected VPCD golden samples", samples.isEmpty());
 
+        PostProcessConfig.ModelConfig modelConfig = BenchmarkConfigOverrides.readModelConfig(
+                arguments,
+                QnnInstrumentationTestSupport.vpcdQnnModelConfig()
+        );
+        PostProcessConfig.StrategyConfig strategyConfig = BenchmarkConfigOverrides.readStrategyConfig(
+                arguments,
+                PostProcessConfig.StrategyConfig.defaultsForWindow(24)
+        );
         PostProcessConfig config = new PostProcessConfig(
                 true,
                 24,
-                QnnInstrumentationTestSupport.vpcdQnnModelConfig(),
-                new RuntimeConfig()
+                modelConfig,
+                new RuntimeConfig(),
+                strategyConfig
         );
+        String label = BenchmarkConfigOverrides.readLabel(arguments, "VpcdPerfInstrumentationTest");
+        boolean allowQualityDrift = BenchmarkConfigOverrides.allowQualityDrift(arguments);
 
         long sessionStartedAtNs = System.nanoTime();
         PunctuationRuntime runtime = new PunctuationRuntime(appContext, config);
@@ -88,6 +101,13 @@ public class VpcdPerfInstrumentationTest {
 
         JSONObject payload = new JSONObject();
         payload.put("sampleCount", samples.size());
+        payload.put("label", label);
+        payload.put("strategyMode", config.strategy.mode.name());
+        payload.put("tailWindowTokenCount", config.strategy.tailWindowTokenCount);
+        payload.put("chunkTokenCount", config.strategy.chunkTokenCount);
+        payload.put("chunkOverlapTokenCount", config.strategy.chunkOverlapTokenCount);
+        payload.put("fastPromoteTailTokenCount", config.strategy.fastPromoteTailTokenCount);
+        payload.put("modelNamespace", config.model.assetsBundleDir);
         payload.put("sessionInitMs", sessionInitMs);
         payload.put("medianProcessMs", medianProcessMs);
         payload.put("p95ProcessMs", p95ProcessMs);
@@ -105,8 +125,10 @@ public class VpcdPerfInstrumentationTest {
         Assert.assertTrue("medianProcessMs should be > 0", medianProcessMs > 0L);
         Assert.assertTrue("p95ProcessMs should be >= medianProcessMs", p95ProcessMs >= medianProcessMs);
         Assert.assertTrue("expected punctuation output to differ from raw text for at least one sample", outputChangedCount > 0);
-        Assert.assertTrue("expected at least one exact golden match", exactMatchCount > 0);
-        Assert.assertTrue("expected canonical sample to match golden output", canonicalExactMatch);
+        if (!allowQualityDrift) {
+            Assert.assertTrue("expected at least one exact golden match", exactMatchCount > 0);
+            Assert.assertTrue("expected canonical sample to match golden output", canonicalExactMatch);
+        }
     }
 
     private static int resolveCanonicalIndex(List<QnnInstrumentationTestSupport.GoldenSample> samples) {

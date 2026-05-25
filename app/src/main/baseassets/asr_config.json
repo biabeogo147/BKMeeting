@@ -24,6 +24,13 @@
   },
   "postProcess": {
     "enabled": true,
-    "windowTokenCount": 24
+    "windowTokenCount": 24,
+    "strategy": {
+      "mode": "FULL_TRANSCRIPT",
+      "tailWindowTokenCount": 12,
+      "chunkTokenCount": 12,
+      "chunkOverlapTokenCount": 4,
+      "fastPromoteTailTokenCount": 12
+    }
   }
 }

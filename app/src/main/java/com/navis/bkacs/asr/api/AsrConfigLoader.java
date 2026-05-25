@@ -81,11 +81,25 @@ public final class AsrConfigLoader {
                 if (postRuntimeNode != null) {
                     postRuntime = readRuntimeConfig(postRuntimeNode, postProcess.runtime);
                 }
+                com.navis.bkacs.postprocess.api.PostProcessConfig.StrategyConfig postStrategy = postProcess.strategy;
+                JSONObject strategyNode = postNode.optJSONObject("strategy");
+                if (strategyNode != null) {
+                    postStrategy = new com.navis.bkacs.postprocess.api.PostProcessConfig.StrategyConfig(
+                            com.navis.bkacs.postprocess.api.PostProcessConfig.StrategyConfig.Mode.fromName(
+                                    strategyNode.optString("mode", postProcess.strategy.mode.name())
+                            ),
+                            strategyNode.optInt("tailWindowTokenCount", postProcess.strategy.tailWindowTokenCount),
+                            strategyNode.optInt("chunkTokenCount", postProcess.strategy.chunkTokenCount),
+                            strategyNode.optInt("chunkOverlapTokenCount", postProcess.strategy.chunkOverlapTokenCount),
+                            strategyNode.optInt("fastPromoteTailTokenCount", postProcess.strategy.fastPromoteTailTokenCount)
+                    );
+                }
                 postProcess = new com.navis.bkacs.postprocess.api.PostProcessConfig(
                         postNode.optBoolean("enabled", postProcess.enabled),
                         postNode.optInt("windowTokenCount", postProcess.windowTokenCount),
                         postProcess.model,
-                        postRuntime
+                        postRuntime,
+                        postStrategy
                 );
             }
 

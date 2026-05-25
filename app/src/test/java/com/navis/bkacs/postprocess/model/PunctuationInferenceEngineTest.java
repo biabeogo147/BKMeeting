@@ -12,6 +12,7 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import java.lang.reflect.Constructor;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,12 +32,77 @@ public class PunctuationInferenceEngineTest {
                                 "bundle_manifest.json",
                                 "models/punctuation/vpcd/vpcd_balanced",
                                 true
-                        ))
+                ))
         );
 
         String result = engine.normalizeInputText("mot hai ba bon nam");
 
-        Assert.assertEquals("ba bon nam", result);
+        Assert.assertEquals("mot hai ba bon nam", result);
+    }
+
+    @Test
+    public void process_tailWindowPromotesOnlyTailButReturnsFullTranscript() throws Exception {
+        TailAwareTokenizer tokenizer = new TailAwareTokenizer();
+        PunctuationInferenceEngine engine = createEngine(
+                new PostProcessConfig(
+                        true,
+                        3,
+                        new PostProcessConfig.ModelConfig(),
+                        new com.navis.bkacs.runtime.RuntimeConfig(),
+                        new PostProcessConfig.StrategyConfig(
+                                PostProcessConfig.StrategyConfig.Mode.TAIL_WINDOW,
+                                3,
+                                48,
+                                8,
+                                16
+                        )
+                ),
+                tokenizer,
+                fixedShapeInputInfo(),
+                AiHubIoContract.none(),
+                inputs -> twoStepLogits(inputs)
+        );
+
+        String result = engine.process(new DecodedTokensResult(Collections.emptyList(), "mot hai ba bon nam", Collections.emptyList()));
+
+        Assert.assertEquals("mot hai ba, bon nam.", result);
+        Assert.assertEquals(List.of("ba bon nam"), tokenizer.encodedTexts);
+    }
+
+    @Test
+    public void process_overlapChunksStitchesOutputsWithoutRepeatingOverlap() throws Exception {
+        ChunkAwareTokenizer tokenizer = new ChunkAwareTokenizer();
+        PunctuationInferenceEngine engine = createEngine(
+                new PostProcessConfig(
+                        true,
+                        24,
+                        new PostProcessConfig.ModelConfig(),
+                        new com.navis.bkacs.runtime.RuntimeConfig(),
+                        new PostProcessConfig.StrategyConfig(
+                                PostProcessConfig.StrategyConfig.Mode.OVERLAP_CHUNKS,
+                                24,
+                                4,
+                                1,
+                                16
+                        )
+                ),
+                tokenizer,
+                fixedShapeInputInfo(),
+                AiHubIoContract.none(),
+                inputs -> twoStepLogits(inputs)
+        );
+
+        String result = engine.process(new DecodedTokensResult(
+                Collections.emptyList(),
+                "mot hai ba bon nam sau bay tam chin",
+                Collections.emptyList()
+        ));
+
+        Assert.assertEquals("mot hai, ba bon. nam, sau bay. tam chin.", result);
+        Assert.assertEquals(
+                List.of("mot hai ba bon", "bon nam sau bay", "bay tam chin"),
+                tokenizer.encodedTexts
+        );
     }
 
     @Test
@@ -242,6 +308,38 @@ public class PunctuationInferenceEngineTest {
         return map;
     }
 
+    private static Map<String, NodeInfo> fixedShapeInputInfo() throws Exception {
+        Map<String, NodeInfo> fixedShapeInputInfo = new LinkedHashMap<>();
+        fixedShapeInputInfo.put("input_ids", new NodeInfo("input_ids", createTensorInfo(new long[]{1, 4}, 8)));
+        fixedShapeInputInfo.put("attention_mask", new NodeInfo("attention_mask", createTensorInfo(new long[]{1, 4}, 8)));
+        fixedShapeInputInfo.put("decoder_input_ids", new NodeInfo("decoder_input_ids", createTensorInfo(new long[]{1, 3}, 8)));
+        fixedShapeInputInfo.put("decoder_attention_mask", new NodeInfo("decoder_attention_mask", createTensorInfo(new long[]{1, 3}, 8)));
+        return fixedShapeInputInfo;
+    }
+
+    private static Object twoStepLogits(Map<String, Object> inputs) {
+        long[] decoderInputIds = extractDecoderInputIds(inputs.get("decoder_input_ids"));
+        if (decoderInputIds[1] == 0L) {
+            return logitsWithTokenAtPosition(0, 7);
+        }
+        return logitsWithTokenAtPosition(1, 2);
+    }
+
+    private static long[] extractDecoderInputIds(Object tensor) {
+        if (tensor instanceof long[][]) {
+            return ((long[][]) tensor)[0];
+        }
+        if (tensor instanceof int[][]) {
+            int[] ints = ((int[][]) tensor)[0];
+            long[] values = new long[ints.length];
+            for (int index = 0; index < ints.length; index++) {
+                values[index] = ints[index];
+            }
+            return values;
+        }
+        throw new IllegalArgumentException("Unsupported tensor type: " + tensor);
+    }
+
     private static final class FixedInputInfoRunner implements PunctuationInferenceEngine.SessionRunner {
         private final Map<String, NodeInfo> inputInfo;
         private final RunDelegate delegate;
@@ -311,6 +409,87 @@ public class PunctuationInferenceEngineTest {
         public String decode(List<Integer> tokenIds) {
             lastDecodedIds = List.copyOf(tokenIds);
             return tokenIds.equals(List.of(7, 2)) ? "punctuated" : "";
+        }
+
+        @Override
+        public int getPadTokenId() {
+            return 0;
+        }
+
+        @Override
+        public int getEosTokenId() {
+            return 2;
+        }
+
+        @Override
+        public int getDecoderStartTokenId() {
+            return 9;
+        }
+
+        @Override
+        public int getMaxSourceLength() {
+            return 32;
+        }
+    }
+
+    private static final class TailAwareTokenizer implements PunctuationTokenizer {
+        private final List<String> encodedTexts = new ArrayList<>();
+
+        @Override
+        public long[] encode(String text, int maxLength) {
+            encodedTexts.add(text);
+            return new long[]{11L, 12L};
+        }
+
+        @Override
+        public String decode(List<Integer> tokenIds) {
+            return "ba, bon nam.";
+        }
+
+        @Override
+        public int getPadTokenId() {
+            return 0;
+        }
+
+        @Override
+        public int getEosTokenId() {
+            return 2;
+        }
+
+        @Override
+        public int getDecoderStartTokenId() {
+            return 9;
+        }
+
+        @Override
+        public int getMaxSourceLength() {
+            return 32;
+        }
+    }
+
+    private static final class ChunkAwareTokenizer implements PunctuationTokenizer {
+        private final List<String> encodedTexts = new ArrayList<>();
+        private String lastEncodedText = "";
+
+        @Override
+        public long[] encode(String text, int maxLength) {
+            encodedTexts.add(text);
+            lastEncodedText = text;
+            return new long[]{11L, 12L};
+        }
+
+        @Override
+        public String decode(List<Integer> tokenIds) {
+            if ("mot hai ba bon".equals(lastEncodedText)) {
+                return "mot hai, ba bon.";
+            }
+            if ("bon nam sau bay".equals(lastEncodedText)) {
+                return "bon nam, sau bay.";
+            }
+            if ("bay tam chin".equals(lastEncodedText)) {
+                return "bay tam chin.";
+            }
+            return "";
         }
 
         @Override

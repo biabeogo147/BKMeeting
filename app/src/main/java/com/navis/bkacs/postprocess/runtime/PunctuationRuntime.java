@@ -42,7 +42,8 @@ public class PunctuationRuntime {
                 current.enabled,
                 current.windowTokenCount,
                 modelConfig == null ? current.model : modelConfig,
-                current.runtime
+                current.runtime,
+                current.strategy
         );
         updateConfig(next);
     }

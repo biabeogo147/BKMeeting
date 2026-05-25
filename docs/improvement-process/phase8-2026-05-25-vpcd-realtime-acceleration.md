@@ -131,3 +131,159 @@ The next local-only work is now more focused:
 Current lane status is tracked in:
 
 - [phase8-vpcd-lane-matrix.md](/D:/DS-AI/BKMeeting-Research/BKMeeting/docs/qnn/phase8-vpcd-lane-matrix.md)
+
+## Task 4 local runtime scouting
+
+Task 4 now has its first real local evidence on the Android emulator.
+
+### What was added
+
+- explicit runtime strategy plumbing was added to [PostProcessConfig.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/api/PostProcessConfig.java)
+- deterministic segmentation/stitch helpers were added in [PunctuationTextSegmentation.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationTextSegmentation.java)
+- strategy-aware punctuation execution was added in [PunctuationInferenceEngine.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngine.java)
+- runtime strategy parsing was added to [AsrConfigLoader.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/asr/api/AsrConfigLoader.java)
+- the base asset config now freezes an explicit `postProcess.strategy` block in [asr_config.json](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/baseassets/asr_config.json)
+- Android instrumentation override plumbing was added in [BenchmarkConfigOverrides.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java)
+
+### Important harness fix
+
+The first runtime-scout run exposed a harness bug rather than a model result:
+
+- `vpcd.strategy.mode` override was applied correctly
+- numeric overrides such as `vpcd.strategy.tail` and `vpcd.strategy.chunk` were silently ignored because instrumentation arguments arrived as strings
+
+That was fixed in [BenchmarkConfigOverrides.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java), and the emulator benchmark pair had to be rebuilt and reinstalled cleanly afterward.
+
+### Verified local runtime lanes on the current Android control bundle
+
+All numbers below were measured against:
+
+- model namespace `models/punctuation/vpcd/qnn_fixed_1024x128`
+- Android punctuation-only harness [VpcdPerfInstrumentationTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdPerfInstrumentationTest.java)
+
+#### `VPCD-R0-full-transcript`
+
+- `sessionInitMs = 3933`
+- `medianProcessMs = 178464`
+- `exactMatchCount = 2 / 2`
+- `canonicalExactMatch = true`
+
+#### `VPCD-R1-tail-window (tail = 12)`
+
+- `sessionInitMs = 5726`
+- `medianProcessMs = 74660`
+- `exactMatchCount = 1 / 2`
+- `canonicalExactMatch = false`
+
+Interpretation:
+
+- median punctuation latency improved by about `58.16%` vs `R0`
+- but the canonical sample no longer matched the golden output exactly
+- this makes `R1-tail12` a strong latency frontrunner, but only at `YELLOW` quality today
+
+#### `VPCD-R1-tail-window (tail = 8)`
+
+- `sessionInitMs = 3846`
+- `medianProcessMs = 152875`
+- `exactMatchCount = 0 / 2`
+- `canonicalExactMatch = false`
+
+Interpretation:
+
+- smaller is not automatically faster here
+- shrinking the tail too aggressively hurt both quality and latency
+
+#### `VPCD-R1-tail-window (tail = 16)`
+
+- `sessionInitMs = 3686`
+- `medianProcessMs = 199704`
+- `exactMatchCount = 1 / 2`
+- `canonicalExactMatch = false`
+
+Interpretation:
+
+- a larger tail also regressed latency
+- on the current control bundle, `tail = 12` is the best `TAIL_WINDOW` point explored so far
+
+#### `VPCD-R2-overlap-chunking (chunk = 12, overlap = 4)`
+
+- instrumentation launch succeeded
+- the app stayed alive for several minutes
+- the emulator eventually reported `Crash of app com.navis.bkacs running instrumentation`
+- no usable `VPCD_PERF` payload was emitted before termination
+
+Interpretation:
+
+- `OVERLAP_CHUNKS` is currently unstable or unbounded enough on the emulator that it should not be promoted further without another debugging pass
+
+### What we learned from Task 4 so far
+
+1. The runtime strategy framework itself now exists and is test-covered.
+2. `TAIL_WINDOW` is the first runtime lane that clearly moves the latency needle on Android.
+3. The best local point explored so far is `tail = 12`.
+4. That point is still `YELLOW`, not `GREEN`, because canonical exact match is lost.
+5. `OVERLAP_CHUNKS` is not ready for promotion on the current implementation.
+
+### App-level limitation still open
+
+`RealtimePerfInstrumentationTest` is not yet a trustworthy app-level comparator for long punctuation runs on this emulator session:
+
+- the target app process is repeatedly frozen by the emulator/system
+- long full-flow runs eventually end in an instrumentation-level `Process crashed` report without a useful in-app failure stack
+
+That means the current reliable local evidence is:
+
+- punctuation-only Android runtime scouting
+- not yet final end-to-end app latency comparison for the new runtime lanes
+
+### Current decision before any NPU session
+
+- keep `VPCD-R0-full-transcript` as the safe baseline
+- keep `VPCD-R1-tail-window (tail = 12)` as the current runtime challenger
+- do **not** promote `TAIL_WINDOW=12` into the default shipping config yet
+- do **not** reopen cloud-device work until the remaining pre-NPU steps are frozen:
+  - either get a trustworthy app-level local comparator
+  - or rebuild/stage the selected artifact pair and carry this runtime challenger explicitly as a diagnostic lane
+
+### App-level emulator smoke comparison
+
+After freezing the explicit strategy block in [asr_config.json](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/baseassets/asr_config.json), the same emulator smoke harness was run twice:
+
+- once with the safe baseline `FULL_TRANSCRIPT`
+- once with a temporary `TAIL_WINDOW` override (`tail = 12`), then reverted in-repo back to `FULL_TRANSCRIPT`
+
+#### Safe baseline `FULL_TRANSCRIPT`
+
+From [CpuCompatLaneSmokeTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java) with the explicit safe config:
+
+- `rawFinalVisibleMs = 2477`
+- `punctuationPromotionMs = 23035`
+- `finalTotalMs = 23896`
+
+#### Runtime challenger `TAIL_WINDOW = 12`
+
+From the same smoke harness after temporarily switching the asset config:
+
+- `rawFinalVisibleMs = 2547`
+- `punctuationPromotionMs = 1625`
+- `finalTotalMs = 2638`
+
+#### App-level interpretation
+
+This was the first trustworthy end-to-end app signal for the runtime lane:
+
+- `punctuationPromotionMs` improved by about `92.95%`
+- `finalTotalMs` improved by about `88.96%`
+- `rawFinalVisibleMs` stayed in the same range, so the win came almost entirely from punctuation cost collapse rather than ASR speedup
+
+That makes `TAIL_WINDOW = 12` the first runtime lane that clearly satisfies the latency intent of Phase 8 on the emulator.
+
+However, it is still not a safe default yet because the punctuation-only golden gate already showed:
+
+- `canonicalExactMatch = false`
+- only `1 / 2` exact matches on the local Android punctuation-only harness
+
+So the current status is:
+
+- `R0 full transcript`: safe baseline
+- `R1 tail12`: very strong latency challenger, but still a `YELLOW` quality trade-off lane

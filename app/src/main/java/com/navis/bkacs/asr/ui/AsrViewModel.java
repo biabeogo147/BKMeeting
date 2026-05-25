@@ -187,7 +187,8 @@ public class AsrViewModel extends AndroidViewModel {
                 baseConfig.postProcess.enabled,
                 baseConfig.postProcess.windowTokenCount,
                 postModelConfig,
-                defaultLaneDecision.runtimeConfig
+                defaultLaneDecision.runtimeConfig,
+                baseConfig.postProcess.strategy
         );
 
         return new RecognitionSessionConfig(
