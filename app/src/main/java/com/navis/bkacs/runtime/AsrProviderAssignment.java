@@ -44,28 +44,31 @@ public final class AsrProviderAssignment {
     ) {
         RuntimeConfig config = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
         ExecutionMode mode = config.executionMode;
-        boolean qnnCapable = ModelBundleQnnCapability.isZipformerEncoderQnnCandidate(manifest);
-        if (!qnnCapable || mode == ExecutionMode.CPU_ONLY) {
+        RuntimeProvider encoderProvider = providerForComponent(mode, ModelBundleQnnCapability.isZipformerEncoderQnnCandidate(manifest));
+        RuntimeProvider decoderProvider = providerForComponent(mode, ModelBundleQnnCapability.isZipformerDecoderQnnCandidate(manifest));
+        RuntimeProvider joinerProvider = providerForComponent(mode, ModelBundleQnnCapability.isZipformerJoinerQnnCandidate(manifest));
+        boolean anyQnnCapable = encoderProvider.isQnn() || decoderProvider.isQnn() || joinerProvider.isQnn();
+        if (!anyQnnCapable || mode == ExecutionMode.CPU_ONLY) {
             return cpuOnly(mode, modelName);
-        }
-        if (mode == ExecutionMode.QNN_CPU_TEST) {
-            return new AsrProviderAssignment(
-                    mode,
-                    modelName,
-                    RuntimeProvider.QNN_CPU,
-                    RuntimeProvider.CPU,
-                    RuntimeProvider.CPU,
-                    false
-            );
         }
         return new AsrProviderAssignment(
                 mode,
                 modelName,
-                RuntimeProvider.QNN_HTP,
-                RuntimeProvider.CPU,
-                RuntimeProvider.CPU,
+                encoderProvider,
+                decoderProvider,
+                joinerProvider,
                 mode == ExecutionMode.QNN_HTP_STRICT
         );
+    }
+
+    private static RuntimeProvider providerForComponent(ExecutionMode mode, boolean qnnCapable) {
+        if (!qnnCapable || mode == null || mode == ExecutionMode.CPU_ONLY) {
+            return RuntimeProvider.CPU;
+        }
+        if (mode == ExecutionMode.QNN_CPU_TEST) {
+            return RuntimeProvider.QNN_CPU;
+        }
+        return RuntimeProvider.QNN_HTP;
     }
 
     public boolean requestsQnn() {

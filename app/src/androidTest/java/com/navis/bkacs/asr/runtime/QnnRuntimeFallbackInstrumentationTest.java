@@ -45,7 +45,10 @@ public class QnnRuntimeFallbackInstrumentationTest {
                 modelConfig,
                 QnnInstrumentationTestSupport.autoQnnRuntime()
         );
-        QnnInstrumentationTestSupport.assertAutoAsrDiagnostics(sessionManager.getDiagnostics());
+        QnnInstrumentationTestSupport.assertAutoAsrDiagnostics(
+                sessionManager.getDiagnostics(),
+                resolvedPaths.bundleManifest
+        );
 
         StreamingInferenceEngine inferenceEngine = new StreamingInferenceEngine(
                 inferenceConfig,

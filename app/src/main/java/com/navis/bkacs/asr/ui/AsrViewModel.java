@@ -25,12 +25,14 @@ import com.navis.bkacs.runtime.RuntimeEnvironmentDetector;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 public class AsrViewModel extends AndroidViewModel {
     private static final String SAMPLE_ASSET_PATH = "speech/sample-1.mp3";
 
     private final SpeechRecognizerEngine engine;
     private final ExecutorService engineExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService eventExecutor = Executors.newSingleThreadExecutor();
     private final Object stateLock = new Object();
     private final MutableLiveData<AsrUiState> uiState = new MutableLiveData<>(new AsrUiState());
     private final MutableLiveData<AsrUiEffect> uiEffect = new MutableLiveData<>();
@@ -48,7 +50,13 @@ public class AsrViewModel extends AndroidViewModel {
     public AsrViewModel(@NonNull Application application) {
         super(application);
         this.engine = AsrEngineFactory.create(application);
-        this.engine.setListener(this::reduce);
+        this.engine.setListener(event -> {
+            try {
+                eventExecutor.execute(() -> reduce(event));
+            } catch (RejectedExecutionException ignored) {
+                // Ignore late events emitted while the ViewModel is shutting down.
+            }
+        });
         this.baseConfig = AsrConfigLoader.loadFromAssets(application, "asr_config.json", new RecognitionSessionConfig());
         this.runtimeTargetProfile = new RuntimeEnvironmentDetector().detect();
         this.defaultLaneDecision = DefaultLaneSelector.select(runtimeTargetProfile);
@@ -139,6 +147,7 @@ public class AsrViewModel extends AndroidViewModel {
     protected void onCleared() {
         engine.release();
         engineExecutor.shutdownNow();
+        eventExecutor.shutdownNow();
         super.onCleared();
     }
 

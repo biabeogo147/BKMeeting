@@ -36,7 +36,7 @@ final class ModelBundleQnnCapability {
         if (manifest == null) {
             return false;
         }
-        if (isAiHubComponentTargetRuntime(manifest, "encoder")) {
+        if (isZipformerComponentQnnCandidate(manifest, "encoder")) {
             return true;
         }
         return "zipformer".equals(manifest.project)
@@ -44,8 +44,20 @@ final class ModelBundleQnnCapability {
                 && isQuantizedFixedShape(manifest);
     }
 
+    static boolean isZipformerDecoderQnnCandidate(ModelBundleManifest manifest) {
+        return isZipformerComponentQnnCandidate(manifest, "decoder");
+    }
+
+    static boolean isZipformerJoinerQnnCandidate(ModelBundleManifest manifest) {
+        return isZipformerComponentQnnCandidate(manifest, "joiner");
+    }
+
     static boolean isVpcdModelQnnCandidate(ModelBundleManifest manifest) {
         return isFixedShapeVpcdQnnCandidate(manifest) || isAiHubComponentTargetRuntime(manifest, "model");
+    }
+
+    private static boolean isZipformerComponentQnnCandidate(ModelBundleManifest manifest, String componentKey) {
+        return isAiHubComponentTargetRuntime(manifest, componentKey);
     }
 
     private static boolean isAiHubComponentTargetRuntime(ModelBundleManifest manifest, String componentKey) {

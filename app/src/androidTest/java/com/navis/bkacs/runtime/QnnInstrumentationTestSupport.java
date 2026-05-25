@@ -3,10 +3,13 @@ package com.navis.bkacs.runtime;
 import android.content.Context;
 import android.content.res.AssetManager;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.navis.bkacs.asr.api.AsrConfig;
+import com.navis.bkacs.modelbundle.ModelBundleManifest;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 
 import org.json.JSONObject;
@@ -39,6 +42,15 @@ public final class QnnInstrumentationTestSupport {
 
     public static Context appContext() {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
+    }
+
+    public static void prepareDeviceForForegroundLaunch() {
+        executeShellCommand("input keyevent 3");
+        SystemClock.sleep(250L);
+        executeShellCommand("input keyevent 82");
+        SystemClock.sleep(250L);
+        executeShellCommand("cmd statusbar collapse");
+        SystemClock.sleep(250L);
     }
 
     public static boolean requireQnnHtp() {
@@ -115,7 +127,7 @@ public final class QnnInstrumentationTestSupport {
         );
     }
 
-    public static void assertAutoAsrDiagnostics(RuntimeDiagnostics diagnostics) {
+    public static void assertAutoAsrDiagnostics(RuntimeDiagnostics diagnostics, ModelBundleManifest manifest) {
         Assert.assertNotNull(diagnostics);
         Assert.assertEquals(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, diagnostics.requestedMode);
         if (diagnostics.selectedMode == ExecutionMode.CPU_ONLY) {
@@ -131,9 +143,7 @@ public final class QnnInstrumentationTestSupport {
                 allowAutoQnnSuccess()
         );
         Assert.assertEquals(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, diagnostics.selectedMode);
-        Assert.assertEquals(RuntimeProvider.QNN_HTP, diagnostics.encoderProvider);
-        Assert.assertEquals(RuntimeProvider.CPU, diagnostics.decoderProvider);
-        Assert.assertEquals(RuntimeProvider.CPU, diagnostics.joinerProvider);
+        assertAsrProvidersMatchManifest(diagnostics, manifest, RuntimeProvider.QNN_HTP);
         Assert.assertTrue("unexpected fallback reason for QNN success: " + diagnostics.fallbackReason,
                 diagnostics.fallbackReason.isEmpty());
     }
@@ -158,15 +168,40 @@ public final class QnnInstrumentationTestSupport {
                 diagnostics.fallbackReason.isEmpty());
     }
 
-    public static void assertStrictAsrDiagnostics(RuntimeDiagnostics diagnostics) {
+    public static void assertStrictAsrDiagnostics(RuntimeDiagnostics diagnostics, ModelBundleManifest manifest) {
         Assert.assertNotNull(diagnostics);
         Assert.assertEquals(ExecutionMode.QNN_HTP_STRICT, diagnostics.requestedMode);
         Assert.assertEquals(ExecutionMode.QNN_HTP_STRICT, diagnostics.selectedMode);
-        Assert.assertEquals(RuntimeProvider.QNN_HTP, diagnostics.encoderProvider);
-        Assert.assertEquals(RuntimeProvider.CPU, diagnostics.decoderProvider);
-        Assert.assertEquals(RuntimeProvider.CPU, diagnostics.joinerProvider);
+        assertAsrProvidersMatchManifest(diagnostics, manifest, RuntimeProvider.QNN_HTP);
         Assert.assertTrue("strict test should not report AUTO fallback: " + diagnostics.fallbackReason,
                 diagnostics.fallbackReason.isEmpty());
+    }
+
+    private static void assertAsrProvidersMatchManifest(
+            RuntimeDiagnostics diagnostics,
+            ModelBundleManifest manifest,
+            RuntimeProvider qnnProvider
+    ) {
+        Assert.assertEquals(expectedAsrProvider(manifest, "encoder", qnnProvider), diagnostics.encoderProvider);
+        Assert.assertEquals(expectedAsrProvider(manifest, "decoder", qnnProvider), diagnostics.decoderProvider);
+        Assert.assertEquals(expectedAsrProvider(manifest, "joiner", qnnProvider), diagnostics.joinerProvider);
+    }
+
+    private static RuntimeProvider expectedAsrProvider(
+            ModelBundleManifest manifest,
+            String component,
+            RuntimeProvider qnnProvider
+    ) {
+        if ("encoder".equals(component) && ModelBundleQnnCapability.isZipformerEncoderQnnCandidate(manifest)) {
+            return qnnProvider;
+        }
+        if ("decoder".equals(component) && ModelBundleQnnCapability.isZipformerDecoderQnnCandidate(manifest)) {
+            return qnnProvider;
+        }
+        if ("joiner".equals(component) && ModelBundleQnnCapability.isZipformerJoinerQnnCandidate(manifest)) {
+            return qnnProvider;
+        }
+        return RuntimeProvider.CPU;
     }
 
     public static void assertStrictPunctuationDiagnostics(RuntimeDiagnostics diagnostics) {
@@ -252,6 +287,25 @@ public final class QnnInstrumentationTestSupport {
             return Math.max(0, Integer.parseInt(raw.trim()));
         } catch (NumberFormatException ignored) {
             return defaultValue;
+        }
+    }
+
+    private static void executeShellCommand(String command) {
+        ParcelFileDescriptor descriptor = null;
+        try {
+            descriptor = InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .executeShellCommand(command);
+        } catch (Exception ignored) {
+            // Best-effort foreground prep for cloud devices; instrumentation still runs without it.
+        } finally {
+            if (descriptor != null) {
+                try {
+                    descriptor.close();
+                } catch (Exception ignored) {
+                    // no-op
+                }
+            }
         }
     }
 

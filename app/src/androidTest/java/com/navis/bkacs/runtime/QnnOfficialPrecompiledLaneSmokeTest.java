@@ -37,6 +37,7 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
                 QnnInstrumentationTestSupport.requireQnnHtp()
         );
 
+        QnnInstrumentationTestSupport.prepareDeviceForForegroundLaunch();
         scenario = ActivityScenario.launch(MainActivity.class);
 
         waitUntil("engine initialization", activity ->

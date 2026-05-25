@@ -51,7 +51,10 @@ public class QnnHtpStrictDeviceTest {
                 modelConfig,
                 QnnInstrumentationTestSupport.strictQnnRuntime()
         );
-        QnnInstrumentationTestSupport.assertStrictAsrDiagnostics(sessionManager.getDiagnostics());
+        QnnInstrumentationTestSupport.assertStrictAsrDiagnostics(
+                sessionManager.getDiagnostics(),
+                resolvedPaths.bundleManifest
+        );
 
         StreamingInferenceEngine inferenceEngine = new StreamingInferenceEngine(
                 inferenceConfig,
