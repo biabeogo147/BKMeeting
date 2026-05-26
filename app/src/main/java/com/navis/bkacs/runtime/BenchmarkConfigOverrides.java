@@ -8,6 +8,23 @@ public final class BenchmarkConfigOverrides {
     private BenchmarkConfigOverrides() {
     }
 
+    public static boolean hasPostProcessOverrides(Bundle arguments) {
+        if (arguments == null) {
+            return false;
+        }
+        return arguments.containsKey("vpcd.model.name")
+                || arguments.containsKey("vpcd.model.displayName")
+                || arguments.containsKey("vpcd.model.namespace")
+                || arguments.containsKey("vpcd.model.localSubdir")
+                || arguments.containsKey("vpcd.model.manifest")
+                || arguments.containsKey("vpcd.model.isRealtime")
+                || arguments.containsKey("vpcd.strategy.mode")
+                || arguments.containsKey("vpcd.strategy.tail")
+                || arguments.containsKey("vpcd.strategy.chunk")
+                || arguments.containsKey("vpcd.strategy.overlap")
+                || arguments.containsKey("vpcd.strategy.fast");
+    }
+
     public static PostProcessConfig.StrategyConfig readStrategyConfig(Bundle arguments, PostProcessConfig.StrategyConfig fallback) {
         PostProcessConfig.StrategyConfig base = fallback == null
                 ? new PostProcessConfig.StrategyConfig()
@@ -45,6 +62,10 @@ public final class BenchmarkConfigOverrides {
                 localSubdir,
                 isRealtime
         );
+    }
+
+    public static String readDisplayName(Bundle arguments, String fallback) {
+        return readString(arguments, "vpcd.model.displayName", fallback);
     }
 
     public static String readLabel(Bundle arguments, String fallback) {

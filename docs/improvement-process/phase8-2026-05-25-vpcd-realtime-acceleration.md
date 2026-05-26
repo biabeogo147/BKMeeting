@@ -287,3 +287,193 @@ So the current status is:
 
 - `R0 full transcript`: safe baseline
 - `R1 tail12`: very strong latency challenger, but still a `YELLOW` quality trade-off lane
+
+## Task 6 pre-NPU artifact recovery
+
+The biggest remaining local risk before the next cloud session was no longer model quality. It was artifact truthfulness:
+
+- the first `A4` rebuild path had accidentally reused the `1024 x 128` control calibration shape
+- the first AI Hub compile recovery attempt died in the local console while waiting for status because the Python client tried to print Unicode progress symbols to a `cp1252` terminal
+- the retained deployment tooling still assumed the default VPCD control bundle instead of an explicit Phase 8 candidate bundle
+
+Those three issues are now resolved for the primary lane.
+
+### What was recovered
+
+1. `A4` was rebuilt again from the real `384 x 64` manifest and re-measured honestly:
+   - [override manifest](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/manifests/vpcd-a4-384x64-l1.bundle_manifest.json)
+   - [quantize report](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/quantize-a4-correct/wint8_aint16_min_max_local_quality_parity/quantize_report.json)
+   - [golden report](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-golden.json)
+   - [latency report](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-latency.json)
+2. The AI Hub compile job was recovered instead of resubmitted blindly:
+   - compile job `jp8w9nxop`
+   - target model `mnjd5v7xn`
+   - [compile record](/D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet/compile-run-phase8-a4-384x64-l1.json)
+3. A real live inference record now exists on the same target family:
+   - inference job `j5wmvklmg`
+   - [live record](/D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet/live-run-phase8-a4-384x64-l1.json)
+4. The retained deployment tooling was hardened so a Phase 8 VPCD lane can package from an explicit source bundle manifest instead of silently falling back to the control bundle:
+   - [deployment.py](/D:/DS-AI/BKMeeting-Research/python-model-test/src/aihub/deployment.py)
+   - regression coverage in [test_aihub_deployment.py](/D:/DS-AI/BKMeeting-Research/python-model-test/test/test_aihub_deployment.py)
+5. The primary pre-NPU bundle is now fully materialized:
+   - [deployment package](/D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/deploy/vpcd/phase8-a4-384x64-l1/deployment_manifest.json)
+   - [Android-ready bundle](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/android-bundles/vpcd-a4-384x64-l1/bundle_manifest.json)
+   - [compiled metadata](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-compiled-metadata.json)
+
+### Verified numbers for the recovered primary lane
+
+From the rebuilt host-side `A4` reports:
+
+- `exact_match_rate = 1.0`
+- `normalized_cer = 0.0`
+- `session_init_ms = 33563.035`
+- `median_process_ms = 55615.38`
+- `p95_process_ms = 81271.183`
+
+From the recovered compiled bundle metadata:
+
+- downloaded AI Hub deployment zip `= 633,439,312 bytes`
+- Android-ready bundle total `= 766,969,471 bytes`
+- external data `model.bin = 755,929,088 bytes`
+- fixed input contract remained correct:
+  - `input_ids = [1, 384]`
+  - `decoder_input_ids = [1, 64]`
+
+### What this means now
+
+1. `A4` is no longer just a host-side candidate. It is the first Phase 8 VPCD lane with the full pre-NPU chain frozen locally:
+   - prepared artifact
+   - compile record
+   - live record
+   - deployment package
+   - Android-ready bundle
+2. `A1` is still only a challenger. Its export path reaches deep into the AIMET packaging flow, but the container is still killed before a clean QDQ reference / handoff can be frozen.
+3. That means the next local work should stay focused on runtime-strategy selection on top of `A4`, not on reopening the wider artifact matrix.
+
+## Task 5 unified app-level A4 smoke
+
+The next useful local step was to stop comparing `A4` with a mix of direct engine tests and temporary asset swaps. A clean app-level path was added so `MainActivity` can accept punctuation benchmark overrides through `Intent` extras, then reconfigure the existing `AsrViewModel` before the user-like smoke flow runs.
+
+### What changed
+
+- moved [BenchmarkConfigOverrides.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java) into the main source set so both app code and instrumentation can share the same override parser
+- added `applyBenchmarkOverrides(...)` to [AsrViewModel.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/asr/ui/AsrViewModel.java) so benchmark model + strategy overrides can reconfigure the active session cleanly
+- called that override hook from [MainActivity.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/MainActivity.java) right after the selectors are wired
+- updated [CpuCompatLaneSmokeTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java) so it launches `MainActivity` with the instrumentation extras instead of assuming the default punctuation bundle
+- added regression coverage in:
+  - [BenchmarkConfigOverridesTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/runtime/BenchmarkConfigOverridesTest.java)
+  - [AsrViewModelTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/asr/ui/AsrViewModelTest.java)
+
+### Verification
+
+Unit and build verification:
+
+```powershell
+cd D:\DS-AI\BKMeeting-Research\BKMeeting
+.\gradlew.bat :app:testCpuCompatDebugUnitTest --tests "com.navis.bkacs.runtime.BenchmarkConfigOverridesTest" --tests "com.navis.bkacs.asr.ui.AsrViewModelTest" --no-daemon
+.\gradlew.bat :app:testCpuCompatDebugUnitTest --no-daemon
+.\gradlew.bat :app:assembleCpuCompatDebug :app:assembleCpuCompatDebugAndroidTest --no-daemon
+```
+
+Unified app-level benchmark runs on `emulator-5554`:
+
+```powershell
+adb -s emulator-5554 shell am instrument -w -r `
+  -e class com.navis.bkacs.asr.runtime.RealtimePerfInstrumentationTest `
+  -e vpcd.label phase8-a4-r0 `
+  -e vpcd.model.name tourmii/vietnamese-punc-cap-denorm-v1 `
+  -e vpcd.model.displayName phase8-a4-r0 `
+  -e vpcd.model.namespace models/punctuation/vpcd/qnn_fixed_1024x128 `
+  -e vpcd.model.localSubdir models/punctuation/vpcd/qnn_fixed_1024x128 `
+  -e vpcd.model.manifest bundle_manifest.json `
+  -e vpcd.model.isRealtime false `
+  -e vpcd.strategy.mode FULL_TRANSCRIPT `
+  -e vpcd.strategy.tail 24 `
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+
+adb -s emulator-5554 shell am instrument -w -r `
+  -e class com.navis.bkacs.runtime.CpuCompatLaneSmokeTest `
+  -e vpcd.label phase8-a4-r0 `
+  -e vpcd.model.name tourmii/vietnamese-punc-cap-denorm-v1 `
+  -e vpcd.model.displayName phase8-a4-r0 `
+  -e vpcd.model.namespace models/punctuation/vpcd/qnn_fixed_1024x128 `
+  -e vpcd.model.localSubdir models/punctuation/vpcd/qnn_fixed_1024x128 `
+  -e vpcd.model.manifest bundle_manifest.json `
+  -e vpcd.model.isRealtime false `
+  -e vpcd.strategy.mode FULL_TRANSCRIPT `
+  -e vpcd.strategy.tail 24 `
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+
+adb -s emulator-5554 shell am instrument -w -r `
+  -e class com.navis.bkacs.asr.runtime.RealtimePerfInstrumentationTest `
+  -e vpcd.label phase8-a4-r1-tail12 `
+  -e vpcd.model.name tourmii/vietnamese-punc-cap-denorm-v1 `
+  -e vpcd.model.displayName phase8-a4-r1-tail12 `
+  -e vpcd.model.namespace models/punctuation/vpcd/qnn_fixed_1024x128 `
+  -e vpcd.model.localSubdir models/punctuation/vpcd/qnn_fixed_1024x128 `
+  -e vpcd.model.manifest bundle_manifest.json `
+  -e vpcd.model.isRealtime false `
+  -e vpcd.strategy.mode TAIL_WINDOW `
+  -e vpcd.strategy.tail 12 `
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+
+adb -s emulator-5554 shell am instrument -w -r `
+  -e class com.navis.bkacs.runtime.CpuCompatLaneSmokeTest `
+  -e vpcd.label phase8-a4-r1-tail12 `
+  -e vpcd.model.name tourmii/vietnamese-punc-cap-denorm-v1 `
+  -e vpcd.model.displayName phase8-a4-r1-tail12 `
+  -e vpcd.model.namespace models/punctuation/vpcd/qnn_fixed_1024x128 `
+  -e vpcd.model.localSubdir models/punctuation/vpcd/qnn_fixed_1024x128 `
+  -e vpcd.model.manifest bundle_manifest.json `
+  -e vpcd.model.isRealtime false `
+  -e vpcd.strategy.mode TAIL_WINDOW `
+  -e vpcd.strategy.tail 12 `
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Artifacts captured for these four runs:
+
+- [phase8-a4-r0-realtime.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-realtime.txt)
+- [phase8-a4-r0-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-realtime-logcat.txt)
+- [phase8-a4-r0-smoke.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-smoke.txt)
+- [phase8-a4-r0-smoke-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-smoke-logcat.txt)
+- [phase8-a4-r1-tail12-realtime.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-realtime.txt)
+- [phase8-a4-r1-tail12-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-realtime-logcat.txt)
+- [phase8-a4-r1-tail12-smoke.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-smoke.txt)
+- [phase8-a4-r1-tail12-smoke-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-smoke-logcat.txt)
+
+### Unified app-level results
+
+`RealtimePerfInstrumentationTest`:
+
+- `A4-R0`
+  - `rawFinalVisibleMs = 3465`
+  - `punctuationPromotionMs = 87981`
+  - `finalTotalMs = 89561`
+- `A4-R1-tail12`
+  - `rawFinalVisibleMs = 2898`
+  - `punctuationPromotionMs = 13166`
+  - `finalTotalMs = 14349`
+
+`CpuCompatLaneSmokeTest`:
+
+- `A4-R0`
+  - `rawFinalVisibleMs = 2975`
+  - `punctuationPromotionMs = 86969`
+  - `finalTotalMs = 88169`
+  - `Time = 107.052s`
+- `A4-R1-tail12`
+  - `rawFinalVisibleMs = 3002`
+  - `punctuationPromotionMs = 13706`
+  - `finalTotalMs = 14924`
+  - `Time = 26.959s`
+
+### Interpretation
+
+1. The unified smoke path confirms the same ordering as the direct perf harness: `A4-R1-tail12` is dramatically faster than `A4-R0`.
+2. On the user-like smoke path, `A4-R1-tail12` cuts `punctuationPromotionMs` by about `84.24%` and `finalTotalMs` by about `83.07%` vs `A4-R0`.
+3. `rawFinalVisibleMs` stays roughly flat, so the win is still almost entirely in punctuation cost rather than ASR.
+4. `A4-R1-tail12` remains a `YELLOW` lane because its punctuation-only quality gate is still `1 / 2` exact matches, even though the canonical sample remains exact.
+5. This is now the strongest pre-NPU local runtime story we have:
+   - primary runtime challenger: `A4-R1-tail12`
+   - safe runtime fallback: `A4-R0`

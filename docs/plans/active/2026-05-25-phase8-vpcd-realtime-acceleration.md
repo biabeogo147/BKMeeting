@@ -552,6 +552,42 @@ Do not benchmark extra combinations unless they answer a real selection question
 - final text remains acceptable under the golden rules
 - one primary + one fallback lane are ready for the next cloud-device session
 
+### Current Task 5 checkpoint (2026-05-25)
+
+Task 5 now has a unified app-level harness instead of a mix of temporary asset swaps and direct engine-only runs.
+
+- `MainActivity` accepts punctuation benchmark overrides through `Intent` extras
+- `AsrViewModel` reconfigures the active session from those overrides
+- `CpuCompatLaneSmokeTest` now launches the real activity with the same override bundle used by `RealtimePerfInstrumentationTest`
+
+That unified local path has already been exercised on the recovered `A4` artifact:
+
+- `A4-R0` (`FULL_TRANSCRIPT`)
+  - `RealtimePerfInstrumentationTest`
+    - `rawFinalVisibleMs = 3465`
+    - `punctuationPromotionMs = 87981`
+    - `finalTotalMs = 89561`
+  - `CpuCompatLaneSmokeTest`
+    - `rawFinalVisibleMs = 2975`
+    - `punctuationPromotionMs = 86969`
+    - `finalTotalMs = 88169`
+- `A4-R1-tail12` (`TAIL_WINDOW`, `tail = 12`)
+  - `RealtimePerfInstrumentationTest`
+    - `rawFinalVisibleMs = 2898`
+    - `punctuationPromotionMs = 13166`
+    - `finalTotalMs = 14349`
+  - `CpuCompatLaneSmokeTest`
+    - `rawFinalVisibleMs = 3002`
+    - `punctuationPromotionMs = 13706`
+    - `finalTotalMs = 14924`
+
+Local decision from this checkpoint:
+
+1. `A4-R1-tail12` is the current primary runtime challenger for the next NPU session.
+2. `A4-R0` remains the safe runtime fallback on the same recovered artifact.
+3. `A1` should stay parked unless the real QNN/device path disproves `A4-R1-tail12`.
+4. `A4-R1-tail12` is still `YELLOW`, not `GREEN`, because the punctuation-only quality gate remains `1 / 2` exact matches even though the canonical sample stays exact.
+
 ---
 
 ## Task 6: Freeze The Pre-NPU Handoff
@@ -596,6 +632,35 @@ Write down the exact commands for:
 - the next cloud session requires no lane discovery
 - all decisions are reduced to primary vs fallback confirmation
 - all heavyweight local rebuild steps are already done
+
+### Current Task 6 checkpoint (2026-05-25)
+
+The primary lane is now materially ahead of the fallback in pre-NPU readiness.
+
+- `VPCD-A4-384x64-L1`
+  - host golden rebuilt cleanly from the true `384 x 64` manifest
+  - AI Hub compile recovered:
+    - compile job `jp8w9nxop`
+    - target model `mnjd5v7xn`
+  - live inference evidence recovered:
+    - inference job `j5wmvklmg`
+  - retained deployment package exists
+  - Android-ready bundle exists
+- `VPCD-A1-512x64-L2`
+  - still only a diagnostic challenger
+  - local AIMET container still exits before the final export / QDQ handoff is frozen cleanly
+
+As of this checkpoint, the next local steps should prioritize runtime strategy selection on top of `A4` rather than further artifact-lane exploration.
+
+The runtime side of that decision is now effectively frozen too:
+
+- `primary runtime strategy`: `A4-R1-tail12`
+- `safe runtime fallback`: `A4-R0`
+
+That means the next cloud session should not reopen runtime-lane discovery unless:
+
+1. `A4-R1-tail12` underperforms on real QNN/device latency
+2. or its `YELLOW` quality trade-off is rejected after side-by-side device evidence
 
 ---
 

@@ -51,6 +51,7 @@ public class MainActivity extends AppCompatActivity {
         setupModelSelector();
         setupPunctuationModelSelector();
         setupButtons();
+        viewModel.applyBenchmarkOverrides(getIntent() == null ? null : getIntent().getExtras());
         observeUiState();
     }
 

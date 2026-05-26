@@ -1,6 +1,7 @@
 package com.navis.bkacs.asr.ui;
 
 import android.app.Application;
+import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
@@ -18,6 +19,7 @@ import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
 import com.navis.bkacs.runtime.DefaultLaneSelector;
+import com.navis.bkacs.runtime.BenchmarkConfigOverrides;
 import com.navis.bkacs.runtime.RuntimeLaneDecision;
 import com.navis.bkacs.runtime.RuntimeTargetProfile;
 import com.navis.bkacs.runtime.RuntimeEnvironmentDetector;
@@ -46,6 +48,9 @@ public class AsrViewModel extends AndroidViewModel {
 
     private AsrModelCatalog.ModelOption selectedAsrModel;
     private PunctuationModelCatalog.ModelOption selectedPunctuationModel;
+    private PostProcessConfig.ModelConfig benchmarkPostProcessModelOverride;
+    private PostProcessConfig.StrategyConfig benchmarkPostProcessStrategyOverride;
+    private String benchmarkPunctuationDisplayNameOverride;
 
     public AsrViewModel(@NonNull Application application) {
         super(application);
@@ -105,10 +110,27 @@ public class AsrViewModel extends AndroidViewModel {
         if (selectedPunctuationModel != null && selectedPunctuationModel.displayName.equals(next.displayName)) {
             return;
         }
+        clearBenchmarkOverrides();
         selectedPunctuationModel = next;
         publishSelectionState(false, false, false, null);
         emitEffect("Switched punctuation model: " + next.displayName);
         engineExecutor.execute(() -> engine.updatePostProcessModel(next.config));
+    }
+
+    public void applyBenchmarkOverrides(Bundle arguments) {
+        if (!BenchmarkConfigOverrides.hasPostProcessOverrides(arguments)) {
+            return;
+        }
+
+        PostProcessConfig.ModelConfig fallbackModel = resolvePostProcessModelConfig();
+        PostProcessConfig.StrategyConfig fallbackStrategy = resolvePostProcessStrategyConfig();
+        benchmarkPostProcessModelOverride = BenchmarkConfigOverrides.readModelConfig(arguments, fallbackModel);
+        benchmarkPostProcessStrategyOverride = BenchmarkConfigOverrides.readStrategyConfig(arguments, fallbackStrategy);
+        benchmarkPunctuationDisplayNameOverride = BenchmarkConfigOverrides.readDisplayName(
+                arguments,
+                fallbackModel.modelName
+        );
+        initializeEngine(true);
     }
 
     public void startRecognition() {
@@ -180,15 +202,12 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     private RecognitionSessionConfig buildSessionConfig() {
-        PostProcessConfig.ModelConfig postModelConfig =
-                selectedPunctuationModel != null ? selectedPunctuationModel.config : baseConfig.postProcess.model;
-
         PostProcessConfig postProcessConfig = new PostProcessConfig(
                 baseConfig.postProcess.enabled,
                 baseConfig.postProcess.windowTokenCount,
-                postModelConfig,
+                resolvePostProcessModelConfig(),
                 defaultLaneDecision.runtimeConfig,
-                baseConfig.postProcess.strategy
+                resolvePostProcessStrategyConfig()
         );
 
         return new RecognitionSessionConfig(
@@ -360,7 +379,29 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     private String getSelectedPunctuationModelName() {
+        if (benchmarkPunctuationDisplayNameOverride != null && !benchmarkPunctuationDisplayNameOverride.trim().isEmpty()) {
+            return benchmarkPunctuationDisplayNameOverride;
+        }
         return selectedPunctuationModel == null ? "" : selectedPunctuationModel.displayName;
+    }
+
+    private PostProcessConfig.ModelConfig resolvePostProcessModelConfig() {
+        if (benchmarkPostProcessModelOverride != null) {
+            return benchmarkPostProcessModelOverride;
+        }
+        return selectedPunctuationModel != null ? selectedPunctuationModel.config : baseConfig.postProcess.model;
+    }
+
+    private PostProcessConfig.StrategyConfig resolvePostProcessStrategyConfig() {
+        return benchmarkPostProcessStrategyOverride != null
+                ? benchmarkPostProcessStrategyOverride
+                : baseConfig.postProcess.strategy;
+    }
+
+    private void clearBenchmarkOverrides() {
+        benchmarkPostProcessModelOverride = null;
+        benchmarkPostProcessStrategyOverride = null;
+        benchmarkPunctuationDisplayNameOverride = null;
     }
 
     private AsrModelCatalog.ModelOption resolveInitialAsrModel() {

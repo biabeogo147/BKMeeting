@@ -1,12 +1,16 @@
 package com.navis.bkacs.runtime;
 
+import android.content.Intent;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.widget.Button;
 import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.navis.bkacs.MainActivity;
 import com.navis.bkacs.R;
@@ -34,7 +38,8 @@ public class CpuCompatLaneSmokeTest {
     @Test
     public void cpuCompatBuild_autoDetectsCpuLane_andRunsSample() {
         StreamingPerfTracker.clearLatestSnapshot();
-        scenario = ActivityScenario.launch(MainActivity.class);
+        Bundle arguments = InstrumentationRegistry.getArguments();
+        scenario = ActivityScenario.launch(buildLaunchIntent(arguments));
 
         waitUntil("engine initialization", activity ->
                 "INITIALIZED".equals(text(activity, R.id.tv_state))
@@ -44,21 +49,28 @@ public class CpuCompatLaneSmokeTest {
             Spinner asrSpinner = activity.findViewById(R.id.spinner_model);
             Spinner punctuationSpinner = activity.findViewById(R.id.spinner_punctuation_model);
             Button sampleButton = activity.findViewById(R.id.btn_test_sample);
+            boolean hasPunctuationOverride = BenchmarkConfigOverrides.hasPostProcessOverrides(arguments);
+            String expectedPunctuationDisplay = BenchmarkConfigOverrides.readDisplayName(
+                    arguments,
+                    "vietnamese-punc-cap-denorm-v1 (vpcd balanced)"
+            );
 
             Assert.assertEquals(2, asrSpinner.getAdapter().getCount());
             Assert.assertEquals(2, punctuationSpinner.getAdapter().getCount());
             Assert.assertEquals("zipformer/fp32", String.valueOf(asrSpinner.getSelectedItem()));
-            Assert.assertEquals(
-                    "vietnamese-punc-cap-denorm-v1 (vpcd balanced)",
-                    String.valueOf(punctuationSpinner.getSelectedItem())
-            );
+            if (!hasPunctuationOverride) {
+                Assert.assertEquals(
+                        "vietnamese-punc-cap-denorm-v1 (vpcd balanced)",
+                        String.valueOf(punctuationSpinner.getSelectedItem())
+                );
+            }
 
             String laneSummary = text(activity, R.id.tv_runtime_lane);
             Assert.assertTrue(laneSummary, laneSummary.contains("CPU baseline"));
             Assert.assertTrue(laneSummary, laneSummary.contains("ASR=zipformer/fp32"));
             Assert.assertTrue(
                     laneSummary,
-                    laneSummary.contains("Punc=vietnamese-punc-cap-denorm-v1 (vpcd balanced)")
+                    laneSummary.contains("Punc=" + expectedPunctuationDisplay)
             );
             Assert.assertTrue(laneSummary, laneSummary.contains("Mode=CPU_ONLY"));
 
@@ -141,6 +153,14 @@ public class CpuCompatLaneSmokeTest {
         TextView textView = activity.findViewById(viewId);
         CharSequence value = textView == null ? null : textView.getText();
         return value == null ? "" : value.toString();
+    }
+
+    private static Intent buildLaunchIntent(Bundle arguments) {
+        Intent intent = new Intent(ApplicationProvider.getApplicationContext(), MainActivity.class);
+        if (arguments != null && !arguments.isEmpty()) {
+            intent.putExtras(new Bundle(arguments));
+        }
+        return intent;
     }
 
     private interface ActivityCondition {
