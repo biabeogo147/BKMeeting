@@ -11,6 +11,24 @@ Produce one comprehensive technical report that explains the full project from b
 - why the final Qualcomm-aligned deployment lane was chosen
 - what trade-offs were accepted between accuracy, latency, and engineering complexity
 
+## Central Thesis
+
+This report should argue that the project succeeded not only by making the Android app run, but by turning a fragile on-device speech prototype into a reproducible Qualcomm-aligned deployment pipeline.
+
+The core contribution is the engineering path that connected:
+
+- baseline Android execution and model-load recovery
+- realtime partial and final transcript recovery
+- local model export, calibration, quantization, and candidate selection
+- Qualcomm AI Hub compile, inference, and deployment packaging
+- Android handoff into official ONNX Runtime + QNN execution
+- Snapdragon-class device validation
+
+The report must therefore prove both:
+
+- the final technical state
+- the reasoning and evidence that made each major decision trustworthy
+
 ## Report Output Shape
 
 The final report should be written as one main narrative with appendices.
@@ -27,8 +45,34 @@ Recommended shape:
 8. `Official Qualcomm Android NPU Options And Why This Project Chose One`
 9. `Android Integration And Snapdragon 8 Gen 2 Bring-Up`
 10. `Final Results, Trade-Offs, And Current Winner Lanes`
-11. `Future Work`
-12. `Appendices`
+11. `Limitations And Threats To Validity`
+12. `Future Work`
+13. `Appendices`
+
+## Reader Orientation Requirement
+
+The final report should introduce the reader to project-specific terms early instead of pushing all definitions to the end.
+
+Add a short orientation table in Section 2 or Section 3 with terms such as:
+
+- `Zipformer`
+- `VPCD`
+- `QNN`
+- `QAIRT`
+- `AI Hub`
+- `precompiled_qnn_onnx`
+- `bundle`
+- `lane`
+
+This is required because many later sections depend on those terms.
+
+**Read these docs first**
+
+- `[BKMeeting] docs/architecture/overview.md`
+- `[BKMeeting] docs/qnn/playbook.md`
+- `[BKMeeting] docs/qnn/android-qnn-official-migration.md`
+- `[python-model-test] docs/architecture/overview.md`
+- `[python-model-test] docs/architecture/bundle-contract.md`
 
 ## Source-Of-Truth Repos
 
@@ -49,6 +93,94 @@ When writing each section, read sources in this order:
 
 This matters because some older docs still mention retired file names or superseded lanes.
 
+## Evidence Matrix Requirement
+
+Before drafting prose, build a claim-to-evidence matrix.
+
+Every major claim in the report must map to:
+
+- the source document
+- the validation artifact or evidence record
+- the metric or pass/fail criterion used
+- the report section where the claim will appear
+
+Minimum claim categories:
+
+- Android baseline stability
+- realtime partial recovery
+- punctuation bottleneck identification
+- local quantization quality pass/fail
+- AI Hub compile and inference proof
+- Android handoff correctness
+- official QNN Snapdragon validation
+- final winner-lane selection
+
+Recommended working format:
+
+| Claim | Proof source | Metric / pass rule | Report section |
+| --- | --- | --- | --- |
+| Example: `qnnOfficialArm64` is real, not simulated | validation log + strict test output | strict QNN test `OK` | Android bring-up |
+
+**Read these docs first**
+
+- `[BKMeeting] docs/qnn/validation-log.md`
+- `[BKMeeting] docs/qnn/android-qnn-official-migration.md`
+- `[BKMeeting] docs/improvement-process/phase7-2026-05-24-quantization-and-artifact-refresh.md`
+- `[BKMeeting] docs/improvement-process/phase8-2026-05-25-vpcd-realtime-acceleration.md`
+- `[python-model-test] docs/qnn/aihub-retained-lanes.md`
+- `[python-model-test] docs/workflows/aihub-overview.md`
+- `[python-model-test] docs/workflows/aihub-deployment.md`
+
+## Evaluation Criteria And Winner Definitions
+
+The report must define explicitly how a lane becomes a winner.
+
+At minimum, define these evaluation axes:
+
+- `Correctness / quality`
+  - golden output match
+  - transcript drift
+  - punctuation fidelity
+  - output validity
+- `Latency`
+  - first partial visibility
+  - final ASR visibility
+  - punctuation promotion latency
+  - end-to-end perceived latency
+- `Runtime stability`
+  - app launch
+  - model load
+  - repeated inference behavior
+  - smoke-test reliability
+- `Deployment readiness`
+  - local verification pass
+  - AI Hub compile pass
+  - AI Hub inference or profile evidence
+  - Android bundle materialization
+  - device validation
+- `Engineering complexity`
+  - dependence on custom runtime
+  - official-toolchain alignment
+  - maintainability
+  - fallback availability
+
+The report must distinguish clearly between:
+
+- `measured result`
+- `inferred conclusion`
+- `future assumption`
+
+**Read these docs first**
+
+- `[BKMeeting] docs/improvement-process/phase-stack-comparison-2026-05-24.md`
+- `[BKMeeting] docs/improvement-process/phase6-2026-05-24-final-path-and-punctuation-promotion.md`
+- `[BKMeeting] docs/improvement-process/phase7-2026-05-24-quantization-and-artifact-refresh.md`
+- `[BKMeeting] docs/improvement-process/phase8-2026-05-25-vpcd-realtime-acceleration.md`
+- `[BKMeeting] docs/architecture/testing.md`
+- `[python-model-test] docs/qnn/model-quantization.md`
+- `[python-model-test] docs/qnn/aihub-retained-lanes.md`
+- `[python-model-test] docs/qnn/preflight.md`
+
 ## Important Documentation Gap
 
 Old `python-model-test` docs still reference:
@@ -66,6 +198,72 @@ For report writing, replace it with:
 - `python-model-test/docs/workflows/aihub-overview.md`
 - `python-model-test/docs/workflows/aihub-rerun.md`
 - `python-model-test/docs/workflows/aihub-deployment.md`
+
+---
+
+## Required Figures And Tables
+
+The final report should plan figures and tables before drafting long prose.
+
+Minimum required visuals:
+
+1. `Overall system architecture diagram`
+   - `python-model-test` -> bundle / quantize / AI Hub -> Android handoff -> `BKMeeting`
+2. `Two-repo responsibility diagram`
+   - model preparation vs Android runtime ownership
+3. `Improvement phase timeline`
+   - Phase 1 through Phase 8
+4. `Quantization pipeline diagram`
+   - source model -> calibration -> quantize -> verify -> golden gate -> AI Hub compile
+5. `Qualcomm-official option comparison table`
+   - Option 1 vs Option 2 vs Option 3
+6. `Final winner / fallback lane table`
+   - Zipformer, VPCD, runtime strategy, fallback
+7. `Evidence table`
+   - claim -> proof -> validation status
+
+**Read these docs first**
+
+- `[BKMeeting] docs/architecture/overview.md`
+- `[BKMeeting] docs/qnn/playbook.md`
+- `[BKMeeting] docs/qnn/qualcomm-official-pipeline-options.md`
+- `[BKMeeting] docs/improvement-process/phase1-2026-05-23-valid-output-length.md`
+- `[BKMeeting] docs/improvement-process/phase8-2026-05-25-vpcd-realtime-acceleration.md`
+- `[python-model-test] docs/architecture/bundle-contract.md`
+- `[python-model-test] docs/workflows/aihub-overview.md`
+- `[python-model-test] docs/workflows/android-handoff.md`
+
+## Scope Priorities For Writing
+
+If time becomes constrained, write in this priority order.
+
+### Must-have
+
+- `Executive Summary`
+- `Project Scope And Success Criteria`
+- `System Architecture And Repo Split`
+- `Realtime Improvement Process On Android`
+- `Model Quantization Pipeline In Python`
+- `Qualcomm AI Hub Compile, Profile, And Deployment Pipeline`
+- `Android Integration And Snapdragon 8 Gen 2 Bring-Up`
+- `Final Results, Trade-Offs, And Current Winner Lanes`
+- `Limitations And Threats To Validity`
+- `Future Work`
+
+### Should-have
+
+- `Official Qualcomm Android NPU Options And Why This Project Chose One`
+- `Project Journey From Zero To Working Android + NPU`
+- `Reproducibility Checklist`
+- `Reader Orientation / glossary table`
+
+### Appendix-only if needed
+
+- command timeline
+- artifact directory map
+- detailed benchmark log references
+- long glossary
+- archived plan cross-references
 
 ---
 
@@ -198,6 +396,11 @@ This section should read like a technical chronology:
 - In what order were blockers removed?
 - Which decisions unlocked the next step?
 
+**Boundary rule**
+
+This section should focus on chronology, blockers, and decision points.
+It should not repeat the detailed metric analysis that belongs in Section 5.
+
 **Read these docs first**
 
 - `[BKMeeting] docs/qnn/android-qnn-official-migration.md`
@@ -239,6 +442,11 @@ This section should show the logic of the optimization ladder:
 - Which changes were algorithmic vs runtime vs UI-contract changes?
 - Which phase improved UX most?
 - Which phase exposed the punctuation bottleneck clearly?
+
+**Boundary rule**
+
+This section should focus on mechanisms, experiments, and metrics.
+It should not retell the entire migration chronology from Section 4.
 
 **Read these docs first**
 
@@ -500,9 +708,37 @@ This section should summarize:
 
 - one final lane table
 - one trade-off table
-- one “what remains for future work” subsection
+- one `what remains for future work` subsection
 
-### 11. Future Work
+### 11. Limitations And Threats To Validity
+
+**Purpose**
+
+Explain the boundaries of the evidence instead of only listing future improvements.
+
+This section should cover:
+
+- device coverage limitations
+- calibration-data and golden-sample limitations
+- the difference between AI Hub profile evidence and in-app perceived latency
+- remaining production-deployment risk
+- why CPU fallback remains necessary
+
+**What this section must answer**
+
+- What did the project prove strongly?
+- What was only proven for specific devices, datasets, or flows?
+- Which conclusions should be read as conditional rather than universal?
+
+**Read these docs first**
+
+- `[BKMeeting] docs/qnn/validation-log.md`
+- `[BKMeeting] docs/qnn/android-qnn-official-migration.md`
+- `[BKMeeting] docs/improvement-process/phase8-2026-05-25-vpcd-realtime-acceleration.md`
+- `[python-model-test] docs/qnn/model-quantization.md`
+- `[python-model-test] docs/qnn/aihub-retained-lanes.md`
+
+### 12. Future Work
 
 **Purpose**
 
@@ -522,7 +758,7 @@ This section should distinguish:
 - `[python-model-test] docs/qnn/model-quantization.md`
 - `[python-model-test] docs/qnn/aihub-retained-lanes.md`
 
-### 12. Appendices
+### 13. Appendices
 
 **Purpose**
 
@@ -535,6 +771,7 @@ Suggested appendices:
 - lane matrix summary
 - artifact directory map
 - glossary of model / runtime / compile terms
+- reproducibility checklist
 
 **Read these docs first**
 
@@ -551,11 +788,11 @@ Suggested appendices:
 
 ## Writing Workflow Plan
 
-### Phase A: Build the source pack
+### Phase A: Build the source pack and evidence matrix
 
 **Goal**
 
-Collect all required docs and freeze the reading order before drafting prose.
+Collect all required docs, freeze the reading order, and map every major claim to evidence before drafting prose.
 
 **Do this**
 
@@ -563,6 +800,8 @@ Collect all required docs and freeze the reading order before drafting prose.
 2. Read all canonical `python-model-test` docs needed for bundle, quantization, AI Hub, and handoff
 3. Read `BKMeeting/docs/improvement-process/` in phase order
 4. Read only the historical plan docs needed to fill gaps in the quantization story
+5. Build the claim-to-evidence matrix
+6. Freeze the metric and winner-lane definitions that the report will use consistently
 
 **Output**
 
@@ -571,12 +810,14 @@ Collect all required docs and freeze the reading order before drafting prose.
   - artifact names
   - compile targets
   - final winner / fallback mapping
+  - claim -> proof mapping
+  - metric definitions
 
-### Phase B: Draft the stable architecture chapters first
+### Phase B: Draft the stable architecture and decision frame first
 
 **Goal**
 
-Write the parts that should not depend on the detailed phase chronology.
+Write the parts that establish vocabulary, system boundaries, and the official deployment decision before deeper narrative sections.
 
 **Write in this order**
 
@@ -592,17 +833,18 @@ Write the parts that should not depend on the detailed phase chronology.
 
 **Goal**
 
-Write the journey from baseline to working system.
+Write the high-level journey from baseline to working system without repeating every phase metric in full detail.
 
 **Write in this order**
 
 1. `Project Journey From Zero`
 2. `Realtime Improvement Process On Android`
-3. `Final Results And Trade-Offs`
 
 **Why this order**
 
-- the chronology explains why the later quantization and NPU work happened the way it did
+- `Project Journey` should explain blockers, decisions, and ordering
+- `Realtime Improvement Process` should explain mechanisms, metrics, and why VPCD became the next bottleneck
+- the two sections must complement each other, not retell the same details in the same way
 
 ### Phase D: Draft the deepest technical chapters
 
@@ -624,21 +866,36 @@ Write the two chapters that carry the most technical weight:
 - the second chapter depends on the first
 - the Android handoff chapter depends on both
 
-### Phase E: Finish the report shell
+### Phase E: Draft results, limitations, and future work
 
 **Goal**
 
-Close the document with summary and forward-looking sections.
+Turn the technical narrative into final engineering conclusions and boundaries.
+
+**Write in this order**
+
+1. `Final Results, Trade-Offs, And Current Winner Lanes`
+2. `Limitations And Threats To Validity`
+3. `Future Work`
+
+**Why this order**
+
+- this locks the conclusion after all technical evidence chapters are already drafted
+
+### Phase F: Finish the report shell
+
+**Goal**
+
+Close the document with the reader-facing summary and appendices.
 
 **Write in this order**
 
 1. `Executive Summary`
-2. `Future Work`
-3. `Appendices`
+2. `Appendices`
 
 **Why this order**
 
-- the executive summary is easiest to write after the evidence chapters are complete
+- the executive summary is easiest to write after the evidence and limitations sections are complete
 
 ---
 
@@ -715,6 +972,20 @@ Read:
 - `[python-model-test] docs/workflows/android-handoff.md`
 - `[python-model-test] docs/architecture/bundle-contract.md`
 
+### If writing the limitations and reproducibility parts
+
+Read:
+
+- `[BKMeeting] docs/qnn/validation-log.md`
+- `[BKMeeting] docs/qnn/playbook.md`
+- `[BKMeeting] docs/qnn/android-qnn-official-migration.md`
+- `[BKMeeting] docs/improvement-process/phase7-2026-05-24-quantization-and-artifact-refresh.md`
+- `[BKMeeting] docs/improvement-process/phase8-2026-05-25-vpcd-realtime-acceleration.md`
+- `[python-model-test] docs/workflows/aihub-overview.md`
+- `[python-model-test] docs/workflows/aihub-deployment.md`
+- `[python-model-test] docs/workflows/android-handoff.md`
+- `[python-model-test] docs/qnn/model-quantization.md`
+
 ---
 
 ## Quality Bar For The Final Report
@@ -740,6 +1011,11 @@ The finished report should satisfy all of these:
    - current best lanes
    - safe fallbacks
    - remaining gaps
+8. It defines winner lanes using explicit criteria, not only narrative judgment.
+9. It distinguishes measured results, inferred conclusions, and future assumptions.
+10. It includes limitations and threats to validity.
+11. It includes enough reproducibility detail for another engineer to rerun the pipeline.
+12. It uses tables and diagrams where they materially improve comprehension.
 
 ## Recommended Next Step
 
