@@ -121,7 +121,7 @@ These are the primary files the roadmap expects to touch.
 
 Detailed execution plan:
 
-- `docs/plans/active/2026-05-23-phase0-realtime-benchmark-baseline.md`
+- `docs/plans/archive/2026-05-23-phase0-realtime-benchmark-baseline.md`
 
 ### Phase 0 Deliverables
 
@@ -304,7 +304,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-bench
 
 Detailed execution plan:
 
-- `docs/plans/active/2026-05-23-phase2-incremental-partial-decode.md`
+- `docs/plans/archive/2026-05-23-phase2-incremental-partial-decode.md`
 
 ### Task 2.1: Split full rebuild from incremental append
 
@@ -374,7 +374,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-bench
 
 Detailed execution plan:
 
-- `docs/plans/active/2026-05-23-phase3-first-partial-and-partial-policy.md`
+- `docs/plans/archive/2026-05-23-phase3-first-partial-and-partial-policy.md`
 
 Phase 2 changed the emphasis for this phase:
 
@@ -496,7 +496,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-bench
 
 **Purpose:** Remove remaining Java-side overhead once the algorithmic waste is gone.
 
-Detailed execution plan: `docs/plans/active/2026-05-23-phase5-dsp-buffering-and-allocation-cleanup.md`
+Detailed execution plan: `docs/plans/archive/2026-05-23-phase5-dsp-buffering-and-allocation-cleanup.md`
 
 ### Task 5.1: Replace boxed audio buffering
 
@@ -535,7 +535,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-bench
 
 Detailed execution plan:
 
-- `docs/plans/active/2026-05-24-phase6-final-path-and-punctuation-promotion.md`
+- `docs/plans/archive/2026-05-24-phase6-final-path-and-punctuation-promotion.md`
 
 **Purpose:** Attack the biggest remaining user-visible delay after Phases 2-5 by making raw final text visible earlier, then promoting punctuated final text asynchronously.
 
@@ -584,9 +584,9 @@ Runs after `Phase 6A` is green.
 
 ## Phase 7: Quantization And Artifact Refresh
 
-Detailed execution plan:
+Detailed phase record:
 
-- `docs/plans/active/2026-05-24-phase7-quantization-and-artifact-refresh.md`
+- `docs/improvement-process/phase7-2026-05-24-quantization-and-artifact-refresh.md`
 
 **Purpose:** Regenerate model artifacts after the app-side final-path contract is stable, using stronger quantization experiments and broader artifact coverage to reduce runtime cost on both CPU fallback and Snapdragon/QNN lanes.
 
@@ -649,9 +649,9 @@ Blocked until device access returns.
 
 ## Phase 8: VPCD Realtime Acceleration
 
-Detailed execution plan:
+Detailed phase record:
 
-- `docs/plans/active/2026-05-25-phase8-vpcd-realtime-acceleration.md`
+- `docs/improvement-process/phase8-2026-05-25-vpcd-realtime-acceleration.md`
 
 **Purpose:** After Phase 7 selected the best current artifact family, focus entirely on the remaining punctuation bottleneck. This phase is VPCD-first and aims to make punctuation fast enough for a genuinely realtime-feeling app path by combining smaller artifact shapes, stricter punctuation-only benchmarking, and bounded-runtime strategies.
 

@@ -66,18 +66,17 @@ public class PunctuationInferenceEngine {
     }
 
     public synchronized String process(DecodedTokensResult decodedTokens) {
+        return process(decodedTokens, null);
+    }
+
+    public synchronized String process(DecodedTokensResult decodedTokens, PostProcessConfig.StrategyConfig strategyOverride) {
         String fallback = decodedTokens == null ? "" : decodedTokens.rawText;
         String normalizedFullText = normalizeWhitespace(fallback);
         if (normalizedFullText.isEmpty() || sessionBinding == null) {
             return fallback;
         }
 
-        PostProcessConfig.StrategyConfig strategyConfig =
-                config == null || config.strategy == null
-                        ? PostProcessConfig.StrategyConfig.defaultsForWindow(
-                                config == null ? 24 : config.windowTokenCount
-                        )
-                        : config.strategy;
+        PostProcessConfig.StrategyConfig strategyConfig = resolveStrategyConfig(strategyOverride);
         String cacheKey = buildCacheKey(normalizedFullText, strategyConfig);
 
         if (cacheKey.equals(lastCacheKey)) {
@@ -85,7 +84,7 @@ public class PunctuationInferenceEngine {
         }
 
         try {
-            String finalOutput = processWithStrategy(normalizedFullText, strategyConfig, fallback);
+            String finalOutput = processWithResolvedStrategy(normalizedFullText, strategyConfig, fallback);
             lastCacheKey = cacheKey;
             lastOutput = finalOutput;
             return finalOutput;
@@ -96,22 +95,54 @@ public class PunctuationInferenceEngine {
         }
     }
 
+    public synchronized String processFastPromoteCandidate(DecodedTokensResult decodedTokens) {
+        String fallback = decodedTokens == null ? "" : decodedTokens.rawText;
+        String normalizedFullText = normalizeWhitespace(fallback);
+        if (normalizedFullText.isEmpty() || sessionBinding == null) {
+            return fallback;
+        }
+
+        PostProcessConfig.StrategyConfig strategyConfig = resolveStrategyConfig(null);
+        if (strategyConfig.mode != PostProcessConfig.StrategyConfig.Mode.FAST_PROMOTE_THEN_REFINE) {
+            return process(decodedTokens, strategyConfig);
+        }
+
+        try {
+            PunctuationTextSegmentation.TailWindowPlan plan =
+                    PunctuationTextSegmentation.tailWindow(
+                            normalizedFullText,
+                            strategyConfig.fastPromoteTailTokenCount
+                    );
+            String punctuatedWindow = runSinglePass(plan.windowText, plan.windowText);
+            return punctuatedWindow.isEmpty() ? fallback : plan.mergePromotedWindow(punctuatedWindow);
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    public synchronized boolean requiresFastPromoteRefinement(DecodedTokensResult decodedTokens) {
+        String rawText = decodedTokens == null ? "" : decodedTokens.rawText;
+        PostProcessConfig.StrategyConfig strategyConfig = resolveStrategyConfig(null);
+        if (strategyConfig.mode != PostProcessConfig.StrategyConfig.Mode.FAST_PROMOTE_THEN_REFINE) {
+            return false;
+        }
+        return !PunctuationTextSegmentation
+                .tailWindow(normalizeWhitespace(rawText), strategyConfig.fastPromoteTailTokenCount)
+                .prefixText
+                .isEmpty();
+    }
+
     String normalizeInputText(String rawText) {
         String normalized = normalizeWhitespace(rawText);
         if (normalized.isEmpty()) {
             return "";
         }
-        PostProcessConfig.StrategyConfig strategyConfig =
-                config == null || config.strategy == null
-                        ? PostProcessConfig.StrategyConfig.defaultsForWindow(
-                                config == null ? 24 : config.windowTokenCount
-                        )
-                        : config.strategy;
+        PostProcessConfig.StrategyConfig strategyConfig = resolveStrategyConfig(null);
         switch (strategyConfig.mode) {
             case TAIL_WINDOW:
                 return PunctuationTextSegmentation.tailWindow(normalized, strategyConfig.tailWindowTokenCount).windowText;
             case FAST_PROMOTE_THEN_REFINE:
-                return PunctuationTextSegmentation.tailWindow(normalized, strategyConfig.fastPromoteTailTokenCount).windowText;
+                return normalized;
             case FULL_TRANSCRIPT:
             case OVERLAP_CHUNKS:
             default:
@@ -119,7 +150,7 @@ public class PunctuationInferenceEngine {
         }
     }
 
-    private String processWithStrategy(
+    private String processWithResolvedStrategy(
             String normalizedFullText,
             PostProcessConfig.StrategyConfig strategyConfig,
             String fallback
@@ -151,10 +182,7 @@ public class PunctuationInferenceEngine {
                 return merged.isEmpty() ? fallback : merged;
             }
             case FAST_PROMOTE_THEN_REFINE: {
-                PunctuationTextSegmentation.TailWindowPlan plan =
-                        PunctuationTextSegmentation.tailWindow(normalizedFullText, strategyConfig.fastPromoteTailTokenCount);
-                String punctuatedWindow = runSinglePass(plan.windowText, plan.windowText);
-                return punctuatedWindow.isEmpty() ? fallback : plan.mergePromotedWindow(punctuatedWindow);
+                return runSinglePass(normalizedFullText, fallback);
             }
             case FULL_TRANSCRIPT:
             default: {
@@ -162,6 +190,17 @@ public class PunctuationInferenceEngine {
                 return punctuated.isEmpty() ? fallback : punctuated;
             }
         }
+    }
+
+    private PostProcessConfig.StrategyConfig resolveStrategyConfig(PostProcessConfig.StrategyConfig strategyOverride) {
+        if (strategyOverride != null) {
+            return strategyOverride;
+        }
+        return config == null || config.strategy == null
+                ? PostProcessConfig.StrategyConfig.defaultsForWindow(
+                        config == null ? 24 : config.windowTokenCount
+                )
+                : config.strategy;
     }
 
     private String runSinglePass(String normalizedText, String fallbackText) throws Exception {

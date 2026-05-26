@@ -106,6 +106,77 @@ public class PunctuationInferenceEngineTest {
     }
 
     @Test
+    public void process_fastPromoteThenRefine_returnsRefinedFullTranscriptForSynchronousCall() throws Exception {
+        FastPromoteTokenizer tokenizer = new FastPromoteTokenizer();
+        PunctuationInferenceEngine engine = createEngine(
+                new PostProcessConfig(
+                        true,
+                        24,
+                        new PostProcessConfig.ModelConfig(),
+                        new com.navis.bkacs.runtime.RuntimeConfig(),
+                        new PostProcessConfig.StrategyConfig(
+                                PostProcessConfig.StrategyConfig.Mode.FAST_PROMOTE_THEN_REFINE,
+                                24,
+                                48,
+                                8,
+                                3
+                        )
+                ),
+                tokenizer,
+                fixedShapeInputInfo(),
+                AiHubIoContract.none(),
+                inputs -> twoStepLogits(inputs)
+        );
+
+        String result = engine.process(new DecodedTokensResult(
+                Collections.emptyList(),
+                "mot hai ba bon nam",
+                Collections.emptyList()
+        ));
+
+        Assert.assertEquals("mot hai, ba bon nam.", result);
+        Assert.assertEquals(List.of("mot hai ba bon nam"), tokenizer.encodedTexts);
+    }
+
+    @Test
+    public void processFastPromoteCandidate_usesFastTailWindowAndRequestsRefinement() throws Exception {
+        FastPromoteTokenizer tokenizer = new FastPromoteTokenizer();
+        PunctuationInferenceEngine engine = createEngine(
+                new PostProcessConfig(
+                        true,
+                        24,
+                        new PostProcessConfig.ModelConfig(),
+                        new com.navis.bkacs.runtime.RuntimeConfig(),
+                        new PostProcessConfig.StrategyConfig(
+                                PostProcessConfig.StrategyConfig.Mode.FAST_PROMOTE_THEN_REFINE,
+                                24,
+                                48,
+                                8,
+                                3
+                        )
+                ),
+                tokenizer,
+                fixedShapeInputInfo(),
+                AiHubIoContract.none(),
+                inputs -> twoStepLogits(inputs)
+        );
+
+        String result = engine.processFastPromoteCandidate(new DecodedTokensResult(
+                Collections.emptyList(),
+                "mot hai ba bon nam",
+                Collections.emptyList()
+        ));
+
+        Assert.assertEquals("mot hai ba, bon nam.", result);
+        Assert.assertTrue(engine.requiresFastPromoteRefinement(new DecodedTokensResult(
+                Collections.emptyList(),
+                "mot hai ba bon nam",
+                Collections.emptyList()
+        )));
+        Assert.assertEquals(List.of("ba bon nam"), tokenizer.encodedTexts);
+    }
+
+    @Test
     public void process_returnsFallbackWhenSessionBindingMissing() throws Exception {
         PunctuationInferenceEngine engine = createEngine(new PostProcessConfig(), new NoopTokenizer(), singleInputInfo());
 
@@ -488,6 +559,49 @@ public class PunctuationInferenceEngineTest {
             }
             if ("bay tam chin".equals(lastEncodedText)) {
                 return "bay tam chin.";
+            }
+            return "";
+        }
+
+        @Override
+        public int getPadTokenId() {
+            return 0;
+        }
+
+        @Override
+        public int getEosTokenId() {
+            return 2;
+        }
+
+        @Override
+        public int getDecoderStartTokenId() {
+            return 9;
+        }
+
+        @Override
+        public int getMaxSourceLength() {
+            return 32;
+        }
+    }
+
+    private static final class FastPromoteTokenizer implements PunctuationTokenizer {
+        private final List<String> encodedTexts = new ArrayList<>();
+        private String lastEncodedText = "";
+
+        @Override
+        public long[] encode(String text, int maxLength) {
+            encodedTexts.add(text);
+            lastEncodedText = text;
+            return new long[]{11L, 12L};
+        }
+
+        @Override
+        public String decode(List<Integer> tokenIds) {
+            if ("ba bon nam".equals(lastEncodedText)) {
+                return "ba, bon nam.";
+            }
+            if ("mot hai ba bon nam".equals(lastEncodedText)) {
+                return "mot hai, ba bon nam.";
             }
             return "";
         }

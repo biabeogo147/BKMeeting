@@ -193,4 +193,26 @@ public class LogMelFeatureExtractorTest {
         }
         Assert.assertTrue("Different frequencies should produce different features", different);
     }
+
+    @Test
+    public void previewExtract_usesStreamingStateWithoutMutatingFutureExtract() {
+        short[] chunk1 = new short[2560];
+        for (int i = 0; i < chunk1.length; i++) {
+            chunk1[i] = (short) (Math.sin(2 * Math.PI * 440 * i / 16000) * 1000);
+        }
+        short[] chunk2 = new short[320];
+        for (int i = 0; i < chunk2.length; i++) {
+            chunk2[i] = (short) (Math.sin(2 * Math.PI * 440 * (chunk1.length + i) / 16000) * 1000);
+        }
+
+        extractor.extract(chunk1);
+        float[][] preview = extractor.previewExtract(chunk2);
+        float[][] actual = extractor.extract(chunk2);
+
+        Assert.assertEquals("preview frame count should match real extract", actual.length, preview.length);
+        Assert.assertTrue("preview should surface at least one residual frame", preview.length > 0);
+        for (int frameIndex = 0; frameIndex < actual.length; frameIndex++) {
+            Assert.assertArrayEquals(preview[frameIndex], actual[frameIndex], 0.0001f);
+        }
+    }
 }

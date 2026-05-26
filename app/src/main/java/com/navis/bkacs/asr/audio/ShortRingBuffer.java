@@ -86,6 +86,34 @@ public final class ShortRingBuffer {
         return drained;
     }
 
+    public short[] toArray() {
+        short[] copy = new short[size];
+        copyTo(copy, 0, copy.length);
+        return copy;
+    }
+
+    public int copyTo(short[] destination, int offset, int length) {
+        if (destination == null || length <= 0 || size <= 0) {
+            return 0;
+        }
+        int safeOffset = Math.max(0, offset);
+        if (safeOffset >= destination.length) {
+            return 0;
+        }
+        int requested = Math.min(length, destination.length - safeOffset);
+        int copyCount = Math.min(size, Math.max(0, requested));
+        if (copyCount == 0) {
+            return 0;
+        }
+
+        int firstCopy = Math.min(copyCount, values.length - head);
+        System.arraycopy(values, head, destination, safeOffset, firstCopy);
+        if (copyCount > firstCopy) {
+            System.arraycopy(values, 0, destination, safeOffset + firstCopy, copyCount - firstCopy);
+        }
+        return copyCount;
+    }
+
     private void ensureCapacity(int requiredCapacity) {
         if (requiredCapacity <= values.length) {
             return;

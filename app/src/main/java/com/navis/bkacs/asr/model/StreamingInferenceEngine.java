@@ -183,24 +183,21 @@ public class StreamingInferenceEngine {
 
     public PreparedPartialDecode preparePartialDecodeSnapshot(int minNewFeatureFrames) {
         synchronized (bufferLock) {
-            if (!modelReady || featureBuffer == null || featureBuffer.isEmpty()) {
+            if (!modelReady || featureBuffer == null) {
+                return null;
+            }
+            SegmentSnapshot snapshot = capturePartialPreviewSnapshotLocked();
+            if (snapshot.isEmpty()) {
                 return null;
             }
             int requiredFrames = Math.max(1, minNewFeatureFrames);
             if (lastPartialFeatureCount < 0 || lastPartialSegmentSequence != liveSegmentSequence) {
-                if (featureBuffer.size() < requiredFrames) {
+                if (snapshot.featureCount < requiredFrames) {
                     return null;
                 }
-            } else if ((featureBuffer.size() - lastPartialFeatureCount) < requiredFrames) {
+            } else if ((snapshot.featureCount - lastPartialFeatureCount) < requiredFrames) {
                 return null;
             }
-            SegmentSnapshot snapshot = new SegmentSnapshot(
-                    featureBuffer.toArray(new float[0][]),
-                    featureBuffer.size(),
-                    segmentStartMs,
-                    segmentEndMs,
-                    liveSegmentSequence
-            );
             return new PreparedPartialDecode(snapshot);
         }
     }
@@ -576,6 +573,43 @@ public class StreamingInferenceEngine {
             perfTracker.recordFeatureFramesSeen(features.length);
             perfTracker.recordFeatureExtract(featureExtractMs, features.length);
         }
+    }
+
+    private float[][] previewResidualFeaturesLocked() {
+        if (featureExtractor == null || sampleBuffer == null || sampleBuffer.isEmpty()) {
+            return new float[0][];
+        }
+        short[] residualSamples = sampleBuffer.toArray();
+        if (residualSamples.length == 0) {
+            return new float[0][];
+        }
+        return featureExtractor.previewExtract(residualSamples);
+    }
+
+    private SegmentSnapshot capturePartialPreviewSnapshotLocked() {
+        if (featureBuffer == null) {
+            return SegmentSnapshot.empty(liveSegmentSequence);
+        }
+        float[][] previewFeatures = previewResidualFeaturesLocked();
+        int snapshotFeatureCount = featureBuffer.size() + previewFeatures.length;
+        if (snapshotFeatureCount <= 0) {
+            return SegmentSnapshot.empty(liveSegmentSequence);
+        }
+        float[][] snapshotFeatures = new float[snapshotFeatureCount][];
+        int cursor = 0;
+        for (float[] featureFrame : featureBuffer) {
+            snapshotFeatures[cursor++] = featureFrame;
+        }
+        for (float[] previewFeatureFrame : previewFeatures) {
+            snapshotFeatures[cursor++] = previewFeatureFrame;
+        }
+        return new SegmentSnapshot(
+                snapshotFeatures,
+                snapshotFeatureCount,
+                segmentStartMs,
+                segmentEndMs,
+                liveSegmentSequence
+        );
     }
 
     private SegmentSnapshot captureFinalSnapshotAndResetLiveSegment() {

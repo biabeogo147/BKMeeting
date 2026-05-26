@@ -53,6 +53,23 @@ public class ShortRingBufferTest {
         Assert.assertEquals(0, size(buffer));
     }
 
+    @Test
+    public void toArray_returnsOrderedCopyWithoutDraining() throws Exception {
+        Object buffer = newBuffer(4);
+
+        append(buffer, new short[] {11, 12, 13, 14});
+        short[] firstDrain = new short[2];
+        Assert.assertEquals(2, drainTo(buffer, firstDrain, 0, firstDrain.length));
+        append(buffer, new short[] {15, 16});
+
+        short[] preview = toArray(buffer);
+        Assert.assertArrayEquals(new short[] {13, 14, 15, 16}, preview);
+        Assert.assertEquals(4, size(buffer));
+
+        short[] drained = drainAll(buffer);
+        Assert.assertArrayEquals(new short[] {13, 14, 15, 16}, drained);
+    }
+
     private static Object newBuffer(int capacity) throws Exception {
         Class<?> type = Class.forName("com.navis.bkacs.asr.audio.ShortRingBuffer");
         Constructor<?> constructor = type.getDeclaredConstructor(int.class);
@@ -86,6 +103,12 @@ public class ShortRingBufferTest {
 
     private static short[] drainAll(Object buffer) throws Exception {
         Method method = buffer.getClass().getDeclaredMethod("drainAll");
+        method.setAccessible(true);
+        return (short[]) method.invoke(buffer);
+    }
+
+    private static short[] toArray(Object buffer) throws Exception {
+        Method method = buffer.getClass().getDeclaredMethod("toArray");
         method.setAccessible(true);
         return (short[]) method.invoke(buffer);
     }

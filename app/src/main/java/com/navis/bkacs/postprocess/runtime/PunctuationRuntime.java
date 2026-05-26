@@ -36,6 +36,60 @@ public class PunctuationRuntime {
         return activeProcessor == null ? decodedTokens.rawText : activeProcessor.process(decodedTokens);
     }
 
+    public String processWithStrategy(DecodedTokensResult decodedTokens, PostProcessConfig.StrategyConfig strategyConfig) {
+        if (decodedTokens == null) {
+            return "";
+        }
+        PostProcessConfig activeConfig = config;
+        if (activeConfig == null || !activeConfig.enabled) {
+            return decodedTokens.rawText;
+        }
+        PunctuationProcessor activeProcessor = processor;
+        return activeProcessor == null
+                ? decodedTokens.rawText
+                : activeProcessor.processWithStrategy(decodedTokens, strategyConfig);
+    }
+
+    public String processFastPromoteCandidate(DecodedTokensResult decodedTokens) {
+        if (decodedTokens == null) {
+            return "";
+        }
+        PostProcessConfig activeConfig = config;
+        if (activeConfig == null || !activeConfig.enabled) {
+            return decodedTokens.rawText;
+        }
+        PunctuationProcessor activeProcessor = processor;
+        return activeProcessor == null
+                ? decodedTokens.rawText
+                : activeProcessor.processFastPromoteCandidate(decodedTokens);
+    }
+
+    public boolean requiresFastPromoteRefinement(DecodedTokensResult decodedTokens) {
+        if (decodedTokens == null) {
+            return false;
+        }
+        PostProcessConfig activeConfig = config;
+        if (activeConfig == null || !activeConfig.enabled) {
+            return false;
+        }
+        PunctuationProcessor activeProcessor = processor;
+        return activeProcessor != null && activeProcessor.requiresFastPromoteRefinement(decodedTokens);
+    }
+
+    public String processFullTranscript(DecodedTokensResult decodedTokens) {
+        if (decodedTokens == null) {
+            return "";
+        }
+        PostProcessConfig activeConfig = config;
+        if (activeConfig == null || !activeConfig.enabled) {
+            return decodedTokens.rawText;
+        }
+        PunctuationProcessor activeProcessor = processor;
+        return activeProcessor == null
+                ? decodedTokens.rawText
+                : activeProcessor.processFullTranscript(decodedTokens);
+    }
+
     public void updateModel(PostProcessConfig.ModelConfig modelConfig) {
         PostProcessConfig current = config == null ? new PostProcessConfig() : config;
         PostProcessConfig next = new PostProcessConfig(

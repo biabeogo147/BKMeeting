@@ -142,6 +142,32 @@ public class StreamingInferenceEngineJavaTest {
         Assert.assertEquals(320, sampleBufferSize(engine));
     }
 
+    @Test
+    public void preparePartialDecodeSnapshot_includesResidualSamplesWithoutDrainingBuffer() throws Exception {
+        StreamingInferenceEngine engine = new StreamingInferenceEngine(
+                inferenceConfig,
+                modelConfig,
+                null,
+                false,
+                sessionManager
+        );
+
+        short[] samples = new short[320];
+        for (int index = 0; index < 9; index++) {
+            engine.acceptAudioChunk(new AudioFrame(samples, 16000, 1, 1_000L + (index * 20L)));
+        }
+
+        int extractedFeatureCount = featureBufferSize(engine);
+        Assert.assertEquals(320, sampleBufferSize(engine));
+
+        int snapshotFeatureCount = previewSnapshotFeatureCount(engine);
+        Assert.assertTrue(
+                "partial snapshot should include residual-derived preview frames",
+                snapshotFeatureCount > extractedFeatureCount
+        );
+        Assert.assertEquals("residual preview must not drain live sample buffer", 320, sampleBufferSize(engine));
+    }
+
     private static int sampleBufferSize(StreamingInferenceEngine engine) {
         try {
             Field field = StreamingInferenceEngine.class.getDeclaredField("sampleBuffer");
@@ -169,6 +195,25 @@ public class StreamingInferenceEngineJavaTest {
             return value instanceof List ? ((List<?>) value).size() : 0;
         } catch (Exception exception) {
             throw new AssertionError("Unable to inspect featureBuffer", exception);
+        }
+    }
+
+    private static int previewSnapshotFeatureCount(StreamingInferenceEngine engine) {
+        try {
+            Method method = StreamingInferenceEngine.class.getDeclaredMethod("capturePartialPreviewSnapshotLocked");
+            method.setAccessible(true);
+            Field bufferLockField = StreamingInferenceEngine.class.getDeclaredField("bufferLock");
+            bufferLockField.setAccessible(true);
+            Object bufferLock = bufferLockField.get(engine);
+            Object snapshot;
+            synchronized (bufferLock) {
+                snapshot = method.invoke(engine);
+            }
+            Field featureCountField = snapshot.getClass().getDeclaredField("featureCount");
+            featureCountField.setAccessible(true);
+            return (Integer) featureCountField.get(snapshot);
+        } catch (Exception exception) {
+            throw new AssertionError("Unable to inspect preview snapshot", exception);
         }
     }
 }

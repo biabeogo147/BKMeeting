@@ -587,12 +587,72 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                     && config.postProcess.enabled
                     && punctuationRuntime != null;
             if (shouldApplyPunctuation) {
-                long postProcessStartedAtMs = SystemClock.elapsedRealtime();
-                try {
-                    promotedText = punctuationRuntime.process(decodedTokens);
-                } finally {
+                PostProcessConfig.StrategyConfig strategyConfig =
+                        config.postProcess.strategy == null
+                                ? PostProcessConfig.StrategyConfig.defaultsForWindow(config.postProcess.windowTokenCount)
+                                : config.postProcess.strategy;
+                if (strategyConfig.mode == PostProcessConfig.StrategyConfig.Mode.FAST_PROMOTE_THEN_REFINE) {
+                    long fastStartedAtMs = SystemClock.elapsedRealtime();
+                    try {
+                        promotedText = punctuationRuntime.processFastPromoteCandidate(decodedTokens);
+                    } finally {
+                        if (perfTracker != null) {
+                            perfTracker.addPostProcessMs(SystemClock.elapsedRealtime() - fastStartedAtMs);
+                        }
+                    }
+
+                    long fastCompletedAtMs = SystemClock.elapsedRealtime();
+                    boolean fastChangedText = isMeaningfullyDifferent(decodedTokens.rawText, promotedText);
                     if (perfTracker != null) {
-                        perfTracker.addPostProcessMs(SystemClock.elapsedRealtime() - postProcessStartedAtMs);
+                        perfTracker.recordPunctuatedFinalVisible(
+                                fastCompletedAtMs,
+                                fastCompletedAtMs - promotionStartedAtMs,
+                                fastChangedText
+                        );
+                    }
+                    if (fastChangedText && isCurrentFinalization(runId, finalizationId)) {
+                        emit(new RecognitionEvent.FinalResult(promotedText, decodedTokens.tokens));
+                    }
+
+                    if (punctuationRuntime.requiresFastPromoteRefinement(decodedTokens)) {
+                        long refineStartedAtMs = SystemClock.elapsedRealtime();
+                        String refinedText;
+                        try {
+                            refinedText = punctuationRuntime.processFullTranscript(decodedTokens);
+                        } finally {
+                            if (perfTracker != null) {
+                                perfTracker.addPostProcessMs(SystemClock.elapsedRealtime() - refineStartedAtMs);
+                            }
+                        }
+                        long promotionCompletedAtMs = SystemClock.elapsedRealtime();
+                        if (perfTracker != null) {
+                            perfTracker.recordFinalResult(
+                                    promotionCompletedAtMs,
+                                    promotionCompletedAtMs - finalStartedAtMs
+                            );
+                        }
+                        if (isMeaningfullyDifferent(promotedText, refinedText)
+                                && isCurrentFinalization(runId, finalizationId)) {
+                            emit(new RecognitionEvent.FinalResult(refinedText, decodedTokens.tokens));
+                        }
+                    } else {
+                        long promotionCompletedAtMs = fastCompletedAtMs;
+                        if (perfTracker != null) {
+                            perfTracker.recordFinalResult(
+                                    promotionCompletedAtMs,
+                                    promotionCompletedAtMs - finalStartedAtMs
+                            );
+                        }
+                    }
+                    return null;
+                } else {
+                    long postProcessStartedAtMs = SystemClock.elapsedRealtime();
+                    try {
+                        promotedText = punctuationRuntime.process(decodedTokens);
+                    } finally {
+                        if (perfTracker != null) {
+                            perfTracker.addPostProcessMs(SystemClock.elapsedRealtime() - postProcessStartedAtMs);
+                        }
                     }
                 }
             } else {

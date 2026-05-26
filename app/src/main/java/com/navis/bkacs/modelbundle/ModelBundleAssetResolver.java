@@ -9,6 +9,7 @@ import com.navis.bkacs.runtime.QnnRuntimeBootstrap;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -87,6 +88,7 @@ public final class ModelBundleAssetResolver {
             ensureCopied(buildAssetPath(config.assetsBundleDir, fileName), localFile);
             artifactPaths.put(artifactEntry.getKey(), localFile.getAbsolutePath());
         }
+        copyOptionalModelExternalData(localDir, manifest, artifactPaths);
 
         AiHubIoContract aiHubIoContract = AiHubIoContract.fromOptionalPath(artifactPaths.get("io_contract"));
         return new ModelBundlePaths(localDir, manifestFile.getAbsolutePath(), manifest, artifactPaths, aiHubIoContract);
@@ -122,6 +124,74 @@ public final class ModelBundleAssetResolver {
             }
             output.flush();
         }
+    }
+
+    private void copyOptionalModelExternalData(
+            File localDir,
+            ModelBundleManifest manifest,
+            Map<String, String> artifactPaths
+    ) throws Exception {
+        if (manifest == null || artifactPaths == null || artifactPaths.containsKey("model_external_data")) {
+            return;
+        }
+        String modelFileName = manifest.findArtifact("model");
+        if (modelFileName == null || modelFileName.trim().isEmpty()) {
+            return;
+        }
+
+        String sidecarFileName = modelFileName + ".data";
+        File localSidecar = new File(localDir, sidecarFileName);
+        boolean copied = ensureCopiedIfExists(
+                buildAssetPath(config.assetsBundleDir, sidecarFileName),
+                localSidecar
+        );
+        if (copied) {
+            artifactPaths.put("model_external_data", localSidecar.getAbsolutePath());
+        }
+    }
+
+    private boolean ensureCopiedIfExists(String assetPath, File localPath) throws Exception {
+        File parent = localPath.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Cannot create bundle dir: " + parent.getAbsolutePath());
+        }
+        if (localPath.exists()) {
+            return true;
+        }
+
+        try (InputStream input = assetOpener.open(assetPath);
+             FileOutputStream output = new FileOutputStream(localPath)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) > 0) {
+                output.write(buffer, 0, read);
+            }
+            output.flush();
+            return true;
+        } catch (Exception error) {
+            if (isMissingAsset(error)) {
+                return false;
+            }
+            throw error;
+        }
+    }
+
+    private static boolean isMissingAsset(Exception error) {
+        if (error instanceof FileNotFoundException) {
+            return true;
+        }
+        Throwable cause = error.getCause();
+        if (cause instanceof FileNotFoundException) {
+            return true;
+        }
+        String message = error.getMessage();
+        if (message == null) {
+            return false;
+        }
+        String normalized = message.toLowerCase();
+        return normalized.contains("not found")
+                || normalized.contains("no such file")
+                || normalized.contains("couldn't open asset");
     }
 
     public static String buildAssetPath(String assetsBundleDir, String fileName) {

@@ -53,6 +53,14 @@ public class LogMelFeatureExtractor {
         return extract(samples, 0, samples.length);
     }
 
+    public float[][] previewExtract(short[] samples) {
+        if (samples == null || samples.length == 0) {
+            return new float[0][N_MELS];
+        }
+        LogMelFeatureExtractor preview = snapshotStreamingState();
+        return preview.extract(samples, 0, samples.length);
+    }
+
     /**
      * Extract features with offset and length.
      */
@@ -119,6 +127,13 @@ public class LogMelFeatureExtractor {
      */
     public void reset() {
         prevSampleCount = 0;
+    }
+
+    private LogMelFeatureExtractor snapshotStreamingState() {
+        LogMelFeatureExtractor copy = new LogMelFeatureExtractor();
+        System.arraycopy(prevSamples, 0, copy.prevSamples, 0, prevSamples.length);
+        copy.prevSampleCount = prevSampleCount;
+        return copy;
     }
 
     private void cacheRemaining(float[] samples, int length) {

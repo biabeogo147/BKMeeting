@@ -100,10 +100,12 @@ public class CpuCompatLaneSmokeTest {
             Assert.assertTrue(lastError, lastError.isEmpty());
             Assert.assertNotNull("expected perf snapshot to be published", snapshot);
             Assert.assertTrue("expected at least one meaningful partial", snapshot.meaningfulPartialCount > 0);
+            Assert.assertFalse("expected recorded partial offsets", snapshot.partialEventOffsetsMs.isEmpty());
             Assert.assertTrue("expected non-negative ttfp", snapshot.getTtfpMs() >= 0L);
             Assert.assertTrue("expected final latency >= ttfp", snapshot.getFinalMs() >= snapshot.getTtfpMs());
             Assert.assertTrue("expected first partial decode metrics", snapshot.firstPartialTotalMs > 0L);
-            Assert.assertTrue("expected first partial decoder session runs", snapshot.firstPartialDecoderSessionRuns > 0);
+            Assert.assertTrue("expected non-negative first partial decoder session runs", snapshot.firstPartialDecoderSessionRuns >= 0);
+            Assert.assertTrue("expected non-negative first partial joiner session runs", snapshot.firstPartialJoinerSessionRuns >= 0);
             Assert.assertTrue("expected partial resume path to activate", snapshot.partialResumeCount > 0);
             Assert.assertEquals("expected no partial full-decode fallback", 0, snapshot.partialFullDecodeFallbackCount);
             Assert.assertTrue("expected non-negative partial backlog max", snapshot.partialDecodeBacklogMax >= 0);

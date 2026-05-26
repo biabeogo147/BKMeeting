@@ -1,12 +1,16 @@
 package com.navis.bkacs.runtime;
 
+import android.content.Intent;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.widget.Button;
 import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.navis.bkacs.MainActivity;
 import com.navis.bkacs.R;
@@ -38,10 +42,21 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
         );
 
         QnnInstrumentationTestSupport.prepareDeviceForForegroundLaunch();
-        scenario = ActivityScenario.launch(MainActivity.class);
+        Bundle arguments = InstrumentationRegistry.getArguments();
+        boolean hasPunctuationOverride = BenchmarkConfigOverrides.hasPostProcessOverrides(arguments);
+        String expectedPunctuationDisplay = BenchmarkConfigOverrides.readDisplayName(
+                arguments,
+                "vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)"
+        );
+        scenario = ActivityScenario.launch(buildLaunchIntent(arguments));
+        if (hasPunctuationOverride) {
+            scenario.onActivity(activity -> activity.applyBenchmarkOverrides(arguments));
+        }
 
         waitUntil("engine initialization", activity ->
                 "INITIALIZED".equals(text(activity, R.id.tv_state))
+                        && (!hasPunctuationOverride
+                        || text(activity, R.id.tv_runtime_lane).contains("Punc=" + expectedPunctuationDisplay))
         );
 
         scenario.onActivity(activity -> {
@@ -50,17 +65,19 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
             Button sampleButton = activity.findViewById(R.id.btn_test_sample);
 
             Assert.assertEquals("zipformer/precompiled_qnn_onnx", String.valueOf(asrSpinner.getSelectedItem()));
-            Assert.assertEquals(
-                    "vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)",
-                    String.valueOf(punctuationSpinner.getSelectedItem())
-            );
+            if (!hasPunctuationOverride) {
+                Assert.assertEquals(
+                        "vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)",
+                        String.valueOf(punctuationSpinner.getSelectedItem())
+                );
+            }
 
             String laneSummary = text(activity, R.id.tv_runtime_lane);
             Assert.assertTrue(laneSummary, laneSummary.contains("AI Hub precompiled lane"));
             Assert.assertTrue(laneSummary, laneSummary.contains("ASR=zipformer/precompiled_qnn_onnx"));
             Assert.assertTrue(
                     laneSummary,
-                    laneSummary.contains("Punc=vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)")
+                    laneSummary.contains("Punc=" + expectedPunctuationDisplay)
             );
 
             Assert.assertTrue(text(activity, R.id.tv_last_error), text(activity, R.id.tv_last_error).trim().isEmpty());
@@ -116,6 +133,14 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
         TextView textView = activity.findViewById(viewId);
         CharSequence value = textView == null ? null : textView.getText();
         return value == null ? "" : value.toString();
+    }
+
+    private static Intent buildLaunchIntent(Bundle arguments) {
+        Intent intent = new Intent(ApplicationProvider.getApplicationContext(), MainActivity.class);
+        if (arguments != null && !arguments.isEmpty()) {
+            intent.putExtras(new Bundle(arguments));
+        }
+        return intent;
     }
 
     private interface ActivityCondition {

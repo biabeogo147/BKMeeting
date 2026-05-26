@@ -1,8 +1,92 @@
-# Phase 7 Progress Report
+# Phase 7 Improvement Report: Quantization And Artifact Refresh
+
+Date: `2026-05-24` to `2026-05-26`
+
+## Goal
+
+Reduce the true punctuation bottleneck with a VPCD-first quantization program, while separately moving Zipformer `decoder` and `joiner` toward QNN-compatible Android artifacts without sacrificing transcript fidelity.
+
+## Why This Phase Existed
+
+Phase 6 proved the app-side final-path contract and observability, but it also made the remaining bottleneck obvious:
+
+- `phase2-phase3 postProcessMsTotal median = 37426`
+- `phase6 punctuationPromotionMs median = 37399`
+
+That meant the next meaningful improvement had to come from the artifact lanes themselves, not just from app-side scheduling.
+
+## Direction Locked For Phase 7
+
+Phase 7 ran with two tracks and one hard rule:
+
+- `Track A: VPCD first`
+  - because punctuation dominated the remaining latency budget
+- `Track B: Zipformer coverage second`
+  - to move `decoder` and `joiner` toward QNN/NPU once the punctuation bottleneck had a better candidate
+- `Hard rule`
+  - no candidate was allowed into Android benchmarking until it passed the host-side golden gate
+  - no candidate was allowed into shipping consideration until AI Hub compile evidence existed for the same surviving lane
+
+This phase also froze the two-surface evidence model:
+
+1. `Host-side golden gate`
+   - CPU-loadable source bundles under `python-model-test/build/...`
+   - exact match, normalized CER, and critical-regression gates
+2. `Compiled artifact evidence`
+   - AI Hub `prepared-artifact`, `compile-run`, `live-run`, and deployment records
+   - shipping `precompiled_qnn_onnx` metadata and Android-ready bundle evidence
+
+## Golden Gates Used
+
+### VPCD gate
+
+A VPCD candidate was only allowed to survive host-side quality if all of these held:
+
+1. the canonical sample matched exactly after whitespace normalization
+2. overall exact-match rate across the golden set was at least `95%`
+3. normalized CER was at most `1%`
+4. critical regression count was `0`
+
+### Zipformer gate
+
+A Zipformer candidate was only allowed to survive if all of these held:
+
+1. the canonical transcript fixture matched exactly after normalization
+2. auxiliary expected outputs stayed exact after the same normalization
+3. there were zero critical regressions in dates, numbers, names, or repeated/dropped words
+
+This is why several lanes were rejected before any Android or AI Hub promotion step.
+
+## Lane Decision Summary
+
+### VPCD lanes
+
+| Lane | Intent | Evidence status | Decision |
+| --- | --- | --- | --- |
+| `VPCD-L0-control` | current punctuation control lane | host golden `2/2`, control metadata captured | baseline only |
+| `VPCD-L1-parity-matmul-only` | parity candidate close to shipping lane | host golden pass; mapped to shipping compile family | low-risk fallback |
+| `VPCD-L2-decoder-expanded` | expand decoder-side quantized coverage materially beyond `L1` | host golden pass; AI Hub compile pass; live-run pass; Android-ready bundle materialized | Phase 7 VPCD winner |
+| `VPCD-L3-broader-attention-ffn` | wider attention + FFN quantization | host golden fail (`exact_match_rate=0.0`, `normalized_cer=7.161538`, `critical_regression_count=5`) | rejected |
+| `VPCD-L4-aggressive-int8` | upper-bound speed probe with more aggressive quantization | host golden fail (`exact_match_rate=0.0`, `normalized_cer=9.753846`, `critical_regression_count=5`) | rejected |
+
+### Zipformer lanes
+
+| Lane | Intent | Evidence status | Decision |
+| --- | --- | --- | --- |
+| `ZIP-L0-control` | exact transcript control lane | host golden `100%` | baseline only |
+| `ZIP-L1-decoder-qnn` | move `decoder` to QNN while keeping joiner CPU | host golden pass; decoder compile pass; decoder live-run pass | low-risk fallback |
+| `ZIP-L2-decoder-joiner-qnn` | move both `decoder` and `joiner` to QNN | host golden pass; decoder evidence inherited from `L1`; joiner compile pass; joiner live-run pass | Phase 7 Zipformer winner |
+| `ZIP-L3-all-three-cohesive` | optional all-three quantized family | prior all-three evaluation mismatched `sample-2`; host replay blocked by external-data layout | rejected |
+
+## Promotion Rules Proven By This Phase
+
+1. No lane is allowed into Android benchmarking until it passes the host-side golden gate.
+2. No lane is allowed into shipping consideration until AI Hub compile evidence exists for the same surviving candidate.
+3. VPCD quality degraded sharply once quantization moved beyond `L2`.
+4. Zipformer could safely move `decoder` and `joiner` to QNN without breaking host-side transcript parity.
 
 ## Scope Completed In This Pass
 
-- froze the lane matrix in [phase7-lane-matrix.md](/D:/DS-AI/BKMeeting-Research/BKMeeting/docs/qnn/phase7-lane-matrix.md)
 - clarified the active plan so AI Hub compile is a mandatory gate for every surviving lane
 - implemented three Phase 7 helper scripts in `python-model-test/scripts/`
   - `eval_vpcd_golden.py`

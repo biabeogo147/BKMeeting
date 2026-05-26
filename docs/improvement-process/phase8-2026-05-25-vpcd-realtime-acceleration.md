@@ -1,4 +1,141 @@
-# Phase 8 VPCD Realtime Acceleration
+# Phase 8 Improvement Report: VPCD Realtime Acceleration
+
+Date: `2026-05-25` to `2026-05-26`
+
+## Goal
+
+Turn punctuation from the dominant latency bottleneck into a bounded stage that feels realtime enough for app use, while preserving golden-sample quality and keeping the winner lane compatible with the official Android QNN app path.
+
+## Why This Phase Existed
+
+By the start of Phase 8, the app already loaded and ran the best known QNN lanes, but the remaining user-visible delay was still dominated by VPCD.
+
+Cloud evidence from the pre-Phase-8 winner stack showed:
+
+- `rawFinalVisibleMs ~= 11829`
+- `punctuationPromotionMs ~= 170859`
+- `finalTotalMs ~= 177885`
+
+Emulator evidence pointed to the same bottleneck:
+
+- `phase2-phase3 postProcessMsTotal median = 37426`
+- `phase6 punctuationPromotionMs median = 37399`
+
+So Phase 8 deliberately stopped treating VPCD as a side issue and made it the primary optimization target.
+
+## Scope Lock
+
+Phase 8 was allowed to change:
+
+- VPCD artifact shapes and decode budget
+- VPCD quantization lane selection within the surviving quality envelope
+- punctuation input segmentation and promotion strategy
+- punctuation-only observability and benchmark tooling
+
+Phase 8 was not allowed to:
+
+- reopen Zipformer lane selection unless a VPCD-facing change forced it
+- weaken golden-sample gates just to get a faster lane
+- regress the official Android QNN packaging path
+- claim true Snapdragon/NPU speedup from emulator-only evidence
+
+## Execution Model
+
+Phase 8 ran in three tracks:
+
+1. `Track A: observability`
+   - add punctuation-only host and Android benchmarks so artifact changes could be measured honestly
+2. `Track B: artifact shrink`
+   - explore smaller VPCD fixed-shape bundles and reduced decode budgets
+3. `Track C: runtime shrink`
+   - reduce how much transcript VPCD sees at once through bounded fast-promotion strategies
+
+The promotion rule stayed fail-closed:
+
+- `GREEN`
+  - exact enough to be a promotion candidate
+- `YELLOW`
+  - near-golden and safe enough for diagnostics only
+- `RED`
+  - rejected immediately
+
+## Quality Gates Used
+
+### `GREEN`
+
+1. canonical sample output matched exactly after whitespace normalization
+2. overall exact-match rate across `golden_samples.jsonl` was at least `95%`
+3. normalized CER was at most `1.0%`
+4. critical regression count was `0`
+
+### `YELLOW`
+
+1. canonical sample still matched exactly
+2. overall exact-match rate was at least `85%`
+3. normalized CER was at most `2.0%`
+4. critical regression count was `0`
+
+### `RED`
+
+A lane was rejected immediately if any of these happened:
+
+- canonical sample no longer matched
+- exact-match rate dropped below `85%`
+- normalized CER rose above `2.0%`
+- any critical regression appeared in dates, numbers, names, or sentence-final punctuation
+
+## Pre-NPU Readiness Rule
+
+The cloud-device session was only considered valid once all of these were true locally:
+
+1. one runtime strategy on top of `A4` had been selected as the local winner
+2. one fallback path had been frozen explicitly
+3. the emulator user-like flow had been rerun on the intended winner
+4. the Android-ready bundle for the chosen lane had been rebuilt and staged locally
+5. the exact install, strict-test, smoke, and logcat commands were already written down before opening the device session
+
+## Lane Decision Summary
+
+### Artifact lanes
+
+| Lane | Shape / policy | Outcome | Decision |
+| --- | --- | --- | --- |
+| `VPCD-O0-control` | `1024 x 128`, control | host and Android baseline only | control |
+| `VPCD-A1-512x64-L2` | `512 x 64`, `decoder_expanded` | golden `GREEN`, but host CPU latency regressed badly | diagnostic challenger only |
+| `VPCD-A2-384x64-L2` | `384 x 64`, `decoder_expanded` | repeated AIMET export failure | parked |
+| `VPCD-A3-256x48-L2` | `256 x 48`, `decoder_expanded` | repeated AIMET export failure | parked |
+| `VPCD-A4-384x64-L1` | `384 x 64`, `local_quality_parity` | golden `GREEN`; AI Hub compile/live evidence recovered; Android-ready bundle materialized | primary artifact winner |
+
+### Runtime lanes on `A4`
+
+| Lane | Strategy | Quality | Latency outcome | Decision |
+| --- | --- | --- | --- | --- |
+| `A4-R0` | `FULL_TRANSCRIPT` | `GREEN` | safe but slow | runtime fallback |
+| `A4-R1-tail12` | `TAIL_WINDOW`, `tail=12` | `RED` on new golden set (`1/2`) | very fast | rejected for quality |
+| `A4-R1-tail14` | `TAIL_WINDOW`, `tail=14` | `RED` (`1/2`) | fastest pure tail-window point explored | rejected for quality |
+| `A4-R1-tail16` | `TAIL_WINDOW`, `tail=16` | `RED` (`1/2`) | slower than `tail14` | rejected |
+| `A4-R1-tail18` | `TAIL_WINDOW`, `tail=18` | `RED` (`1/2`) | slower again | rejected |
+| `A4-R2-overlap12x4` | `OVERLAP_CHUNKS` | `RED` (`1/2`) | slower than `R0` | rejected |
+| `A4-R2-overlap16x4` | `OVERLAP_CHUNKS` | `RED` (`1/2`) | slower than `R0` | rejected |
+| `A4-R2-overlap16x2` | `OVERLAP_CHUNKS` | `RED` (`1/2`) | slower than `R0` | rejected |
+| `A4-R3-fast12` | `FAST_PROMOTE_THEN_REFINE`, `fast=12` | `GREEN` (`2/2`) | strong app-level promotion latency | secondary challenger |
+| `A4-R3-fast14` | `FAST_PROMOTE_THEN_REFINE`, `fast=14` | `GREEN` (`2/2`) | best overall local + cloud trade-off | primary runtime winner |
+| `A4-R3-fast18` | `FAST_PROMOTE_THEN_REFINE`, `fast=18` | `GREEN` (`2/2`) | slower than `fast14` | dominated |
+
+## Final Decision Set
+
+### Primary winner
+
+- artifact: `VPCD-A4-384x64-L1`
+- runtime: `VPCD-A4-R3-fast14`
+
+### Fallback
+
+- artifact/runtime safe rollback: `VPCD-A4-R0`
+
+### Diagnostic challenger only
+
+- `VPCD-A1-512x64-L2`
 
 ## What was implemented
 
@@ -128,9 +265,7 @@ The next local-only work is now more focused:
 3. do not spend more local export cycles on `A2` or `A3` until the retained AIMET export instability is addressed
 4. before the next cloud-device session, rebuild whichever lane will be pushed forward so the necessary heavy artifacts exist again
 
-Current lane status is tracked in:
-
-- [phase8-vpcd-lane-matrix.md](/D:/DS-AI/BKMeeting-Research/BKMeeting/docs/qnn/phase8-vpcd-lane-matrix.md)
+The lane matrix is now frozen in the summary near the top of this document, and the sections below explain how that winner set was produced.
 
 ## Task 4 local runtime scouting
 
@@ -221,7 +356,7 @@ Interpretation:
 1. The runtime strategy framework itself now exists and is test-covered.
 2. `TAIL_WINDOW` is the first runtime lane that clearly moves the latency needle on Android.
 3. The best local point explored so far is `tail = 12`.
-4. That point is still `YELLOW`, not `GREEN`, because canonical exact match is lost.
+4. That assessment is now historical only. After the 2026-05-26 VPCD golden reset, `R1-tail12` no longer qualifies as `YELLOW`.
 5. `OVERLAP_CHUNKS` is not ready for promotion on the current implementation.
 
 ### App-level limitation still open
@@ -239,7 +374,7 @@ That means the current reliable local evidence is:
 ### Current decision before any NPU session
 
 - keep `VPCD-R0-full-transcript` as the safe baseline
-- keep `VPCD-R1-tail-window (tail = 12)` as the current runtime challenger
+- treat `VPCD-R1-tail-window (tail = 12)` as a historical latency clue, not an active challenger, until it is re-evaluated on the new golden set
 - do **not** promote `TAIL_WINDOW=12` into the default shipping config yet
 - do **not** reopen cloud-device work until the remaining pre-NPU steps are frozen:
   - either get a trustworthy app-level local comparator
@@ -286,7 +421,7 @@ However, it is still not a safe default yet because the punctuation-only golden 
 So the current status is:
 
 - `R0 full transcript`: safe baseline
-- `R1 tail12`: very strong latency challenger, but still a `YELLOW` quality trade-off lane
+- `R1 tail12`: historical latency challenger only; the 2026-05-26 golden reset demoted it to `RED`
 
 ## Task 6 pre-NPU artifact recovery
 
@@ -473,7 +608,266 @@ Artifacts captured for these four runs:
 1. The unified smoke path confirms the same ordering as the direct perf harness: `A4-R1-tail12` is dramatically faster than `A4-R0`.
 2. On the user-like smoke path, `A4-R1-tail12` cuts `punctuationPromotionMs` by about `84.24%` and `finalTotalMs` by about `83.07%` vs `A4-R0`.
 3. `rawFinalVisibleMs` stays roughly flat, so the win is still almost entirely in punctuation cost rather than ASR.
-4. `A4-R1-tail12` remains a `YELLOW` lane because its punctuation-only quality gate is still `1 / 2` exact matches, even though the canonical sample remains exact.
-5. This is now the strongest pre-NPU local runtime story we have:
-   - primary runtime challenger: `A4-R1-tail12`
-   - safe runtime fallback: `A4-R0`
+4. After the 2026-05-26 golden reset, `A4-R1-tail12` is reclassified to `RED`: it still scores `1 / 2` exact matches, but the failing sample is now one of the pinned source-of-truth rows and therefore cannot be treated as a tolerable `YELLOW` drift.
+5. The current pre-NPU runtime story is no longer "winner plus fallback". It is:
+   - safe runtime baseline: `A4-R0`
+   - pending rerun matrix: `A4-R1-tail14`, `A4-R1-tail16`, `A4-R1-tail18`
+
+## Golden reset on 2026-05-26
+
+The VPCD source-of-truth golden set was replaced and pinned globally in both `BKMeeting` and `python-model-test`.
+
+Pinned rows:
+
+- `Hôm nay là buổi nhậm chức của tôi - Phước Thành.`
+- `Chào các bạn, hôm nay chúng ta cùng nhau đến với bài học Deep Learning phần số 13.`
+
+Quick replay on the recovered `A4` source bundle shows:
+
+- `A4-R0` exact matches: `2 / 2`
+- `A4-R1-tail12` exact matches: `1 / 2`
+
+The failing sample is the second row:
+
+- expected: `Chào các bạn, hôm nay chúng ta cùng nhau đến với bài học Deep Learning phần số 13.`
+- actual `A4-R1-tail12`: `chào các bạn hôm nay chúng ta Cùng nhau đến với bài học Deep Learning phần số 13.`
+
+This proves the artifact is still good, but the `TAIL_WINDOW=12` strategy is not acceptable under the current gate because it leaves the preserved prefix unnormalized.
+
+## Task 4 rerun on recovered A4 after fixing external-data extraction
+
+The first attempt to rerun the `A4` runtime matrix on emulator produced fake zero-cost results because the app-side bundle extractor copied `model.option1.qdq.onnx` but skipped the external-data sidecar `model.option1.qdq.onnx.data`. ORT session init then failed locally and `PunctuationRuntime` fell back to raw text.
+
+That root cause was fixed in [ModelBundleAssetResolver.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/modelbundle/ModelBundleAssetResolver.java) with a regression test in [ModelBundleAssetResolverTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/modelbundle/ModelBundleAssetResolverTest.java). After rebuilding and reinstalling `cpuCompat`, the `A4` runtime matrix was rerun cleanly on the same new 2026-05-26 golden source-of-truth.
+
+Artifacts:
+
+- [phase8-a4-r0-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r0-newgolden-rerun-logcat.txt)
+- [phase8-a4-r1-tail12-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail12-newgolden-rerun-logcat.txt)
+- [phase8-a4-r1-tail14-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail14-newgolden-rerun-logcat.txt)
+- [phase8-a4-r1-tail16-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail16-newgolden-rerun-logcat.txt)
+- [phase8-a4-r1-tail18-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail18-newgolden-rerun-logcat.txt)
+
+### Clean rerun results
+
+- `A4-R0`
+  - `sessionInitMs = 9525`
+  - `medianProcessMs = 36271`
+  - `exactMatchCount = 2 / 2`
+  - `canonicalExactMatch = true`
+- `A4-R1-tail12`
+  - `sessionInitMs = 4458`
+  - `medianProcessMs = 26129`
+  - `exactMatchCount = 1 / 2`
+  - `canonicalExactMatch = false`
+- `A4-R1-tail14`
+  - `sessionInitMs = 4485`
+  - `medianProcessMs = 25631`
+  - `exactMatchCount = 1 / 2`
+  - `canonicalExactMatch = false`
+- `A4-R1-tail16`
+  - `sessionInitMs = 2702`
+  - `medianProcessMs = 28856`
+  - `exactMatchCount = 1 / 2`
+  - `canonicalExactMatch = false`
+- `A4-R1-tail18`
+  - `sessionInitMs = 2969`
+  - `medianProcessMs = 32569`
+  - `exactMatchCount = 1 / 2`
+  - `canonicalExactMatch = false`
+
+### Interpretation
+
+1. The extractor/session bug is closed; the rerun numbers are now real model results.
+2. `tail14` is the fastest pure `TAIL_WINDOW` point explored on the recovered `A4` artifact.
+3. But every explored `TAIL_WINDOW` point remains `RED` on the current golden source-of-truth because all of them stay at `1 / 2` exact matches.
+4. That means `TAIL_WINDOW` is currently exhausted as a promotion path for Phase 8.
+5. The next runtime search should move to a different family, not keep stretching the tail size.
+
+## Task 4 rerun on recovered A4 for R2 overlap-chunks
+
+After the extractor fix, `OVERLAP_CHUNKS` was rerun because the earlier "unstable" label was no longer trustworthy.
+
+Artifacts:
+
+- [phase8-a4-r2-overlap12x4-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap12x4-logcat.txt)
+- [phase8-a4-r2-overlap16x4-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap16x4-logcat.txt)
+- [phase8-a4-r2-overlap16x2-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap16x2-logcat.txt)
+
+Results:
+
+- `A4-R2-overlap12x4`
+  - `sessionInitMs = 2596`
+  - `medianProcessMs = 46457`
+  - `exactMatchCount = 1 / 2`
+- `A4-R2-overlap16x4`
+  - `sessionInitMs = 2468`
+  - `medianProcessMs = 49853`
+  - `exactMatchCount = 1 / 2`
+- `A4-R2-overlap16x2`
+  - `sessionInitMs = 2441`
+  - `medianProcessMs = 46513`
+  - `exactMatchCount = 1 / 2`
+
+Interpretation:
+
+1. `R2` is now stable enough to measure, so the old "instrumentation unstable" story is obsolete.
+2. The family is still not viable:
+   - all explored points remain `RED`
+   - all explored points are slower than `A4-R0`
+3. `R2` is exhausted as a promotion path.
+
+## Task 4 rerun on recovered A4 for R3 fast-promote-then-refine
+
+At this point the only remaining runtime family with a realistic chance was `FAST_PROMOTE_THEN_REFINE`, but the old implementation was just a renamed tail-window. That was changed locally so the app flow now does:
+
+1. emit a fast punctuation candidate from a bounded tail window
+2. keep final refined quality by running full-transcript punctuation in the same promotion worker
+3. publish the refined final only if it materially differs
+
+Key code:
+
+- [PunctuationInferenceEngine.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngine.java)
+- [PunctuationProcessor.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/runtime/PunctuationProcessor.java)
+- [PunctuationRuntime.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/runtime/PunctuationRuntime.java)
+- [StreamingAsrOrchestrator.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/asr/pipeline/StreamingAsrOrchestrator.java)
+
+Unit verification:
+
+- [PunctuationInferenceEngineTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngineTest.java)
+- [PunctuationRuntimeTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/postprocess/runtime/PunctuationRuntimeTest.java)
+
+### Punctuation-only quality rerun
+
+Artifacts:
+
+- [phase8-a4-r3-fast12-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast12-logcat.txt)
+- [phase8-a4-r3-fast14-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast14-logcat.txt)
+- [phase8-a4-r3-fast18-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast18-logcat.txt)
+
+Results:
+
+- `A4-R3-fast12`
+  - `sessionInitMs = 9016`
+  - `medianProcessMs = 36769`
+  - `exactMatchCount = 2 / 2`
+- `A4-R3-fast14`
+  - `sessionInitMs = 4142`
+  - `medianProcessMs = 37006`
+  - `exactMatchCount = 2 / 2`
+- `A4-R3-fast18`
+  - `sessionInitMs = 3023`
+  - `medianProcessMs = 36240`
+  - `exactMatchCount = 2 / 2`
+
+Interpretation:
+
+1. The final refined path keeps `GREEN` quality on the pinned golden set.
+2. That clears the quality gate for the family and makes app-level latency the deciding factor.
+
+### App-level perf rerun
+
+Artifacts:
+
+- [phase8-a4-r3-fast12-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast12-realtime-logcat.txt)
+- [phase8-a4-r3-fast14-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast14-realtime-logcat.txt)
+- [phase8-a4-r3-fast18-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast18-realtime-logcat.txt)
+- [phase8-a4-r3-fast14-smoke-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-smoke/phase8-a4-r3-fast14-smoke-logcat.txt)
+- [phase8-a4-r3-fast14-smoke.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-smoke/phase8-a4-r3-fast14-smoke.txt)
+
+`RealtimePerfInstrumentationTest`:
+
+- `A4-R3-fast12`
+  - `punctuationPromotionMs = 14420`
+  - `finalTotalMs = 108043`
+- `A4-R3-fast14`
+  - `punctuationPromotionMs = 14056`
+  - `finalTotalMs = 105986`
+- `A4-R3-fast18`
+  - `punctuationPromotionMs = 22943`
+  - `finalTotalMs = 115008`
+
+`CpuCompatLaneSmokeTest`:
+
+- `A4-R3-fast14`
+  - `punctuationPromotionMs = 14237`
+  - `finalTotalMs = 102561`
+  - `OK (1 test)`
+
+Interpretation:
+
+1. `A4-R3-fast14` is the best local runtime point explored so far.
+2. It keeps `GREEN` final quality while cutting punctuation promotion from the `A4-R0` baseline (`86969`) down to about `14237`, roughly an `83.63%` improvement on the smoke path.
+3. `finalTotalMs` remains high because the refine pass still runs before `STOPPED`, but the user-visible punctuated final appears far earlier.
+4. That is good enough to promote `A4-R3-fast14` as the current pre-NPU runtime winner, with `A4-R0` kept as the safe fallback.
+
+## Cloud-device QNN confirmation on 2026-05-26
+
+The first real `Task 7` cloud run is now complete enough to choose a winner without reopening local lane exploration.
+
+### Strict integration results
+
+On `Kalama for arm64` through the tunneled ADB session:
+
+- `AiHubVpcdQnnHtpStrictDeviceTest` returned `OK (1 test)` on `VPCD-A4-384x64-L1`
+- `AiHubZipformerQnnHtpStrictDeviceTest` returned `OK (1 test)` on `ZIP-L2-decoder-joiner-qnn`
+
+This proves the primary punctuation artifact and the current Zipformer winner both load on the official Android QNN app path.
+
+### Smoke-path adjustments needed for the cloud session
+
+Two harness issues had to be resolved before the cloud smoke could reflect the intended `A4-R3-fast14` lane:
+
+1. `QnnOfficialPrecompiledLaneSmokeTest` originally launched `MainActivity` without benchmark extras. It now forwards instrumentation arguments into the launch intent.
+2. `ActivityScenario` still proved unreliable for the VPCD override path on the cloud session, so `MainActivity` now exposes `applyBenchmarkOverrides(Bundle)` and the smoke test calls it directly when a benchmark override is requested.
+
+That change is test-harness plumbing only. It does not alter the shipping recognition logic.
+
+### Cloud smoke result
+
+With:
+
+- artifact lane `VPCD-A4-384x64-L1`
+- runtime strategy `FAST_PROMOTE_THEN_REFINE`
+- `fast = 14`
+
+the cloud smoke passed:
+
+- `QnnOfficialPrecompiledLaneSmokeTest` -> `OK (1 test)`
+
+Supporting runtime evidence from [qnn-smoke-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/official-device-validation/20260526-phase8-cloud-a4-r3-fast14/qnn-smoke-logcat.txt):
+
+- `PUNCT_RUNTIME ... punctuationModel=QNN_HTP tokenizer=CPU`
+- `ASR_RUNTIME ... encoder=QNN_HTP decoder=QNN_HTP joiner=QNN_HTP`
+- `rawFinalVisibleMs = 12163`
+- `punctuatedFinalVisibleMs = 16746`
+- `punctuationPromotionMs = 4582`
+- `finalTotalMs = 41762`
+
+Interpretation:
+
+1. The winner lane is now confirmed on the real QNN app path, not just locally on the emulator.
+2. The punctuation stage visible to the user dropped to about `4.6s` on this cloud run.
+3. End-to-end final latency is still much larger than punctuation promotion alone, so future work should keep separating ASR completion, punctuation promotion, and session-stop timing.
+
+### One important caveat
+
+A plain `adb am start` user-like launch with string extras still surfaced the old display path:
+
+- spinner selection stayed at `vpcd balanced`
+- lane summary still displayed the balanced label
+
+This is treated as a delivery-gap in the ad-hoc override transport, not as evidence against `A4-R3-fast14`, because:
+
+- strict VPCD passed
+- strict Zipformer passed
+- the QNN smoke using direct `MainActivity` override application passed
+- the runtime log for the passing smoke shows the intended QNN-backed punctuation lane
+
+### Current cloud decision
+
+- primary cloud winner: `VPCD-A4-R3-fast14`
+- safe runtime fallback: `VPCD-A4-R0`
+- diagnostic artifact challenger only: `VPCD-A1-512x64-L2`
+
+This is enough to move Phase 8 forward without reopening the full local lane search.

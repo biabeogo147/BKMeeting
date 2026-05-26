@@ -14,7 +14,8 @@ If you are new to the repo, read the docs in this order:
 5. `docs/qnn/qualcomm-official-pipeline-options.md`
 6. `docs/qnn/playbook.md`
 7. `docs/qnn/validation-log.md`
-8. `docs/plans/active/`
+8. `docs/improvement-process/README.md`
+9. `docs/plans/active/`
 
 ## Canonical doc map
 
@@ -43,9 +44,16 @@ If you are new to the repo, read the docs in this order:
 - `docs/plans/README.md`
   - explains the difference between active and archived plans
 - `docs/plans/active/`
-  - plans that are still being executed
+  - plans that are still being executed and have not yet been folded into a completed phase record
 - `docs/plans/archive/`
   - completed or historical plans kept for context
+
+### Improvement Process
+
+- `docs/improvement-process/README.md`
+  - index for phase-by-phase direction, outcomes, and report-ready evidence
+- `docs/improvement-process/`
+  - the single-file history for completed optimization phases, including both approach and results
 
 ## Ground rules
 

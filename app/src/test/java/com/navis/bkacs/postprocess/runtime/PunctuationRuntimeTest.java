@@ -76,4 +76,24 @@ public class PunctuationRuntimeTest {
         Mockito.verify(first).release();
         Assert.assertEquals("second", text);
     }
-}
+
+    @Test
+    public void fastPromotePath_delegatesToProcessorFastCandidateAndFullRefine() {
+        PunctuationProcessor processor = Mockito.mock(PunctuationProcessor.class);
+        Mockito.when(processor.processFastPromoteCandidate(Mockito.any())).thenReturn("fast");
+        Mockito.when(processor.processFullTranscript(Mockito.any())).thenReturn("refined");
+        Mockito.when(processor.requiresFastPromoteRefinement(Mockito.any())).thenReturn(true);
+
+        PunctuationRuntime runtime = new PunctuationRuntime(
+                context,
+                new PostProcessConfig(),
+                config -> processor
+        );
+        DecodedTokensResult decodedTokens =
+                new DecodedTokensResult(Collections.emptyList(), "du lieu goc", Collections.emptyList());
+
+        Assert.assertEquals("fast", runtime.processFastPromoteCandidate(decodedTokens));
+        Assert.assertTrue(runtime.requiresFastPromoteRefinement(decodedTokens));
+        Assert.assertEquals("refined", runtime.processFullTranscript(decodedTokens));
+    }
+}
