@@ -1,0 +1,56 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{tikz}
+\usepackage{microtype}
+\usetikzlibrary{positioning}
+
+\geometry{margin=1in}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  citecolor=blue
+}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\emergencystretch=2em
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{On-Device Vietnamese Speech Recognition, Punctuation Recovery,\\ and Qualcomm NPU Deployment}
+\author{Technical Report}
+\date{2026-05-27}
+
+\begin{document}
+\pagenumbering{roman}
+\hypersetup{pageanchor=false}
+\maketitle
+\clearpage
+\hypersetup{pageanchor=true}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\input{sections/01-executive-summary}
+\input{sections/02-scope-and-architecture}
+\input{sections/03-codebase-overview}
+\input{sections/03-journey-and-realtime}
+\input{sections/04-python-pipeline}
+\input{sections/05-qualcomm-and-android}
+\input{sections/06-results-and-future}
+\appendix
+\input{sections/07-appendices}
+
+\end{document}

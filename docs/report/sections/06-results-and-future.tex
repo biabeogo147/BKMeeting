@@ -1,0 +1,61 @@
+\chapter[Results And Trade-Offs]{Final Results, Trade-Offs, And Current Winner Lanes}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth}YYYY}
+\toprule
+Family & Current winner & Why it won & Caveat & Safe fallback \\
+\midrule
+ASR & Official Android compiled lane backed by the retained encoder-first proof route & Best alignment with the final Android deployment architecture and real-device strict validation & The cleanest upstream retained proof is still more conservative than full end-to-end parity claims & CPU-safe FP32 control lane \\
+Punctuation & \texttt{A4-R3-fast14} on the \texttt{A4} artifact family & Passed GREEN quality gates, cut punctuation-promotion latency sharply, and passed real-device smoke on the official lane & Total session latency still includes refinement and stop-path cost after early promotion & \texttt{A4-R0} as safe runtime fallback and the balanced CPU lane as a broader rollback option \\
+\bottomrule
+\end{tabularx}
+
+\section{Trade-Off Summary}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item Accuracy and latency improved together only after punctuation was treated as a first-class optimization target instead of a side task.
+  \item The official Qualcomm lane improved deployment confidence, but it also required stricter packaging discipline and clearer version pinning.
+  \item The cleanest proof is intentionally split: upstream candidate and compile evidence on one side, physical-device runtime evidence on the other.
+\end{itemize}
+
+\section{What Is Measured, What Is Inferred, And What Is Still Future Work}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.18\textwidth}Y}
+\toprule
+Class & Meaning \\
+\midrule
+Measured & Emulator benchmarks, punctuation-only measurements, strict device tests, smoke tests, and hosted compile or inference records \\
+Inferred & The decision that the final official lane is the right deployment path and that the chosen winners dominate the alternatives under the current evidence \\
+Future & Broader device coverage, tighter latency reduction, and any remaining parity work that has not yet been demonstrated with the same level of rigor \\
+\bottomrule
+\end{tabularx}
+
+\section{Most Important Numbers}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.33\textwidth}YY}
+\toprule
+Metric & Earlier or fallback state & Final or winning state \\
+\midrule
+Median time-to-first-partial in the early Android baseline & \(476\) ms & \(192\) ms after the strongest early streaming improvements \\
+Punctuation-promotion latency on the local smoke path & about \(86{,}969\) ms in the safe punctuation fallback & about \(14{,}237\) ms in the winning fast-promote-then-refine lane \\
+Physical-device QNN punctuation-promotion latency & not yet separated cleanly in earlier phases & about \(4{,}582\) ms on the winning cloud-device smoke run \\
+Physical-device raw-final to punctuated-final gap & not yet established as a stable target behavior & roughly \(12.2\) seconds to raw final and \(16.7\) seconds to punctuated final on the winner run \\
+\bottomrule
+\end{tabularx}
+
+\chapter[Limitations]{Limitations And Threats To Validity}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item Emulator evidence is useful, but it is not a substitute for Snapdragon hardware.
+  \item AI Hub retained lanes prove upstream readiness, not full shipping parity by themselves.
+  \item The official lane proof is tied to specific device and runtime versions.
+  \item Some final-path metrics still include refinement and stop-path cost, so user-visible latency and total session latency are not identical.
+\end{itemize}
+
+\chapter[Future Work]{Future Work}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item Expand device validation beyond the current Snapdragon proof point.
+  \item Keep tightening the final-path cost so the user-visible win grows, not just the proof quality.
+  \item Close the remaining gap between conservative upstream proof and full end-to-end confidence for the most ambitious ASR lanes.
+  \item Preserve the clean separation between model preparation work and Android runtime work so future changes remain explainable.
+\end{itemize}

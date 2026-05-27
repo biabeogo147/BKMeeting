@@ -1,0 +1,66 @@
+\chapter[Engineering Journey]{Engineering Journey: From Baseline To Working NPU Deployment}
+
+The project moved through a sequence of bottlenecks rather than a single implementation step. First the Android control lane had to become trustworthy. Then partial output had to be recovered so the application would feel alive while inference was running. Then the final-path design had to be clarified so the team could tell whether the delay was coming from ASR or punctuation. Only after that could the project attack the real bottleneck and choose a deployable winner lane honestly.
+
+\section{Phase Timeline}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.12\textwidth}YY}
+\toprule
+Phase & Focus & Main effect \\
+\midrule
+1 & Valid output length & Established that the stream could produce valid end-to-end text. \\
+2 & Incremental partial decode & Recovered earlier partial visibility. \\
+3 & First partial and partial policy & Strongly improved responsiveness and decode scheduling. \\
+4 & Pipeline decoupling and partial coalescing & Reduced avoidable work in the decode loop. \\
+5 & DSP buffering and allocation cleanup & Cut pressure from buffering and memory churn. \\
+6 & Final path and punctuation promotion & Split raw final and punctuated final into a two-stage contract. \\
+7 & Quantization and artifact refresh & Rebuilt model candidates and refreshed the bundle set. \\
+8 & VPCD realtime acceleration & Turned punctuation into a bounded, promotable stage. \\
+\bottomrule
+\end{tabularx}
+
+\section{What The Timeline Means}
+
+The important pattern is that each phase exposed the next bottleneck. Phase 3 made the app feel alive again, but punctuation still dominated the tail. Phase 6 made the final path observable, but it did not remove the punctuation cost. Phase 8 finally treated punctuation as the primary optimization target instead of a side issue.
+
+\section{Phase-To-Phase Quantitative Picture}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.19\textwidth}YYYY}
+\toprule
+Profile & Median time-to-first-partial & Median first-partial total & Median final visible time & Main interpretation \\
+\midrule
+Phase 2 only & \(476\) ms & \(271\) ms & \(47{,}617\) ms & Baseline with working partials but expensive decode behavior and poor responsiveness \\
+Phase 2 + Phase 3 & \(192\) ms & \(107\) ms & \(44{,}272\) ms & Best early-latency baseline before final-path restructuring \\
+Phase 6 & \(271\) ms & \(139\) ms & \(43{,}572\) ms & Similar overall completion time, but now raw-final and punctuation stages are separated and measurable \\
+\bottomrule
+\end{tabularx}
+
+These reruns led to one decisive conclusion: punctuation, not ASR, was the persistent tail cost. On comparable emulator runs, punctuation-related time stayed near \(37\) seconds even after the final-path redesign. That meant further gains would not come from ASR scheduling alone.
+
+\section{What Phase 8 Changed}
+
+Phase 8 attacked punctuation with three coordinated ideas: better punctuation-only observability, smaller and safer artifact candidates, and a runtime strategy that could show a readable punctuated result early and then refine it if needed.
+
+The winning punctuation runtime strategy was a fast-promote-then-refine mode built on the artifact lane labeled \texttt{A4}. In project shorthand, the final winner was \texttt{A4-R3-fast14}. The name means:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{A4}: the \(384 \times 64\) fixed-shape punctuation artifact that stayed inside the accepted quality envelope;
+  \item \texttt{R3}: a runtime policy that promotes a fast readable result and then refines it;
+  \item \texttt{fast14}: a fast-promotion tail size of \(14\) tokens.
+\end{itemize}
+
+On the local smoke path, that winner reduced punctuation-promotion latency from about \(86{,}969\) ms in the safe fallback path to about \(14{,}237\) ms, a reduction of roughly \(83.6\%\). On the physical-device QNN smoke run, raw final text appeared at about \(12{,}163\) ms, the punctuated final appeared at about \(16{,}746\) ms, and punctuation promotion itself took about \(4{,}582\) ms.
+
+\section{Realtime Contract}
+
+The app-level contract now expects two visible states:
+\begin{itemize}[leftmargin=1.5em]
+  \item a realtime display region should start changing before the run finishes;
+  \item the final display region should settle only after the model has completed the final path.
+\end{itemize}
+
+This is more than a user-interface detail. It reflects a deliberate runtime design in which the control layers, streaming inference layers, and post-processing layers agree on what counts as ``partial'', ``raw final'', and ``punctuated final''.
+
+\section{Why This Matters}
+
+The realtime story is the bridge between model engineering and user experience. Without it, a successful NPU compile would still feel broken in the app. With it, the app becomes understandable while work is still in flight.

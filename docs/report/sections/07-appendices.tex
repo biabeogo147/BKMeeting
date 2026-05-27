@@ -1,0 +1,35 @@
+\chapter{Appendices}
+
+\section{Reproducibility Checklist}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item Build and test the CPU-safe Android lane.
+  \item Run the emulator smoke flow and confirm realtime partial output.
+  \item Export and verify the model packages used for the current ASR and punctuation candidates.
+  \item Quantize the candidate lanes and rerun the correctness gates before treating them as deployable.
+  \item Materialize the AI Hub deployment package and Android-ready bundle.
+  \item Stage the resulting package into the Android application build.
+  \item Run strict Snapdragon validation on the official QNN lane.
+\end{enumerate}
+
+\section{Lane Naming Notes}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.22\textwidth}Y}
+\toprule
+Name & Meaning \\
+\midrule
+\texttt{cpuCompat} & The CPU-safe and emulator-safe control lane used for local validation \\
+\texttt{qnnOfficialArm64} & The official Android QNN lane used for physical-device validation \\
+\texttt{A4} & The punctuation artifact family with a \(384 \times 64\) fixed-shape configuration that preserved the accepted quality envelope \\
+\texttt{R0} & The safe full-transcript punctuation runtime strategy \\
+\texttt{R3-fast14} & The fast-promote-then-refine punctuation runtime strategy with a \(14\)-token fast window \\
+encoder-first proof & A conservative ASR deployment proof in which the encoder is the strongest retained hosted compile result \\
+\bottomrule
+\end{tabularx}
+
+\section{Public Source Access}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \href{https://github.com/biabeogo147/BKMeeting}{Android application codebase}
+  \item \href{https://github.com/biabeogo147/quantized-viet-asr-model}{Model preparation and deployment codebase}
+\end{itemize}

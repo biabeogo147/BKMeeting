@@ -1,0 +1,73 @@
+\chapter[Model Preparation Pipeline]{Model Preparation, Quantization, And Deployment Pipeline}
+
+The model-preparation side of the project owns everything that happens before an Android runtime can safely attempt a lane. It exports model packages, verifies them against reference behavior, prepares calibration inputs, quantizes promising candidates, evaluates those candidates against correctness gates, and finally turns selected lanes into deployment artifacts that can be consumed by the Android application.
+
+\section{Shared Contract}
+
+The central object is the bundle manifest. It ties together the model family, variant name, artifact list, fixtures, and QNN-related metadata so the model-preparation stack and the Android runtime can consume the same lane without guessing filenames or manually synchronizing side information.
+
+This contract is especially important for fixed-shape and compiled lanes. Those lanes need more than a model file. They also need metadata about shapes, external data sidecars, I/O interpretation, and runtime expectations. The manifest is the object that keeps those details explicit.
+
+\section{How A Candidate Moves Through The Pipeline}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item export or refresh a reference package;
+  \item verify package correctness against a reference runtime;
+  \item prepare calibration or fixed-shape inputs;
+  \item quantize the target family using the policy under evaluation;
+  \item compare candidate outputs against golden or reference outputs;
+  \item compile viable lanes through the hosted Qualcomm path when needed;
+  \item synthesize an Android-ready artifact package and hand it to the application side.
+\end{enumerate}
+
+\section{Quality Gates}
+
+The project used explicit quality gates instead of accepting a faster lane just because it compiled.
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.14\textwidth}Y}
+\toprule
+Gate & Meaning \\
+\midrule
+GREEN & Canonical sample still matches, exact-match rate is at least \(95\%\), normalized character error rate is at most \(1.0\%\), and there are no critical regressions \\
+YELLOW & Canonical sample still matches, exact-match rate is at least \(85\%\), normalized character error rate is at most \(2.0\%\), and there are no critical regressions \\
+RED & Any canonical mismatch, exact-match rate below \(85\%\), character error above \(2.0\%\), or any critical regression in numbers, dates, names, or sentence-final punctuation \\
+\bottomrule
+\end{tabularx}
+
+\section{Zipformer Path}
+
+The ASR family used a retained QNN-oriented post-training quantization flow. The local quantized candidate covered encoder, decoder, and joiner components with quantized weights and activations, which made it useful for Android experimentation. However, the strongest retained hosted proof remained more conservative: an encoder-first compile path. That lane was the best upstream evidence because it compiled cleanly and matched the strongest retained cloud run, while more ambitious routes still carried more uncertainty.
+
+In plain terms, the ASR story ended with two different but compatible truths:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item the local quantized candidate showed that a fuller quantized bundle could exist;
+  \item the strongest retained hosted proof remained encoder-first, so the report should not pretend that full end-to-end cloud parity had already been solved.
+\end{itemize}
+
+\section{VPCD Path}
+
+The punctuation family was more complicated. Several plausible routes were explored, and most of them failed for a good reason:
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth}YY}
+\toprule
+Candidate route & Outcome & Decision \\
+\midrule
+AI Hub quantize baseline & Diverged too early under teacher-forced checks and produced punctuation-heavy collapse behavior & Rejected on correctness \\
+Local QDQ compile probe & Looked semantically healthier in local checks but failed hosted compile compatibility & Rejected on deployment readiness \\
+Broad AIMET probe & Compiled more cleanly but over-quantized the model and still diverged too early & Rejected on quality \\
+MatMul-focused AIMET parity lane & Preserved bounded local quality, preserved bounded hosted quality, and remained compile-compatible & Retained as the best punctuation preparation lane \\
+\bottomrule
+\end{tabularx}
+
+This is one of the most important lessons in the report. A lane can fail because it is too inaccurate, because it is too hard to compile, or because it is too brittle to trust later. The winning punctuation lane was the first one that satisfied correctness and deployment compatibility at the same time.
+
+\section{Hosted Compile And Android Handoff}
+
+Once a candidate survived local evaluation, the hosted Qualcomm workflow turned it into a compiled artifact and deployment package. That package carried not only the compiled model, but also the information Android needed to interpret I/O correctly and stage any external data sidecars required by the compiled lane.
+
+That handoff boundary is what allowed the Android application to stay disciplined. The application never needed to guess whether a compiled lane should be interpreted like a raw ONNX file or like a device-oriented compiled package. The bundle contract made the distinction explicit.
+
+\section{What This Stage Proves And What It Does Not}
+
+The model-preparation side proves package correctness, candidate quality, compile compatibility, and deployment readiness. It does not prove physical Snapdragon behavior. That final proof belongs to the application side, because only the application side controls actual runtime packaging, provider selection, and physical-device session creation.

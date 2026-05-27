@@ -1,0 +1,88 @@
+\chapter[Scope And Architecture]{Problem, Scope, Architecture, And Success Criteria}
+
+The project addresses on-device Vietnamese speech recognition and punctuation recovery on Android under realistic deployment constraints. The system must not only produce text. It must also stream partial results while speech is still being processed, promote a final punctuated result without confusing the user, and support a deployment path that can move from local candidate generation to Qualcomm-oriented compiled artifacts and finally to physical-device validation.
+
+This report therefore covers the full chain:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item speech capture and streaming recognition on Android,
+  \item punctuation, capitalization, and denormalization as a second stage,
+  \item shared model packaging between model tooling and Android runtime,
+  \item quantization and hosted compilation for NPU-oriented lanes,
+  \item final validation on the official Android QNN path.
+\end{itemize}
+
+\section{Reader Orientation}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.18\textwidth}p{0.72\textwidth}}
+\toprule
+Term & Meaning in this project \\
+\midrule
+\endhead
+Zipformer & The recurrent neural network transducer acoustic model family used for speech recognition. \\
+VPCD & The punctuation, capitalization, and denormalization model family used after speech recognition. \\
+QNN & Qualcomm's neural-network execution stack, especially the part used for HTP/NPU execution. \\
+QAIRT & Qualcomm AI Runtime tooling and supporting packages used around the QNN deployment flow. \\
+AI Hub & Qualcomm's hosted workflow for quantization, compilation, profiling, inference, and deployment packaging. \\
+\path{precompiled_qnn_onnx} & A Qualcomm-produced compiled artifact format that remains compatible with ONNX Runtime on Android. \\
+bundle & A model package that contains artifacts, fixtures, metadata, and a manifest so different parts of the system can consume the same lane consistently. \\
+lane & A named route through the system, such as a control lane, quantized lane, compiled lane, or strict validation lane. \\
+\bottomrule
+\end{longtable}
+
+\section{System Components}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.18\textwidth}YY}
+\toprule
+Component & Role & Why it matters \\
+\midrule
+Streaming ASR & Converts incoming audio into partial and final text & Determines whether the system feels interactive or stalled \\
+Post-processing & Adds punctuation, casing, and denormalization to the recognized text & Strongly affects final readability and late-stage latency \\
+Shared bundle contract & Defines how models, fixtures, and metadata are packaged & Prevents Android and model tooling from drifting apart \\
+Hosted compile and deployment packaging & Turns viable model candidates into device-oriented compiled artifacts & Bridges local quantization work and Android deployment \\
+Android runtime and device validation & Loads the packaged artifacts and proves the final lane on target hardware & Answers the shipping question rather than the prototype question \\
+\bottomrule
+\end{tabularx}
+
+\section{Success Criteria}
+
+The report treats the project as successful only if all of the following are true:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item the Android application must boot and run on a CPU-safe control lane;
+  \item partial transcript behavior must become visible before final completion;
+  \item the model package contract must be shared rather than duplicated;
+  \item the official Android QNN lane must pass strict validation on a real Snapdragon target;
+  \item winner-lane selection must be justified by measured evidence rather than preference.
+\end{itemize}
+
+\section{Validation Matrix}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.27\textwidth}YY}
+\toprule
+Claim & Validation method and pass rule & Where it matters \\
+\midrule
+The CPU-safe control lane is stable & Repeated unit tests, emulator smoke tests, and successful end-to-end sample runs must pass without QNN requirements & It anchors every later comparison \\
+Realtime partial text is genuinely recovered & The UI must show meaningful partial text while the session is still running and before the final result is promoted & It determines whether the application feels interactive \\
+Shared model packaging is working correctly & Android and model tooling must consume the same manifest-driven package structure without filename duplication & It makes the deployment pipeline maintainable \\
+The official QNN lane works on Snapdragon hardware & Strict ASR and punctuation tests must create the intended sessions, and the full smoke path must complete on a physical device & It is the minimum standard for claiming real NPU readiness \\
+Winner lanes are chosen rationally & Correctness, latency, deployment readiness, and fallback behavior must all be considered together & It prevents the final conclusion from being anecdotal \\
+\bottomrule
+\end{tabularx}
+
+\section{Architecture Snapshot}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.7cm, every node/.style={font=\small}]
+\tikzstyle{box}=[draw, rounded corners, align=center, minimum width=8.5cm, minimum height=1.1cm]
+\node[box] (prep) {model preparation and deployment codebase};
+\node[box, below=of prep] (bundle) {shared bundle contract\\\texttt{bundle\_manifest.json}};
+\node[box, below=of bundle] (app) {Android application and device proof};
+\draw[->, thick] (prep) -- node[right, align=left]{artifacts, manifests,\\handoff metadata} (bundle);
+\draw[->, thick] (bundle) -- node[right, align=left]{asset staging, runtime lanes,\\strict validation} (app);
+\end{tikzpicture}
+\caption{Project-level system split}
+\end{figure}
+
+The architecture is intentionally split. One side prepares and filters candidates until they are safe to hand off. The other side consumes those artifacts, selects the runtime lane, and proves final behavior on the device class that matters.

@@ -1,0 +1,96 @@
+\chapter[Qualcomm Deployment Strategy]{Qualcomm-Official Android NPU Options And Why This Project Chose One}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.22\textwidth}YYY}
+\toprule
+Option & Strength & Main cost & Fit for this project \\
+\midrule
+AI Hub compile to \path{precompiled_qnn_onnx} with ONNX Runtime in the app & Keeps the current Android runtime style while moving compilation upstream & Depends on hosted Qualcomm infrastructure and careful version tracking & Best fit \\
+Local QAIRT plus custom ONNX Runtime QNN execution provider & Maximum local control and reproducibility & Higher packaging burden and more room for integration drift & Strong fallback strategy, but not the preferred final framing \\
+QNN-native artifact plus direct QAIRT integration & Most Qualcomm-native runtime boundary & Largest application-level migration & Strategic alternative, not the chosen path \\
+\bottomrule
+\end{tabularx}
+
+\section{Why The First Option Won}
+
+The project already had a strong ONNX Runtime-centered Android architecture, so the best official Qualcomm path was the one that preserved that architecture while moving the most fragile compilation work upstream. That is why \path{precompiled_qnn_onnx} became the center of gravity in the final story. It is the cleanest route that still lets the application behave like an ONNX Runtime application instead of becoming a direct QAIRT application.
+
+\section{Pipeline Shape}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.7cm, every node/.style={font=\small}]
+\tikzstyle{box}=[draw, rounded corners, align=center, minimum width=8.5cm, minimum height=1.0cm]
+\node[box] (src) {source model or validated model package};
+\node[box, below=of src] (aihub) {AI Hub compile, profile, and inference};
+\node[box, below=of aihub] (deploy) {deployment package with compiled artifact and I/O contract};
+\node[box, below=of deploy] (android) {Android-ready compiled bundle};
+\draw[->, thick] (src) -- (aihub);
+\draw[->, thick] (aihub) -- (deploy);
+\draw[->, thick] (deploy) -- (android);
+\end{tikzpicture}
+\caption{Retained AI Hub deployment flow}
+\end{figure}
+
+\section{Why The Choice Matters}
+
+This choice reduced ambiguity in three places.
+
+First, it reduced model-runtime ambiguity. The device no longer needed to discover all of its QNN behavior for the first time at application launch.
+
+Second, it reduced packaging ambiguity. The compiled artifact, the external model data, and the I/O contract all moved together as one deployment unit.
+
+Third, it reduced narrative ambiguity. The project could explain the final lane as an official Qualcomm-aligned ONNX Runtime route rather than as a partly custom route held together by manual staging.
+
+\chapter[Android Device Bring-Up]{Android Integration And Snapdragon 8 Gen 2 Bring-Up}
+
+The Android side ended with two deliberately different build flavors:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{cpuCompat}: the emulator-safe and CPU-safe control lane;
+  \item \texttt{qnnOfficialArm64}: the physical-device lane that resolves the official Android QNN runtime.
+\end{itemize}
+
+This split is not cosmetic. It keeps local development honest while preventing emulator-only evidence from being mistaken for real NPU proof.
+
+\section{Runtime Contract}
+
+The final Android runtime contract was pinned to a concrete toolchain:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item compile SDK \(36\),
+  \item target SDK \(36\),
+  \item minimum SDK \(33\),
+  \item CPU-safe Android ONNX Runtime \(1.19.2\),
+  \item official Android QNN ONNX Runtime \(1.24.3\),
+  \item Qualcomm Android QNN runtime \(2.45.0\),
+  \item QAIRT tooling pinned around the \(2.46.0.260424\) environment used for the validated workflow.
+\end{itemize}
+
+The application stages model packages into local app storage, loads the manifest-driven artifacts, and prepares the official support libraries only for the official QNN lane. That design avoids recreating the older manual runtime-staging approach.
+
+\section{Component Placement}
+
+The application uses component-level placement rather than pretending every lane should be all-QNN or all-CPU.
+
+\begin{itemize}[leftmargin=1.5em]
+  \item The CPU-safe control lane keeps the whole flow on CPU and serves as the baseline for local correctness and emulator validation.
+  \item The punctuation compiled lane keeps the main punctuation model on QNN while tokenizer-side work remains CPU-assisted.
+  \item The ASR story is more nuanced: the strongest retained hosted proof is encoder-first, while the final application-side strict validation proves the official lane on the device path.
+\end{itemize}
+
+\section{Validation Ladder}
+
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth}YY}
+\toprule
+Stage & Question answered & Outcome \\
+\midrule
+Local preflight & Are the right runtimes, support libraries, and build artifacts present? & Passed before device validation was attempted \\
+Strict ASR test & Can the official lane create the intended ASR sessions on real hardware? & Passed on the target Snapdragon class \\
+Strict punctuation test & Can the official lane create the intended punctuation sessions on real hardware? & Passed on the target Snapdragon class \\
+Full smoke test & Does the actual application flow complete on the official lane? & Passed, which is the decisive shipping proof \\
+\bottomrule
+\end{tabularx}
+
+\section{What The Bring-Up Result Means}
+
+This is the point where the project moved from ``compiled for QNN'' to ``proven on the official Android QNN path''. The strict tests answered the session-creation question for the individual model families. The smoke test answered the stronger question that matters to end users: whether the full application flow works on the intended device lane.
