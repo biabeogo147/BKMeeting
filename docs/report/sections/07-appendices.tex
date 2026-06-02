@@ -12,18 +12,20 @@
   \item Run strict Snapdragon validation on the official QNN lane.
 \end{enumerate}
 
-\section{Lane Naming Notes}
+\section{Deployment Notes}
 
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.22\textwidth}Y}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.22\textwidth}Y@{}}
 \toprule
-Name & Meaning \\
+Term & Meaning \\
 \midrule
-\texttt{cpuCompat} & The CPU-safe and emulator-safe control lane used for local validation \\
-\texttt{qnnOfficialArm64} & The official Android QNN lane used for physical-device validation \\
-\texttt{A4} & The punctuation artifact family with a \(384 \times 64\) fixed-shape configuration that preserved the accepted quality envelope \\
-\texttt{R0} & The safe full-transcript punctuation runtime strategy \\
-\texttt{R3-fast14} & The fast-promote-then-refine punctuation runtime strategy with a \(14\)-token fast window \\
-encoder-first proof & A conservative ASR deployment proof in which the encoder is the strongest retained hosted compile result \\
+CPU-safe control build & The emulator-safe and fallback Android target used for local validation \\
+Official QNN device build & The arm64 Android target used for physical Snapdragon validation with the official QNN runtime \\
+Smaller punctuation package & The fixed-shape punctuation package that limits source and generated text lengths while preserving the accepted quality envelope \\
+Safe punctuation fallback & The full-transcript punctuation strategy used when correctness and rollback confidence matter more than early visible promotion \\
+Fast-promote-then-refine punctuation & The runtime strategy that first promotes a readable punctuation result from a short recent-token window, then runs a fuller refinement pass to preserve final quality \\
+Encoder-first proof & A historical conservative ASR deployment proof in which only the encoder had the strongest hosted compile evidence \\
+Expanded ASR QNN proof & The later ASR evidence that extended QNN validation to decoder and joiner while preserving transcript parity \\
+Official compiled ASR proof & The final Android evidence whose smoke log selected encoder, decoder, and joiner on QNN HTP \\
 \bottomrule
 \end{tabularx}
 

@@ -28,6 +28,7 @@
 \emergencystretch=2em
 \renewcommand{\arraystretch}{1.15}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
 \title{On-Device Vietnamese Speech Recognition, Punctuation Recovery,\\ and Qualcomm NPU Deployment}
 \author{Technical Report}
@@ -46,8 +47,8 @@
 \input{sections/01-executive-summary}
 \input{sections/02-scope-and-architecture}
 \input{sections/03-codebase-overview}
-\input{sections/03-journey-and-realtime}
 \input{sections/04-python-pipeline}
+\input{sections/03-journey-and-realtime}
 \input{sections/05-qualcomm-and-android}
 \input{sections/06-results-and-future}
 \appendix
