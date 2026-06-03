@@ -1,0 +1,97 @@
+﻿{
+    "bundle_version":  1,
+    "project":  "zipformer",
+    "model_family":  "zipformer-rnnt",
+    "model_name":  "zipformer/precompiled_qnn_onnx",
+    "model_variant":  "precompiled_qnn_onnx",
+    "asset_namespace":  "models/asr/zipformer/precompiled_qnn_onnx",
+    "runtime_kind":  "onnx",
+    "artifacts":  {
+                      "encoder":  "encoder.onnx",
+                      "decoder":  "decoder.onnx",
+                      "joiner":  "joiner.onnx",
+                      "tokens":  "tokens.txt",
+                      "encoder_external_data":  "model.bin",
+                      "io_contract":  "io_contract.json"
+                  },
+    "fixtures":  {
+                     "sample_manifest":  "sample_manifest.jsonl",
+                     "expected_outputs":  "expected_outputs.jsonl"
+                 },
+    "metadata":  {
+                     "sample_rate":  16000,
+                     "feature_dim":  80,
+                     "blank_id":  0,
+                     "context_size":  2,
+                     "fixed_input_shapes":  {
+                                                "encoder":  {
+                                                                "x":  [
+                                                                          1,
+                                                                          2009,
+                                                                          80
+                                                                      ],
+                                                                "x_lens":  [
+                                                                               1
+                                                                           ]
+                                                            },
+                                                "decoder":  {
+                                                                "y":  [
+                                                                          1,
+                                                                          2
+                                                                      ]
+                                                            },
+                                                "joiner":  {
+                                                               "encoder_out":  [
+                                                                                   1,
+                                                                                   512
+                                                                               ],
+                                                               "decoder_out":  [
+                                                                                   1,
+                                                                                   512
+                                                                               ]
+                                                           }
+                                            },
+                     "fixed_encoder_frames":  2009,
+                     "quantization":  {
+                                          "format":  "QDQ",
+                                          "activation_type":  "quint16",
+                                          "weight_type":  "quint8",
+                                          "preset":  "zipformer_sd8g2_balanced",
+                                          "fixed_shapes":  true,
+                                          "phase7_lane":  "ZIP-L2-decoder-joiner-qnn"
+                                      },
+                     "aihub":  {
+                                   "run_label":  "20260522-sm8550-qairt245",
+                                   "target_runtime":  "precompiled_qnn_onnx",
+                                   "device_name":  "Samsung Galaxy S23 (Family)",
+                                   "qairt_version":  "2.45",
+                                   "target_model_id":  "mmd24d33q",
+                                   "io_contract_artifact":  "io_contract",
+                                   "compiled_artifact_key":  "encoder",
+                                   "external_data_artifact_key":  "encoder_external_data",
+                                   "special_handling":  [
+                                                            "truncate_64bit_io required"
+                                                        ],
+                                   "components":  {
+                                                      "encoder":  {
+                                                                      "target_runtime":  "precompiled_qnn_onnx"
+                                                                  },
+                                                      "decoder":  {
+                                                                      "target_runtime":  "precompiled_qnn_onnx"
+                                                                  },
+                                                      "joiner":  {
+                                                                     "target_runtime":  "precompiled_qnn_onnx"
+                                                                 }
+                                                  }
+                               },
+                     "phase7_candidate":  {
+                                              "candidate_label":  "ZIP-L2-decoder-joiner-qnn",
+                                              "component_sources":  {
+                                                                        "encoder":  "precompiled_control",
+                                                                        "decoder":  "quantized_qnn_candidate",
+                                                                        "joiner":  "quantized_qnn_candidate"
+                                                                    },
+                                              "phase7_host_candidate_root":  "D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/zip-l2-decoder-joiner-qnn"
+                                          }
+                 }
+}

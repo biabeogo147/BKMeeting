@@ -1,15 +1,14 @@
 *.txt
 *.onnx
+*.onnx.data
+*.bin
 local.properties
 
 .idea
 build
 .gradle
-vietasr-finetune
-zipformer
-vpcd
-vietnamese-punc-cap-denorm-v1
 /.gradle-local/
 /.android-home/
 third_party
 artifacts
+
