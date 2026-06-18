@@ -341,3 +341,25 @@ This checklist must be repeated after every roadmap phase.
 - [ ] The script emits structured output that later phases can diff.
 - [ ] The metric schema is stable enough that phases `1` through `5` can reuse it unchanged.
 - [ ] The protocol explicitly distinguishes emulator-safe claims from device-only claims.
+
+---
+
+## Completion Status
+
+This protocol has been implemented and its maintained current-state guidance now lives outside `docs/plans/active/`.
+
+## Canonical Docs Updated
+
+- `docs/architecture/testing.md`
+- `docs/improvement-process/phase-stack-comparison-2026-05-24.md`
+
+## Repository Update Notes
+
+- The maintained benchmark entrypoint is now the realtime harness section in `docs/architecture/testing.md`.
+- The repo contains the benchmark scripts this plan called for:
+  - `tools/perf/run-android-realtime-benchmark.ps1`
+  - `tools/perf/summarize-android-realtime-benchmark.ps1`
+- The maintained emulator-safe benchmark contract is enforced through:
+  - `app/src/androidTest/java/com/navis/bkacs/asr/runtime/RealtimePerfInstrumentationTest.java`
+  - `app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java`
+- Cross-phase benchmark outcomes are preserved under `docs/improvement-process/` rather than being kept as a live plan.

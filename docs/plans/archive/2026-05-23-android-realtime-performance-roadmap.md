@@ -31,9 +31,10 @@ The plan is complete only when all of these are true:
 - `CUMULATIVE_ENCODER_FRAMES_PER_RUN` and `CUMULATIVE_DECODE_STEPS_PER_RUN` go down phase by phase until the major shared-path waste is removed.
 - `STRICT_QNN` readiness is not regressed by any shared-path change.
 
-Canonical metric definitions live in:
+Canonical metric definitions and maintained benchmark entrypoints now live in:
 
-- `docs/plans/active/2026-05-23-android-realtime-benchmark-protocol.md`
+- `docs/architecture/testing.md`
+- `docs/plans/archive/2026-05-23-android-realtime-benchmark-protocol.md`
 
 ## Emulator vs Snapdragon: What Gets Solved Where
 
@@ -736,3 +737,31 @@ Capture and keep:
 - [ ] Phase 7B is clearly blocked on device access instead of being faked with emulator claims.
 - [ ] Phase 8 produces a faster primary and fallback VPCD lane with explicit golden-sample evidence.
 - [ ] Every phase leaves behind a benchmark artifact folder with explicit deltas vs the previous phase.
+
+---
+
+## Completion Status
+
+This roadmap is complete as a planning artifact. The implemented phases have been folded into maintained current-state docs and completed-phase evidence files.
+
+## Canonical Docs Updated
+
+- `docs/architecture/testing.md`
+- `docs/improvement-process/phase1-2026-05-23-valid-output-length.md`
+- `docs/improvement-process/phase2-2026-05-23-incremental-partial-decode.md`
+- `docs/improvement-process/phase3-2026-05-23-first-partial-and-partial-policy.md`
+- `docs/improvement-process/phase4-2026-05-23-pipeline-decoupling-and-partial-coalescing.md`
+- `docs/improvement-process/phase5-2026-05-23-dsp-buffering-and-allocation-cleanup.md`
+- `docs/improvement-process/phase6-2026-05-24-final-path-and-punctuation-promotion.md`
+- `docs/improvement-process/phase7-2026-05-24-quantization-and-artifact-refresh.md`
+- `docs/improvement-process/phase8-2026-05-25-vpcd-realtime-acceleration.md`
+- `docs/improvement-process/phase-stack-comparison-2026-05-24.md`
+
+## Repository Update Notes
+
+- The shared realtime benchmark workflow is now maintained through `tools/perf/run-android-realtime-benchmark.ps1`, `tools/perf/summarize-android-realtime-benchmark.ps1`, and `docs/architecture/testing.md`.
+- The phase-by-phase implementation story, metrics, winners, and trade-offs now live in `docs/improvement-process/` as one file per completed phase.
+- Current runtime and deployment guidance for the resulting Android/QNN lane lives under:
+  - `docs/architecture/`
+  - `docs/qnn/`
+- Any new performance effort should start as a fresh dated plan in `docs/plans/active/` instead of reusing this completed roadmap in place.

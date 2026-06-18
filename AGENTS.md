@@ -46,13 +46,32 @@ Do not move model-research logic into `BKMeeting` unless the task explicitly cha
 
 - Update `docs/README.md` whenever the canonical doc topology changes.
 - Update the matching canonical doc when runtime behavior, packaging behavior, or validation flow changes.
+- If a task follows a dated plan, treat doc updates as part of the implementation, not optional cleanup at the end.
 - Move completed work from `docs/plans/active/` into `docs/improvement-process/` as a single completed-phase record.
+- Archive a completed active plan only after its direction and outcomes have been folded into the right maintained docs.
 - Leave `docs/plans/archive/` historical.
 - Leave `docs/report/**` alone unless the task is explicitly report work.
 - Keep canonical docs portable:
   - use repo-relative paths for `BKMeeting` files
   - use placeholders such as `<BKMEETING_ROOT>`, `<PYTHON_MODEL_TEST_ROOT>`, `<ANDROID_SDK_ROOT>`, `<QAIRT_ROOT>`
   - avoid machine-local absolute paths
+
+## Plan Writing And Closure Rules
+
+- Use `docs/plans/active/` only for work that is genuinely still live.
+- Write plans so each phase or task names:
+  - the goal
+  - the files or surfaces expected to change
+  - the verification command or proof that will close the step
+  - the docs that must be updated if the step lands
+- When a plan changes the current repo behavior, update the canonical current-state doc in the same task.
+- When a plan records completed experimental or optimization work, update the matching file under `docs/improvement-process/`.
+- Before archiving a completed plan, add a short markdown closure section such as:
+  - `Completion Status`
+  - `Canonical Docs Updated`
+  - `Repository Update Notes`
+- `Repository Update Notes` should tell future readers which repo files, docs, scripts, tests, or lanes became the new source of truth.
+- If no active work remains, `docs/plans/active/` may contain only its local `README.md`.
 
 ## Testing Guidance By Task Type
 

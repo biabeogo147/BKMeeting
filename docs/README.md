@@ -52,7 +52,7 @@ If you are new to the repo, read the docs in this order:
 - `docs/plans/README.md`
   - explains the difference between active and archived plans, and how they relate to improvement-process evidence
 - `docs/plans/active/`
-  - plans that are still being executed and have not yet been folded into a completed phase record
+  - plans that are still being executed and have not yet been folded into a completed phase record; when no live plan exists this folder may contain only its local `README.md`
 - `docs/plans/archive/`
   - completed or historical plans kept for context
 
@@ -73,6 +73,7 @@ If you are new to the repo, read the docs in this order:
 - Canonical docs should explain the current state only.
 - Improvement-process docs should preserve evidence and completed-phase decisions.
 - Live work belongs in `docs/plans/active/`.
+- Active plans should say which canonical docs must be updated before the plan can be considered complete.
 - Historical detail belongs in `docs/plans/archive/`.
 - Current-state docs should avoid date-based filenames.
 - Canonical docs should use repo-relative paths and placeholders such as `<QNN_SDK_ROOT>` or `<QDC_SESSION_REMOTE_HOST>`, never machine-specific absolute paths.

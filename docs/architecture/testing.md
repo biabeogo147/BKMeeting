@@ -166,6 +166,30 @@ What this covers:
 - default lane selection is `zipformer/fp32` plus `vpcd_balanced`
 - `Test Sample` completes end-to-end on emulator
 
+## Realtime benchmark harness
+
+Use the maintained benchmark harness when comparing realtime phases or validating that a performance change actually improved the shared Android path.
+
+Primary scripts:
+
+```bash
+powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-benchmark.ps1 -Variant cpuCompatDebug -Runs 5 -Label <phase-label>
+powershell -ExecutionPolicy Bypass -File .\tools\perf\summarize-android-realtime-benchmark.ps1
+```
+
+Primary app-side contract:
+
+- `app/src/androidTest/java/com/navis/bkacs/asr/runtime/RealtimePerfInstrumentationTest.java`
+- `app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java`
+
+Use this harness for:
+
+- median and p95 comparison between accepted phases
+- `TTFP_MS`, `PARTIAL_GAP_MS`, `FINAL_MS`, and partial-count tracking
+- emulator-safe validation before asking for a Snapdragon rerun
+
+Historical benchmark-plan detail remains in `docs/plans/archive/2026-05-23-android-realtime-benchmark-protocol.md`, but this section is the maintained current-state entrypoint.
+
 ## Test policy notes
 
 - `zipformer/qnn_u16u8` does not require exact FP32 transcript parity.
