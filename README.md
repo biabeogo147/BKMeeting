@@ -2,6 +2,10 @@
 
 `BKMeeting` is the Android app workspace for the current on-device ASR and punctuation pipeline.
 
+This README is the repo entrypoint for build, run, and validation basics.
+For working rules and repo boundaries, continue with `AGENTS.md`.
+For the full documentation map, continue with `docs/README.md`.
+
 The repo now has one clean runtime story:
 
 - `cpuCompat`
@@ -111,14 +115,16 @@ BKMeeting/
   app/                  Android application module
   modelassets/          install-time model bundles
   docs/                 architecture, runbooks, and plans
+  tools/docs/           docs governance and integrity checks
   tools/qnn/            helper scripts for official Android QNN validation
   gradle/               Gradle wrapper support
 ```
 
 ## Read next
 
+- `AGENTS.md`
 - `docs/README.md`
 - `docs/architecture/overview.md`
 - `docs/architecture/testing.md`
-- `docs/qnn/android-qnn-official-migration.md`
 - `docs/qnn/playbook.md`
+- `docs/qnn/android-qnn-official-migration.md`

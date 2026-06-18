@@ -141,66 +141,66 @@ The cloud-device session was only considered valid once all of these were true l
 
 Task 0 is now in place locally:
 
-- added a host-side punctuation-only latency harness via [eval_vpcd_latency.py](/D:/DS-AI/BKMeeting-Research/python-model-test/scripts/eval_vpcd_latency.py)
-- extended [phase7.py](/D:/DS-AI/BKMeeting-Research/python-model-test/src/aihub/phase7.py) with `evaluate_vpcd_latency(...)` and CLI mode `latency`
-- added TDD coverage in [test_aihub_phase7.py](/D:/DS-AI/BKMeeting-Research/python-model-test/test/test_aihub_phase7.py)
-- added an Android punctuation-only instrumentation harness in [VpcdPerfInstrumentationTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdPerfInstrumentationTest.java)
+- added a host-side punctuation-only latency harness via [eval_vpcd_latency.py](../../../python-model-test/scripts/eval_vpcd_latency.py)
+- extended [phase7.py](../../../python-model-test/src/aihub/phase7.py) with `evaluate_vpcd_latency(...)` and CLI mode `latency`
+- added TDD coverage in [test_aihub_phase7.py](../../../python-model-test/test/test_aihub_phase7.py)
+- added an Android punctuation-only instrumentation harness in [VpcdPerfInstrumentationTest.java](../../app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdPerfInstrumentationTest.java)
 
 Task 1 groundwork is also partially in place locally:
 
-- added [phase8_vpcd.py](/D:/DS-AI/BKMeeting-Research/python-model-test/src/aihub/phase8_vpcd.py) to freeze lane specs and generate override manifests
-- added [build_phase8_vpcd_candidate.py](/D:/DS-AI/BKMeeting-Research/python-model-test/scripts/build_phase8_vpcd_candidate.py) as the lane-builder entrypoint
-- added TDD coverage in [test_aihub_phase8_vpcd.py](/D:/DS-AI/BKMeeting-Research/python-model-test/test/test_aihub_phase8_vpcd.py)
+- added [phase8_vpcd.py](../../../python-model-test/src/aihub/phase8_vpcd.py) to freeze lane specs and generate override manifests
+- added [build_phase8_vpcd_candidate.py](../../../python-model-test/scripts/build_phase8_vpcd_candidate.py) as the lane-builder entrypoint
+- added TDD coverage in [test_aihub_phase8_vpcd.py](../../../python-model-test/test/test_aihub_phase8_vpcd.py)
 - generated override manifests for the full `A0-A4` matrix
 - proved quantize dry-run acceptance for:
   - `VPCD-A1-512x64-L2`
   - `VPCD-A4-384x64-L1`
-- added a regression guard in [test_vpcd_quantize_aihub.py](/D:/DS-AI/BKMeeting-Research/python-model-test/test/test_vpcd_quantize_aihub.py) so retained VPCD quantize resolves repo-relative paths correctly even when invoked from the repo root
+- added a regression guard in [test_vpcd_quantize_aihub.py](../../../python-model-test/test/test_vpcd_quantize_aihub.py) so retained VPCD quantize resolves repo-relative paths correctly even when invoked from the repo root
 
 ## Verification
 
 Host-side:
 
 ```powershell
-& 'D:\Anaconda\envs\speech2text\python.exe' -m pytest D:\DS-AI\BKMeeting-Research\python-model-test\test\test_aihub_phase7.py -q -p no:cacheprovider --basetemp D:\DS-AI\BKMeeting-Research\python-model-test\build\pytest-temp
-& 'D:\Anaconda\envs\speech2text\python.exe' D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_vpcd_latency.py --candidate VPCD-O0-control --model-root D:\DS-AI\BKMeeting-Research\python-model-test\build\model_bundle\vpcd\qnn_fixed_1024x128 --output D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\reports\vpcd-o0-control-latency.json
+python -m pytest <PYTHON_MODEL_TEST_ROOT>\test\test_aihub_phase7.py -q -p no:cacheprovider --basetemp <PYTHON_MODEL_TEST_ROOT>\build\pytest-temp
+python <PYTHON_MODEL_TEST_ROOT>\scripts\eval_vpcd_latency.py --candidate VPCD-O0-control --model-root <PYTHON_MODEL_TEST_ROOT>\build\model_bundle\vpcd\qnn_fixed_1024x128 --output <PYTHON_MODEL_TEST_ROOT>\build\phase8\reports\vpcd-o0-control-latency.json
 ```
 
 Android:
 
 ```powershell
 .\gradlew.bat :app:assembleCpuCompatDebug :app:assembleCpuCompatDebugAndroidTest --no-daemon
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 uninstall com.navis.bkacs
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 uninstall com.navis.bkacs.test
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 install -r D:\DS-AI\BKMeeting-Research\BKMeeting\app\build\outputs\apk\cpuCompat\debug\app-cpuCompat-debug.apk
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 install -r D:\DS-AI\BKMeeting-Research\BKMeeting\app\build\outputs\apk\androidTest\cpuCompat\debug\app-cpuCompat-debug-androidTest.apk
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 shell am instrument -w -e class com.navis.bkacs.postprocess.runtime.VpcdPerfInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5554 uninstall com.navis.bkacs
+adb -s emulator-5554 uninstall com.navis.bkacs.test
+adb -s emulator-5554 install -r <BKMEETING_ROOT>\app\build\outputs\apk\cpuCompat\debug\app-cpuCompat-debug.apk
+adb -s emulator-5554 install -r <BKMEETING_ROOT>\app\build\outputs\apk\androidTest\cpuCompat\debug\app-cpuCompat-debug-androidTest.apk
+adb -s emulator-5554 shell am instrument -w -e class com.navis.bkacs.postprocess.runtime.VpcdPerfInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Task 1 groundwork:
 
 ```powershell
-& 'D:\Anaconda\envs\speech2text\python.exe' D:\DS-AI\BKMeeting-Research\python-model-test\scripts\build_phase8_vpcd_candidate.py --candidate VPCD-A1-512x64-L2 --control-manifest D:\DS-AI\BKMeeting-Research\python-model-test\build\model_bundle\vpcd\qnn_fixed_1024x128\bundle_manifest.json --output-dir D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\manifests --json
-& 'D:\Anaconda\envs\speech2text\python.exe' -m quantize --project vpcd --dry-run --ort-provider cpu --fixed-bundle-manifest D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\manifests\vpcd-a1-512x64-l2.bundle_manifest.json --max-generation-length 64 --aimet-policy-mode decoder_expanded --output-root D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\quantize-dryrun-a1
-& 'D:\Anaconda\envs\speech2text\python.exe' -m quantize --project vpcd --dry-run --ort-provider cpu --fixed-bundle-manifest D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\manifests\vpcd-a4-384x64-l1.bundle_manifest.json --max-generation-length 64 --aimet-policy-mode local_quality_parity --output-root D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\quantize-dryrun-a4
+python <PYTHON_MODEL_TEST_ROOT>\scripts\build_phase8_vpcd_candidate.py --candidate VPCD-A1-512x64-L2 --control-manifest <PYTHON_MODEL_TEST_ROOT>\build\model_bundle\vpcd\qnn_fixed_1024x128\bundle_manifest.json --output-dir <PYTHON_MODEL_TEST_ROOT>\build\phase8\manifests --json
+python -m quantize --project vpcd --dry-run --ort-provider cpu --fixed-bundle-manifest <PYTHON_MODEL_TEST_ROOT>\build\phase8\manifests\vpcd-a1-512x64-l2.bundle_manifest.json --max-generation-length 64 --aimet-policy-mode decoder_expanded --output-root <PYTHON_MODEL_TEST_ROOT>\build\phase8\quantize-dryrun-a1
+python -m quantize --project vpcd --dry-run --ort-provider cpu --fixed-bundle-manifest <PYTHON_MODEL_TEST_ROOT>\build\phase8\manifests\vpcd-a4-384x64-l1.bundle_manifest.json --max-generation-length 64 --aimet-policy-mode local_quality_parity --output-root <PYTHON_MODEL_TEST_ROOT>\build\phase8\quantize-dryrun-a4
 ```
 
 Task 1 local execution:
 
 ```powershell
-& 'D:\Anaconda\envs\speech2text\python.exe' -m quantize --project vpcd --ort-provider cpu --fixed-bundle-manifest D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\manifests\vpcd-a1-512x64-l2.bundle_manifest.json --max-generation-length 64 --aimet-policy-mode decoder_expanded --output-root D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\quantize-a1
-& 'D:\Anaconda\envs\speech2text\python.exe' D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_vpcd_golden.py --candidate VPCD-A1-512x64-L2 --model-root D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\candidate-bundles\vpcd-a1-512x64-l2 --output D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\reports\vpcd-a1-512x64-l2-golden.json
-& 'D:\Anaconda\envs\speech2text\python.exe' D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_vpcd_latency.py --candidate VPCD-A1-512x64-L2 --model-root D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\candidate-bundles\vpcd-a1-512x64-l2 --output D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\reports\vpcd-a1-512x64-l2-latency.json
-& 'D:\Anaconda\envs\speech2text\python.exe' -m quantize --project vpcd --ort-provider cpu --fixed-bundle-manifest D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\manifests\vpcd-a4-384x64-l1.bundle_manifest.json --max-generation-length 64 --aimet-policy-mode local_quality_parity --output-root D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\quantize-a4
-& 'D:\Anaconda\envs\speech2text\python.exe' D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_vpcd_golden.py --candidate VPCD-A4-384x64-L1 --model-root D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\candidate-bundles\vpcd-a4-384x64-l1 --output D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\reports\vpcd-a4-384x64-l1-golden.json
-& 'D:\Anaconda\envs\speech2text\python.exe' D:\DS-AI\BKMeeting-Research\python-model-test\scripts\eval_vpcd_latency.py --candidate VPCD-A4-384x64-L1 --model-root D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\candidate-bundles\vpcd-a4-384x64-l1 --output D:\DS-AI\BKMeeting-Research\python-model-test\build\phase8\reports\vpcd-a4-384x64-l1-latency.json
+python -m quantize --project vpcd --ort-provider cpu --fixed-bundle-manifest <PYTHON_MODEL_TEST_ROOT>\build\phase8\manifests\vpcd-a1-512x64-l2.bundle_manifest.json --max-generation-length 64 --aimet-policy-mode decoder_expanded --output-root <PYTHON_MODEL_TEST_ROOT>\build\phase8\quantize-a1
+python <PYTHON_MODEL_TEST_ROOT>\scripts\eval_vpcd_golden.py --candidate VPCD-A1-512x64-L2 --model-root <PYTHON_MODEL_TEST_ROOT>\build\phase8\candidate-bundles\vpcd-a1-512x64-l2 --output <PYTHON_MODEL_TEST_ROOT>\build\phase8\reports\vpcd-a1-512x64-l2-golden.json
+python <PYTHON_MODEL_TEST_ROOT>\scripts\eval_vpcd_latency.py --candidate VPCD-A1-512x64-L2 --model-root <PYTHON_MODEL_TEST_ROOT>\build\phase8\candidate-bundles\vpcd-a1-512x64-l2 --output <PYTHON_MODEL_TEST_ROOT>\build\phase8\reports\vpcd-a1-512x64-l2-latency.json
+python -m quantize --project vpcd --ort-provider cpu --fixed-bundle-manifest <PYTHON_MODEL_TEST_ROOT>\build\phase8\manifests\vpcd-a4-384x64-l1.bundle_manifest.json --max-generation-length 64 --aimet-policy-mode local_quality_parity --output-root <PYTHON_MODEL_TEST_ROOT>\build\phase8\quantize-a4
+python <PYTHON_MODEL_TEST_ROOT>\scripts\eval_vpcd_golden.py --candidate VPCD-A4-384x64-L1 --model-root <PYTHON_MODEL_TEST_ROOT>\build\phase8\candidate-bundles\vpcd-a4-384x64-l1 --output <PYTHON_MODEL_TEST_ROOT>\build\phase8\reports\vpcd-a4-384x64-l1-golden.json
+python <PYTHON_MODEL_TEST_ROOT>\scripts\eval_vpcd_latency.py --candidate VPCD-A4-384x64-L1 --model-root <PYTHON_MODEL_TEST_ROOT>\build\phase8\candidate-bundles\vpcd-a4-384x64-l1 --output <PYTHON_MODEL_TEST_ROOT>\build\phase8\reports\vpcd-a4-384x64-l1-latency.json
 ```
 
 ## Baseline results
 
 Canonical artifact summary:
 
-- [Phase 8 baseline summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-vpcd-baseline/summary.md)
+- `artifacts/perf/20260525-phase8-vpcd-baseline/summary.md`
 
 Most important numbers:
 
@@ -273,12 +273,12 @@ Task 4 now has its first real local evidence on the Android emulator.
 
 ### What was added
 
-- explicit runtime strategy plumbing was added to [PostProcessConfig.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/api/PostProcessConfig.java)
-- deterministic segmentation/stitch helpers were added in [PunctuationTextSegmentation.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationTextSegmentation.java)
-- strategy-aware punctuation execution was added in [PunctuationInferenceEngine.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngine.java)
-- runtime strategy parsing was added to [AsrConfigLoader.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/asr/api/AsrConfigLoader.java)
-- the base asset config now freezes an explicit `postProcess.strategy` block in [asr_config.json](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/baseassets/asr_config.json)
-- Android instrumentation override plumbing was added in [BenchmarkConfigOverrides.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java)
+- explicit runtime strategy plumbing was added to [PostProcessConfig.java](../../app/src/main/java/com/navis/bkacs/postprocess/api/PostProcessConfig.java)
+- deterministic segmentation/stitch helpers were added in [PunctuationTextSegmentation.java](../../app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationTextSegmentation.java)
+- strategy-aware punctuation execution was added in [PunctuationInferenceEngine.java](../../app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngine.java)
+- runtime strategy parsing was added to [AsrConfigLoader.java](../../app/src/main/java/com/navis/bkacs/asr/api/AsrConfigLoader.java)
+- the base asset config now freezes an explicit `postProcess.strategy` block in [asr_config.json](../../app/src/main/baseassets/asr_config.json)
+- Android instrumentation override plumbing was added in [BenchmarkConfigOverrides.java](../../app/src/main/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java)
 
 ### Important harness fix
 
@@ -287,14 +287,14 @@ The first runtime-scout run exposed a harness bug rather than a model result:
 - `vpcd.strategy.mode` override was applied correctly
 - numeric overrides such as `vpcd.strategy.tail` and `vpcd.strategy.chunk` were silently ignored because instrumentation arguments arrived as strings
 
-That was fixed in [BenchmarkConfigOverrides.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java), and the emulator benchmark pair had to be rebuilt and reinstalled cleanly afterward.
+That was fixed in [BenchmarkConfigOverrides.java](../../app/src/main/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java), and the emulator benchmark pair had to be rebuilt and reinstalled cleanly afterward.
 
 ### Verified local runtime lanes on the current Android control bundle
 
 All numbers below were measured against:
 
 - model namespace `models/punctuation/vpcd/qnn_fixed_1024x128`
-- Android punctuation-only harness [VpcdPerfInstrumentationTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdPerfInstrumentationTest.java)
+- Android punctuation-only harness [VpcdPerfInstrumentationTest.java](../../app/src/androidTest/java/com/navis/bkacs/postprocess/runtime/VpcdPerfInstrumentationTest.java)
 
 #### `VPCD-R0-full-transcript`
 
@@ -382,14 +382,14 @@ That means the current reliable local evidence is:
 
 ### App-level emulator smoke comparison
 
-After freezing the explicit strategy block in [asr_config.json](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/baseassets/asr_config.json), the same emulator smoke harness was run twice:
+After freezing the explicit strategy block in [asr_config.json](../../app/src/main/baseassets/asr_config.json), the same emulator smoke harness was run twice:
 
 - once with the safe baseline `FULL_TRANSCRIPT`
 - once with a temporary `TAIL_WINDOW` override (`tail = 12`), then reverted in-repo back to `FULL_TRANSCRIPT`
 
 #### Safe baseline `FULL_TRANSCRIPT`
 
-From [CpuCompatLaneSmokeTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java) with the explicit safe config:
+From [CpuCompatLaneSmokeTest.java](../../app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java) with the explicit safe config:
 
 - `rawFinalVisibleMs = 2477`
 - `punctuationPromotionMs = 23035`
@@ -436,24 +436,24 @@ Those three issues are now resolved for the primary lane.
 ### What was recovered
 
 1. `A4` was rebuilt again from the real `384 x 64` manifest and re-measured honestly:
-   - [override manifest](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/manifests/vpcd-a4-384x64-l1.bundle_manifest.json)
-   - [quantize report](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/quantize-a4-correct/wint8_aint16_min_max_local_quality_parity/quantize_report.json)
-   - [golden report](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-golden.json)
-   - [latency report](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-latency.json)
+   - [override manifest](../../../python-model-test/build/phase8/manifests/vpcd-a4-384x64-l1.bundle_manifest.json)
+   - [quantize report](../../../python-model-test/build/phase8/quantize-a4-correct/wint8_aint16_min_max_local_quality_parity/quantize_report.json)
+   - [golden report](../../../python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-golden.json)
+   - [latency report](../../../python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-latency.json)
 2. The AI Hub compile job was recovered instead of resubmitted blindly:
    - compile job `jp8w9nxop`
    - target model `mnjd5v7xn`
-   - [compile record](/D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet/compile-run-phase8-a4-384x64-l1.json)
+   - [compile record](../../../python-model-test/build/aihub/records/vpcd_option1_local_aimet/compile-run-phase8-a4-384x64-l1.json)
 3. A real live inference record now exists on the same target family:
    - inference job `j5wmvklmg`
-   - [live record](/D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet/live-run-phase8-a4-384x64-l1.json)
+   - [live record](../../../python-model-test/build/aihub/records/vpcd_option1_local_aimet/live-run-phase8-a4-384x64-l1.json)
 4. The retained deployment tooling was hardened so a Phase 8 VPCD lane can package from an explicit source bundle manifest instead of silently falling back to the control bundle:
-   - [deployment.py](/D:/DS-AI/BKMeeting-Research/python-model-test/src/aihub/deployment.py)
-   - regression coverage in [test_aihub_deployment.py](/D:/DS-AI/BKMeeting-Research/python-model-test/test/test_aihub_deployment.py)
+   - [deployment.py](../../../python-model-test/src/aihub/deployment.py)
+   - regression coverage in [test_aihub_deployment.py](../../../python-model-test/test/test_aihub_deployment.py)
 5. The primary pre-NPU bundle is now fully materialized:
-   - [deployment package](/D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/deploy/vpcd/phase8-a4-384x64-l1/deployment_manifest.json)
-   - [Android-ready bundle](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/android-bundles/vpcd-a4-384x64-l1/bundle_manifest.json)
-   - [compiled metadata](/D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-compiled-metadata.json)
+   - [deployment package](../../../python-model-test/build/aihub/deploy/vpcd/phase8-a4-384x64-l1/deployment_manifest.json)
+   - [Android-ready bundle](../../../python-model-test/build/phase8/android-bundles/vpcd-a4-384x64-l1/bundle_manifest.json)
+   - [compiled metadata](../../../python-model-test/build/phase8/reports/vpcd-a4-384x64-l1-compiled-metadata.json)
 
 ### Verified numbers for the recovered primary lane
 
@@ -491,20 +491,20 @@ The next useful local step was to stop comparing `A4` with a mix of direct engin
 
 ### What changed
 
-- moved [BenchmarkConfigOverrides.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java) into the main source set so both app code and instrumentation can share the same override parser
-- added `applyBenchmarkOverrides(...)` to [AsrViewModel.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/asr/ui/AsrViewModel.java) so benchmark model + strategy overrides can reconfigure the active session cleanly
-- called that override hook from [MainActivity.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/MainActivity.java) right after the selectors are wired
-- updated [CpuCompatLaneSmokeTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java) so it launches `MainActivity` with the instrumentation extras instead of assuming the default punctuation bundle
+- moved [BenchmarkConfigOverrides.java](../../app/src/main/java/com/navis/bkacs/runtime/BenchmarkConfigOverrides.java) into the main source set so both app code and instrumentation can share the same override parser
+- added `applyBenchmarkOverrides(...)` to [AsrViewModel.java](../../app/src/main/java/com/navis/bkacs/asr/ui/AsrViewModel.java) so benchmark model + strategy overrides can reconfigure the active session cleanly
+- called that override hook from [MainActivity.java](../../app/src/main/java/com/navis/bkacs/MainActivity.java) right after the selectors are wired
+- updated [CpuCompatLaneSmokeTest.java](../../app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java) so it launches `MainActivity` with the instrumentation extras instead of assuming the default punctuation bundle
 - added regression coverage in:
-  - [BenchmarkConfigOverridesTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/runtime/BenchmarkConfigOverridesTest.java)
-  - [AsrViewModelTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/asr/ui/AsrViewModelTest.java)
+  - [BenchmarkConfigOverridesTest.java](../../app/src/test/java/com/navis/bkacs/runtime/BenchmarkConfigOverridesTest.java)
+  - [AsrViewModelTest.java](../../app/src/test/java/com/navis/bkacs/asr/ui/AsrViewModelTest.java)
 
 ### Verification
 
 Unit and build verification:
 
 ```powershell
-cd D:\DS-AI\BKMeeting-Research\BKMeeting
+cd <BKMEETING_ROOT>
 .\gradlew.bat :app:testCpuCompatDebugUnitTest --tests "com.navis.bkacs.runtime.BenchmarkConfigOverridesTest" --tests "com.navis.bkacs.asr.ui.AsrViewModelTest" --no-daemon
 .\gradlew.bat :app:testCpuCompatDebugUnitTest --no-daemon
 .\gradlew.bat :app:assembleCpuCompatDebug :app:assembleCpuCompatDebugAndroidTest --no-daemon
@@ -568,14 +568,14 @@ adb -s emulator-5554 shell am instrument -w -r `
 
 Artifacts captured for these four runs:
 
-- [phase8-a4-r0-realtime.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-realtime.txt)
-- [phase8-a4-r0-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-realtime-logcat.txt)
-- [phase8-a4-r0-smoke.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-smoke.txt)
-- [phase8-a4-r0-smoke-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-smoke-logcat.txt)
-- [phase8-a4-r1-tail12-realtime.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-realtime.txt)
-- [phase8-a4-r1-tail12-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-realtime-logcat.txt)
-- [phase8-a4-r1-tail12-smoke.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-smoke.txt)
-- [phase8-a4-r1-tail12-smoke-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-smoke-logcat.txt)
+- [phase8-a4-r0-realtime.txt](../../artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-realtime.txt)
+- [phase8-a4-r0-realtime-logcat.txt](../../artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-realtime-logcat.txt)
+- [phase8-a4-r0-smoke.txt](../../artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-smoke.txt)
+- [phase8-a4-r0-smoke-logcat.txt](../../artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r0-smoke-logcat.txt)
+- [phase8-a4-r1-tail12-realtime.txt](../../artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-realtime.txt)
+- [phase8-a4-r1-tail12-realtime-logcat.txt](../../artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-realtime-logcat.txt)
+- [phase8-a4-r1-tail12-smoke.txt](../../artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-smoke.txt)
+- [phase8-a4-r1-tail12-smoke-logcat.txt](../../artifacts/perf/20260525-phase8-a4-unified-smoke/phase8-a4-r1-tail12-smoke-logcat.txt)
 
 ### Unified app-level results
 
@@ -638,15 +638,15 @@ This proves the artifact is still good, but the `TAIL_WINDOW=12` strategy is not
 
 The first attempt to rerun the `A4` runtime matrix on emulator produced fake zero-cost results because the app-side bundle extractor copied `model.option1.qdq.onnx` but skipped the external-data sidecar `model.option1.qdq.onnx.data`. ORT session init then failed locally and `PunctuationRuntime` fell back to raw text.
 
-That root cause was fixed in [ModelBundleAssetResolver.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/modelbundle/ModelBundleAssetResolver.java) with a regression test in [ModelBundleAssetResolverTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/modelbundle/ModelBundleAssetResolverTest.java). After rebuilding and reinstalling `cpuCompat`, the `A4` runtime matrix was rerun cleanly on the same new 2026-05-26 golden source-of-truth.
+That root cause was fixed in [ModelBundleAssetResolver.java](../../app/src/main/java/com/navis/bkacs/modelbundle/ModelBundleAssetResolver.java) with a regression test in [ModelBundleAssetResolverTest.java](../../app/src/test/java/com/navis/bkacs/modelbundle/ModelBundleAssetResolverTest.java). After rebuilding and reinstalling `cpuCompat`, the `A4` runtime matrix was rerun cleanly on the same new 2026-05-26 golden source-of-truth.
 
 Artifacts:
 
-- [phase8-a4-r0-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r0-newgolden-rerun-logcat.txt)
-- [phase8-a4-r1-tail12-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail12-newgolden-rerun-logcat.txt)
-- [phase8-a4-r1-tail14-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail14-newgolden-rerun-logcat.txt)
-- [phase8-a4-r1-tail16-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail16-newgolden-rerun-logcat.txt)
-- [phase8-a4-r1-tail18-newgolden-rerun-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail18-newgolden-rerun-logcat.txt)
+- [phase8-a4-r0-newgolden-rerun-logcat.txt](../../artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r0-newgolden-rerun-logcat.txt)
+- [phase8-a4-r1-tail12-newgolden-rerun-logcat.txt](../../artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail12-newgolden-rerun-logcat.txt)
+- [phase8-a4-r1-tail14-newgolden-rerun-logcat.txt](../../artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail14-newgolden-rerun-logcat.txt)
+- [phase8-a4-r1-tail16-newgolden-rerun-logcat.txt](../../artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail16-newgolden-rerun-logcat.txt)
+- [phase8-a4-r1-tail18-newgolden-rerun-logcat.txt](../../artifacts/perf/20260526-phase8-a4-tail-matrix-rerun/phase8-a4-r1-tail18-newgolden-rerun-logcat.txt)
 
 ### Clean rerun results
 
@@ -690,9 +690,9 @@ After the extractor fix, `OVERLAP_CHUNKS` was rerun because the earlier "unstabl
 
 Artifacts:
 
-- [phase8-a4-r2-overlap12x4-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap12x4-logcat.txt)
-- [phase8-a4-r2-overlap16x4-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap16x4-logcat.txt)
-- [phase8-a4-r2-overlap16x2-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap16x2-logcat.txt)
+- [phase8-a4-r2-overlap12x4-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap12x4-logcat.txt)
+- [phase8-a4-r2-overlap16x4-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap16x4-logcat.txt)
+- [phase8-a4-r2-overlap16x2-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r2-scout/phase8-a4-r2-overlap16x2-logcat.txt)
 
 Results:
 
@@ -727,23 +727,23 @@ At this point the only remaining runtime family with a realistic chance was `FAS
 
 Key code:
 
-- [PunctuationInferenceEngine.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngine.java)
-- [PunctuationProcessor.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/runtime/PunctuationProcessor.java)
-- [PunctuationRuntime.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/postprocess/runtime/PunctuationRuntime.java)
-- [StreamingAsrOrchestrator.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/main/java/com/navis/bkacs/asr/pipeline/StreamingAsrOrchestrator.java)
+- [PunctuationInferenceEngine.java](../../app/src/main/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngine.java)
+- [PunctuationProcessor.java](../../app/src/main/java/com/navis/bkacs/postprocess/runtime/PunctuationProcessor.java)
+- [PunctuationRuntime.java](../../app/src/main/java/com/navis/bkacs/postprocess/runtime/PunctuationRuntime.java)
+- [StreamingAsrOrchestrator.java](../../app/src/main/java/com/navis/bkacs/asr/pipeline/StreamingAsrOrchestrator.java)
 
 Unit verification:
 
-- [PunctuationInferenceEngineTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngineTest.java)
-- [PunctuationRuntimeTest.java](/D:/DS-AI/BKMeeting-Research/BKMeeting/app/src/test/java/com/navis/bkacs/postprocess/runtime/PunctuationRuntimeTest.java)
+- [PunctuationInferenceEngineTest.java](../../app/src/test/java/com/navis/bkacs/postprocess/model/PunctuationInferenceEngineTest.java)
+- [PunctuationRuntimeTest.java](../../app/src/test/java/com/navis/bkacs/postprocess/runtime/PunctuationRuntimeTest.java)
 
 ### Punctuation-only quality rerun
 
 Artifacts:
 
-- [phase8-a4-r3-fast12-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast12-logcat.txt)
-- [phase8-a4-r3-fast14-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast14-logcat.txt)
-- [phase8-a4-r3-fast18-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast18-logcat.txt)
+- [phase8-a4-r3-fast12-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast12-logcat.txt)
+- [phase8-a4-r3-fast14-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast14-logcat.txt)
+- [phase8-a4-r3-fast18-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r3-scout/phase8-a4-r3-fast18-logcat.txt)
 
 Results:
 
@@ -769,11 +769,11 @@ Interpretation:
 
 Artifacts:
 
-- [phase8-a4-r3-fast12-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast12-realtime-logcat.txt)
-- [phase8-a4-r3-fast14-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast14-realtime-logcat.txt)
-- [phase8-a4-r3-fast18-realtime-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast18-realtime-logcat.txt)
-- [phase8-a4-r3-fast14-smoke-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-smoke/phase8-a4-r3-fast14-smoke-logcat.txt)
-- [phase8-a4-r3-fast14-smoke.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260526-phase8-a4-r3-smoke/phase8-a4-r3-fast14-smoke.txt)
+- [phase8-a4-r3-fast12-realtime-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast12-realtime-logcat.txt)
+- [phase8-a4-r3-fast14-realtime-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast14-realtime-logcat.txt)
+- [phase8-a4-r3-fast18-realtime-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r3-app/phase8-a4-r3-fast18-realtime-logcat.txt)
+- [phase8-a4-r3-fast14-smoke-logcat.txt](../../artifacts/perf/20260526-phase8-a4-r3-smoke/phase8-a4-r3-fast14-smoke-logcat.txt)
+- [phase8-a4-r3-fast14-smoke.txt](../../artifacts/perf/20260526-phase8-a4-r3-smoke/phase8-a4-r3-fast14-smoke.txt)
 
 `RealtimePerfInstrumentationTest`:
 
@@ -835,7 +835,7 @@ the cloud smoke passed:
 
 - `QnnOfficialPrecompiledLaneSmokeTest` -> `OK (1 test)`
 
-Supporting runtime evidence from [qnn-smoke-logcat.txt](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/official-device-validation/20260526-phase8-cloud-a4-r3-fast14/qnn-smoke-logcat.txt):
+Supporting runtime evidence from [qnn-smoke-logcat.txt](../../artifacts/official-device-validation/20260526-phase8-cloud-a4-r3-fast14/qnn-smoke-logcat.txt):
 
 - `PUNCT_RUNTIME ... punctuationModel=QNN_HTP tokenizer=CPU`
 - `ASR_RUNTIME ... encoder=QNN_HTP decoder=QNN_HTP joiner=QNN_HTP`

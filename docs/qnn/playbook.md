@@ -2,10 +2,13 @@
 
 This is the maintained end-to-end runbook for getting a model from `python-model-test` into `BKMeeting` and validating it on Qualcomm QNN HTP.
 
-Use this file for the current path.
+Use this file for the current operator path.
 Use `docs/qnn/android-qnn-official-migration.md` for the migration story, runtime contract, and executed steps that produced the current official lane.
 Use `docs/qnn/qualcomm-official-pipeline-options.md` when you want the Qualcomm-official path options before choosing or revising the repo workflow.
 Use `docs/qnn/validation-log.md` for dated results and blockers.
+
+This file should stay imperative and current-state focused.
+Historical decision trails belong in `docs/improvement-process/` or `docs/qnn/validation-log.md`, not here.
 
 ## Scope
 
@@ -120,9 +123,9 @@ Freeze these exact inputs before any hosted-device rerun.
 - QAIRT version:
   - `2.46.0.260424`
 - Android SDK root:
-  - `D:\dev\android_sdk`
+  - `<ANDROID_SDK_ROOT>`
 - Android NDK root:
-  - `D:\dev\android_sdk\android-ndk-r26c`
+  - `<ANDROID_NDK_ROOT>`
 - Java runtime version:
   - `openjdk version "21" 2023-09-19`
   - `OpenJDK Runtime Environment (build 21+35-2513)`
@@ -779,10 +782,10 @@ LD_LIBRARY_PATH=/data/local/tmp/qnn_probe/arm64-v8a:/data/local/tmp/qnn_probe \
 Windows-host reference build for the current frozen toolchain:
 
 ```powershell
-$Clang = "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\Llvm\x64\bin\clang++.exe"
-$Sysroot = "D:\dev\android_sdk\android-ndk-r26c\toolchains\llvm\prebuilt\linux-x86_64\sysroot"
-$ResourceDir = "D:\dev\android_sdk\android-ndk-r26c\toolchains\llvm\prebuilt\linux-x86_64\lib\clang\17"
-$QairtInclude = "D:\dev\android_sdk\qairt\2.46.0.260424\include"
+$Clang = "<LLVM_CLANGXX>"
+$Sysroot = "<ANDROID_NDK_ROOT>\toolchains\llvm\prebuilt\linux-x86_64\sysroot"
+$ResourceDir = "<ANDROID_NDK_ROOT>\toolchains\llvm\prebuilt\linux-x86_64\lib\clang\17"
+$QairtInclude = "<QAIRT_ROOT>\include"
 
 New-Item -ItemType Directory -Force tools\qnn\build\arm64-v8a | Out-Null
 

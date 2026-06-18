@@ -61,10 +61,10 @@ Observed before implementation:
 ### Emulator verification
 
 ```powershell
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 install -r 'D:\DS-AI\BKMeeting-Research\BKMeeting\app\build\outputs\apk\cpuCompat\debug\app-cpuCompat-debug.apk'
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 install -r 'D:\DS-AI\BKMeeting-Research\BKMeeting\app\build\outputs\apk\androidTest\cpuCompat\debug\app-cpuCompat-debug-androidTest.apk'
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 shell am instrument -w -e class com.navis.bkacs.asr.runtime.RealtimePerfInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 shell am instrument -w -e class com.navis.bkacs.runtime.CpuCompatLaneSmokeTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5554 install -r '<BKMEETING_ROOT>\app\build\outputs\apk\cpuCompat\debug\app-cpuCompat-debug.apk'
+adb -s emulator-5554 install -r '<BKMEETING_ROOT>\app\build\outputs\apk\androidTest\cpuCompat\debug\app-cpuCompat-debug-androidTest.apk'
+adb -s emulator-5554 shell am instrument -w -e class com.navis.bkacs.asr.runtime.RealtimePerfInstrumentationTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5554 shell am instrument -w -e class com.navis.bkacs.runtime.CpuCompatLaneSmokeTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 ### Benchmark capture
@@ -80,12 +80,12 @@ Output root:
 ### User-style UI verification
 
 ```powershell
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 shell am start -n com.navis.bkacs/.MainActivity
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 exec-out uiautomator dump /dev/tty > .\artifacts\android-ui\20260523-phase2-user-flow\ui-initial.xml
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 shell input tap 540 580
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 exec-out uiautomator dump /dev/tty > .\artifacts\android-ui\20260523-phase2-user-flow\ui-mid.xml
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 exec-out uiautomator dump /dev/tty > .\artifacts\android-ui\20260523-phase2-user-flow\ui-final.xml
-& 'D:\dev\android_sdk\platform-tools\adb.exe' -s emulator-5554 logcat -d > .\artifacts\android-ui\20260523-phase2-user-flow\logcat.txt
+adb -s emulator-5554 shell am start -n com.navis.bkacs/.MainActivity
+adb -s emulator-5554 exec-out uiautomator dump /dev/tty > .\artifacts\android-ui\20260523-phase2-user-flow\ui-initial.xml
+adb -s emulator-5554 shell input tap 540 580
+adb -s emulator-5554 exec-out uiautomator dump /dev/tty > .\artifacts\android-ui\20260523-phase2-user-flow\ui-mid.xml
+adb -s emulator-5554 exec-out uiautomator dump /dev/tty > .\artifacts\android-ui\20260523-phase2-user-flow\ui-final.xml
+adb -s emulator-5554 logcat -d > .\artifacts\android-ui\20260523-phase2-user-flow\logcat.txt
 ```
 
 ## Results

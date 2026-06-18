@@ -120,11 +120,11 @@ So Phase 7 now uses two linked evidence surfaces:
 
 Host-side golden root:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128`
+- `../../../python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128`
 
 Report:
 
-- [vpcd-l0-control-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l0-control-golden.json)
+- [vpcd-l0-control-golden.json](../../../python-model-test/build/phase7/reports/vpcd-l0-control-golden.json)
 
 Result:
 
@@ -142,12 +142,12 @@ Result:
 
 Host-side candidate root:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/vpcd-l1-parity-matmul-only`
+- `../../../python-model-test/build/phase7/candidates/vpcd-l1-parity-matmul-only`
 
 Reports:
 
-- [vpcd-l1-parity-matmul-only-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l1-parity-matmul-only-golden.json)
-- [vpcd-l1-parity-matmul-only-host-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l1-parity-matmul-only-host-metadata.json)
+- [vpcd-l1-parity-matmul-only-golden.json](../../../python-model-test/build/phase7/reports/vpcd-l1-parity-matmul-only-golden.json)
+- [vpcd-l1-parity-matmul-only-host-metadata.json](../../../python-model-test/build/phase7/reports/vpcd-l1-parity-matmul-only-host-metadata.json)
 
 Result:
 
@@ -168,13 +168,13 @@ Important interpretation:
 
 Host-side candidate root:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/vpcd-l2-decoder-expanded`
+- `../../../python-model-test/build/phase7/candidates/vpcd-l2-decoder-expanded`
 
 Reports:
 
-- [vpcd-l2-decoder-expanded-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-golden.json)
-- [vpcd-l2-decoder-expanded-host-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-host-metadata.json)
-- [vpcd-l2-decoder-expanded-compiled-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-compiled-metadata.json)
+- [vpcd-l2-decoder-expanded-golden.json](../../../python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-golden.json)
+- [vpcd-l2-decoder-expanded-host-metadata.json](../../../python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-host-metadata.json)
+- [vpcd-l2-decoder-expanded-compiled-metadata.json](../../../python-model-test/build/phase7/reports/vpcd-l2-decoder-expanded-compiled-metadata.json)
 
 Result:
 
@@ -198,11 +198,11 @@ This means `L2` is the first real Phase 7 VPCD challenger that materially expand
 
 Host-side candidate root:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/vpcd-l3-broader-attention-ffn`
+- `../../../python-model-test/build/phase7/candidates/vpcd-l3-broader-attention-ffn`
 
 Report:
 
-- [vpcd-l3-broader-attention-ffn-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l3-broader-attention-ffn-golden.json)
+- [vpcd-l3-broader-attention-ffn-golden.json](../../../python-model-test/build/phase7/reports/vpcd-l3-broader-attention-ffn-golden.json)
 
 Result:
 
@@ -223,11 +223,11 @@ Interpretation:
 
 Host-side candidate root:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/vpcd-l4-aggressive-int8`
+- `../../../python-model-test/build/phase7/candidates/vpcd-l4-aggressive-int8`
 
 Report:
 
-- [vpcd-l4-aggressive-int8-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l4-aggressive-int8-golden.json)
+- [vpcd-l4-aggressive-int8-golden.json](../../../python-model-test/build/phase7/reports/vpcd-l4-aggressive-int8-golden.json)
 
 Result:
 
@@ -250,15 +250,15 @@ Interpretation:
 
 Prepared record:
 
-- [prepared-artifact-20260524-phase7-vpcd-l2.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/prepared-artifact-20260524-phase7-vpcd-l2.json)
+- [prepared-artifact-20260524-phase7-vpcd-l2.json](../../../python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/prepared-artifact-20260524-phase7-vpcd-l2.json)
 
 Compile record:
 
-- [compile-run-20260524-phase7-vpcd-l2.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/compile-run-20260524-phase7-vpcd-l2.json)
+- [compile-run-20260524-phase7-vpcd-l2.json](../../../python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/compile-run-20260524-phase7-vpcd-l2.json)
 
 Live-run record:
 
-- [live-run-20260524-phase7-vpcd-l2.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/live-run-20260524-phase7-vpcd-l2.json)
+- [live-run-20260524-phase7-vpcd-l2.json](../../../python-model-test/build/aihub/records/vpcd_option1_local_aimet_decoder_expanded/live-run-20260524-phase7-vpcd-l2.json)
 
 Key fields:
 
@@ -279,15 +279,15 @@ Recovery note:
 
 Deployment package:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/deploy/vpcd/20260524-phase7-vpcd-l2`
+- `../../../python-model-test/build/aihub/deploy/vpcd/20260524-phase7-vpcd-l2`
 
 Android-ready candidate bundle:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/android-bundles/vpcd-l2-decoder-expanded`
+- `../../../python-model-test/build/phase7/android-bundles/vpcd-l2-decoder-expanded`
 
 Bundle manifest:
 
-- [bundle_manifest.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/android-bundles/vpcd-l2-decoder-expanded/bundle_manifest.json)
+- [bundle_manifest.json](../../../python-model-test/build/phase7/android-bundles/vpcd-l2-decoder-expanded/bundle_manifest.json)
 
 Current intent:
 
@@ -314,11 +314,11 @@ Current interpretation:
 
 Host-side golden root:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/model_bundle/zipformer/fp32`
+- `../../../python-model-test/build/model_bundle/zipformer/fp32`
 
 Report:
 
-- [zip-l0-control-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l0-control-golden.json)
+- [zip-l0-control-golden.json](../../../python-model-test/build/phase7/reports/zip-l0-control-golden.json)
 
 Result:
 
@@ -335,12 +335,12 @@ Result:
 
 Host-side candidate root:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/zip-l1-decoder-qnn`
+- `../../../python-model-test/build/phase7/candidates/zip-l1-decoder-qnn`
 
 Reports:
 
-- [zip-l1-decoder-qnn-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l1-decoder-qnn-golden.json)
-- [zip-l1-decoder-qnn-compiled-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l1-decoder-qnn-compiled-metadata.json)
+- [zip-l1-decoder-qnn-golden.json](../../../python-model-test/build/phase7/reports/zip-l1-decoder-qnn-golden.json)
+- [zip-l1-decoder-qnn-compiled-metadata.json](../../../python-model-test/build/phase7/reports/zip-l1-decoder-qnn-compiled-metadata.json)
 
 Result:
 
@@ -353,9 +353,9 @@ Result:
 
 AI Hub evidence:
 
-- prepared: [prepared-artifact-20260524-phase7-zip-l1-decoder.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_decoder_option1/prepared-artifact-20260524-phase7-zip-l1-decoder.json)
-- compile: [compile-run-20260524-phase7-zip-l1-decoder.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_decoder_option1/compile-run-20260524-phase7-zip-l1-decoder.json)
-- live: [live-run-20260524-phase7-zip-l1-decoder.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_decoder_option1/live-run-20260524-phase7-zip-l1-decoder.json)
+- prepared: [prepared-artifact-20260524-phase7-zip-l1-decoder.json](../../../python-model-test/build/aihub/records/zipformer_decoder_option1/prepared-artifact-20260524-phase7-zip-l1-decoder.json)
+- compile: [compile-run-20260524-phase7-zip-l1-decoder.json](../../../python-model-test/build/aihub/records/zipformer_decoder_option1/compile-run-20260524-phase7-zip-l1-decoder.json)
+- live: [live-run-20260524-phase7-zip-l1-decoder.json](../../../python-model-test/build/aihub/records/zipformer_decoder_option1/live-run-20260524-phase7-zip-l1-decoder.json)
 
 Key fields:
 
@@ -373,12 +373,12 @@ Interpretation:
 
 Host-side candidate root:
 
-- `D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/candidates/zip-l2-decoder-joiner-qnn`
+- `../../../python-model-test/build/phase7/candidates/zip-l2-decoder-joiner-qnn`
 
 Reports:
 
-- [zip-l2-decoder-joiner-qnn-golden.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l2-decoder-joiner-qnn-golden.json)
-- [zip-l2-decoder-joiner-qnn-compiled-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l2-decoder-joiner-qnn-compiled-metadata.json)
+- [zip-l2-decoder-joiner-qnn-golden.json](../../../python-model-test/build/phase7/reports/zip-l2-decoder-joiner-qnn-golden.json)
+- [zip-l2-decoder-joiner-qnn-compiled-metadata.json](../../../python-model-test/build/phase7/reports/zip-l2-decoder-joiner-qnn-compiled-metadata.json)
 
 Result:
 
@@ -392,9 +392,9 @@ Result:
 AI Hub evidence:
 
 - decoder evidence is inherited from `ZIP-L1`
-- joiner prepared: [prepared-artifact-20260524-phase7-zip-l2-joiner.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_joiner_option1/prepared-artifact-20260524-phase7-zip-l2-joiner.json)
-- joiner compile: [compile-run-20260524-phase7-zip-l2-joiner.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_joiner_option1/compile-run-20260524-phase7-zip-l2-joiner.json)
-- joiner live: [live-run-20260524-phase7-zip-l2-joiner.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/aihub/records/zipformer_joiner_option1/live-run-20260524-phase7-zip-l2-joiner.json)
+- joiner prepared: [prepared-artifact-20260524-phase7-zip-l2-joiner.json](../../../python-model-test/build/aihub/records/zipformer_joiner_option1/prepared-artifact-20260524-phase7-zip-l2-joiner.json)
+- joiner compile: [compile-run-20260524-phase7-zip-l2-joiner.json](../../../python-model-test/build/aihub/records/zipformer_joiner_option1/compile-run-20260524-phase7-zip-l2-joiner.json)
+- joiner live: [live-run-20260524-phase7-zip-l2-joiner.json](../../../python-model-test/build/aihub/records/zipformer_joiner_option1/live-run-20260524-phase7-zip-l2-joiner.json)
 
 Key fields:
 
@@ -412,7 +412,7 @@ Interpretation:
 
 Primary evidence:
 
-- [quantization_report.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/quantize/zipformer/qnn_u16u8/quantization_report.json)
+- [quantization_report.json](../../../python-model-test/build/quantize/zipformer/qnn_u16u8/quantization_report.json)
 
 Observed outcome:
 
@@ -430,7 +430,7 @@ Interpretation:
 
 Metadata:
 
-- [vpcd-l0-control-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/vpcd-l0-control-metadata.json)
+- [vpcd-l0-control-metadata.json](../../../python-model-test/build/phase7/reports/vpcd-l0-control-metadata.json)
 
 Important fields:
 
@@ -443,7 +443,7 @@ Important fields:
 
 Metadata:
 
-- [zip-l0-control-metadata.json](D:/DS-AI/BKMeeting-Research/python-model-test/build/phase7/reports/zip-l0-control-metadata.json)
+- [zip-l0-control-metadata.json](../../../python-model-test/build/phase7/reports/zip-l0-control-metadata.json)
 
 Important fields:
 

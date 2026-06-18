@@ -93,12 +93,12 @@ Goal:
 Key commands:
 
 ```powershell
-& 'D:\dev\android_sdk\emulator\emulator.exe' -list-avds
-Get-Content C:\Users\Admin\.android\avd\Pixel_8.avd\emu-launch-params.txt
-$env:ANDROID_AVD_HOME='C:\Users\Admin\.android\avd'
-& 'D:\dev\android_sdk\emulator\emulator.exe' -avd Pixel_8 -no-snapshot-load
-& 'D:\dev\android_sdk\platform-tools\adb.exe' shell dumpsys input
-& 'D:\dev\android_sdk\platform-tools\adb.exe' shell screencap -p /sdcard/screen.png
+emulator -list-avds
+Get-Content <ANDROID_AVD_HOME>\Pixel_8.avd\emu-launch-params.txt
+$env:ANDROID_AVD_HOME='<ANDROID_AVD_HOME>'
+emulator -avd Pixel_8 -no-snapshot-load
+adb shell dumpsys input
+adb shell screencap -p /sdcard/screen.png
 ```
 
 Result:
@@ -152,7 +152,7 @@ Goal:
 Key command:
 
 ```powershell
-git -c safe.directory=D:/DS-AI/BKMeeting-Research/BKMeeting log --oneline --decorate -n 12
+git log --oneline --decorate -n 12
 ```
 
 Result:
@@ -189,7 +189,7 @@ Goal:
 Key commands:
 
 ```powershell
-python .\python-model-test\compile_precompiled.py --device "Samsung Galaxy S23 (Family)" --qairt-version 2.45
+python <PYTHON_MODEL_TEST_ROOT>\compile_precompiled.py --device "Samsung Galaxy S23 (Family)" --qairt-version 2.45
 .\gradlew.bat :app:assembleQnnOfficialArm64Debug --no-daemon
 ```
 
@@ -274,7 +274,7 @@ Goal:
 Key command:
 
 ```powershell
-git -c safe.directory=D:/DS-AI/BKMeeting-Research/BKMeeting status --short
+git status --short
 ```
 
 Result:

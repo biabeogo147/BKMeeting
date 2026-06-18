@@ -4,7 +4,7 @@
 
 **Goal:** Replace the old two-sample speech fixture set with a new ten-sample set, then regenerate `Zipformer` expected outputs and `VPCD` golden samples from the outputs of the current models without running any new quantization or AI Hub compile jobs.
 
-**Architecture:** Keep `sample-1.mp3` as the stable default app sample so `TEST SAMPLE` and existing smoke flows do not need behavior changes, then delete the old `sample-2.wav` and replace the fixture inventory with nine new deterministic samples extracted from `E:\data\vlsp2020_vinai_100h`. Regenerate fixture JSONL files from the outputs of the existing active bundle variants, variant by variant, so the new truth set reflects what the current models actually emit today instead of introducing a new external transcript target.
+**Architecture:** Keep `sample-1.mp3` as the stable default app sample so `TEST SAMPLE` and existing smoke flows do not need behavior changes, then delete the old `sample-2.wav` and replace the fixture inventory with nine new deterministic samples extracted from `<VLSP2020_DATASET_ROOT>`. Regenerate fixture JSONL files from the outputs of the existing active bundle variants, variant by variant, so the new truth set reflects what the current models actually emit today instead of introducing a new external transcript target.
 
 **Tech Stack:** PowerShell, Python 3, Parquet audio extraction, UTF-8 JSONL fixtures, `python-model-test` bundle/runtime helpers, `BKMeeting` modelassets bundles, existing `Zipformer` and `VPCD` inference paths.
 
@@ -108,7 +108,7 @@ The new fixture set should contain:
 
 Recommended deterministic selection rules for the nine new VLSP rows:
 
-1. source only from `E:\data\vlsp2020_vinai_100h\data\train-*.parquet`
+1. source only from `<VLSP2020_DATASET_ROOT>\data\train-*.parquet`
 2. non-empty transcription
 3. transcription contains Vietnamese diacritics
 4. no duplicate transcript after whitespace normalization
@@ -201,8 +201,8 @@ The implementation must explicitly verify that:
 **Files:**
 - Create: `python-model-test/scripts/select_vlsp_fixture_samples.py`
 - Create: `python-model-test/build/fixture_refresh/selected_vlsp_samples.jsonl`
-- Read: `E:\data\vlsp2020_vinai_100h\README.md`
-- Read: `E:\data\vlsp2020_vinai_100h\data\train-*.parquet`
+- Read: `<VLSP2020_DATASET_ROOT>\README.md`
+- Read: `<VLSP2020_DATASET_ROOT>\data\train-*.parquet`
 
 - [ ] **Step 1: Write the selection script skeleton**
 
@@ -229,7 +229,7 @@ Each selected row should record:
 Run:
 
 ```powershell
-python python-model-test/scripts/select_vlsp_fixture_samples.py --dataset-root E:\data\vlsp2020_vinai_100h --count 9 --dry-run --output python-model-test/build/fixture_refresh/selected_vlsp_samples.jsonl
+python python-model-test/scripts/select_vlsp_fixture_samples.py --dataset-root <VLSP2020_DATASET_ROOT> --count 9 --dry-run --output python-model-test/build/fixture_refresh/selected_vlsp_samples.jsonl
 ```
 
 Expected:
@@ -502,7 +502,7 @@ This scope should not force changes to:
 Run:
 
 ```powershell
-cd D:\DS-AI\BKMeeting-Research\python-model-test
+cd <PYTHON_MODEL_TEST_ROOT>
 python -m pytest test/test_zipformer_bundle.py test/test_vpcd_bundle.py test/test_aihub_evaluation.py -q
 ```
 
@@ -515,7 +515,7 @@ Expected:
 Run:
 
 ```powershell
-cd D:\DS-AI\BKMeeting-Research\BKMeeting
+cd <BKMEETING_ROOT>
 .\gradlew.bat :app:assembleCpuCompatDebug :app:assembleCpuCompatDebugAndroidTest --no-daemon
 adb -s emulator-5554 shell am instrument -w -e class com.navis.bkacs.asr.bundle.ZipformerBundleParityTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 adb -s emulator-5554 shell am instrument -w -e class com.navis.bkacs.postprocess.runtime.PunctuationBundleGoldenOutputTest com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner

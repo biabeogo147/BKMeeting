@@ -26,9 +26,9 @@ All three profiles below were measured with the same current benchmark harness a
 
 | Profile | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 | Source of truth |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `phase2-only` | off | on | off | off | off | off | [phase2-only full-metrics summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase2-only-full-metrics-115604/summary.md) |
-| `phase2-phase3` | off | on | on | off | off | off | [phase2-phase3 full-metrics summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase2-phase3-full-metrics-120124/summary.md) |
-| `phase6` | off | on | on | off | off | on | [phase6 summary](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase6-final-path-110419/summary.md) |
+| `phase2-only` | off | on | off | off | off | off | `artifacts/perf/20260524-phase2-only-full-metrics-115604/summary.md` |
+| `phase2-phase3` | off | on | on | off | off | off | `artifacts/perf/20260524-phase2-phase3-full-metrics-120124/summary.md` |
+| `phase6` | off | on | on | off | off | on | `artifacts/perf/20260524-phase6-final-path-110419/summary.md` |
 
 ## Important Interpretation Rule
 
@@ -72,9 +72,9 @@ That is expected. It means:
 
 Representative user-flow artifacts for `Phase 6`:
 
-- [ui-mid.xml](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase6-final-path-110419/run-01/ui-mid.xml)
-- [ui-final.xml](/D:/DS-AI/BKMeeting-Research/BKMeeting/artifacts/perf/20260524-phase6-final-path-110419/run-01/ui-final.xml)
-- [phase6 report](/D:/DS-AI/BKMeeting-Research/BKMeeting/docs/improvement-process/phase6-2026-05-24-final-path-and-punctuation-promotion.md)
+- `artifacts/perf/20260524-phase6-final-path-110419/run-01/ui-mid.xml`
+- `artifacts/perf/20260524-phase6-final-path-110419/run-01/ui-final.xml`
+- [phase6 report](phase6-2026-05-24-final-path-and-punctuation-promotion.md)
 
 ## Apples-to-Apples Metric Comparison
 
