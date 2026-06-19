@@ -92,9 +92,9 @@ public class ModelBundleAssetResolverTest {
             Map<String, byte[]> assets = buildPunctuationAssetMap();
             ModelBundleConfig config = new ModelBundleConfig(
                     "tourmii/vietnamese-punc-cap-denorm-v1",
-                    "models/punctuation/vpcd/qnn_fixed_1024x128",
+                    "models/punctuation/vpcd/precompiled_qnn_onnx",
                     "bundle_manifest.json",
-                    "models/punctuation/vpcd/qnn_fixed_1024x128"
+                    "models/punctuation/vpcd/precompiled_qnn_onnx"
             );
 
             ModelBundleAssetResolver resolver = new ModelBundleAssetResolver(
@@ -109,7 +109,7 @@ public class ModelBundleAssetResolverTest {
             Assert.assertTrue(new File(paths.requireArtifactPath("model")).exists());
             Assert.assertTrue(
                     "Expected ONNX external-data sidecar to be copied beside model artifact",
-                    new File(paths.localBundleDir, "model.option1.qdq.onnx.data").exists()
+                    new File(paths.localBundleDir, "model.bin").exists()
             );
         } finally {
             deleteRecursively(filesDir);
@@ -146,28 +146,29 @@ public class ModelBundleAssetResolverTest {
     private static Map<String, byte[]> buildPunctuationAssetMap() {
         Map<String, byte[]> assets = new HashMap<>();
         assets.put(
-                "models/punctuation/vpcd/qnn_fixed_1024x128/bundle_manifest.json",
+                "models/punctuation/vpcd/precompiled_qnn_onnx/bundle_manifest.json",
                 ("{"
                         + "\"bundle_version\":1,"
                         + "\"project\":\"vpcd\","
                         + "\"model_family\":\"bartpho-seq2seq\","
                         + "\"model_name\":\"tourmii/vietnamese-punc-cap-denorm-v1\","
-                        + "\"model_variant\":\"vpcd-a4-384x64-l1\","
-                        + "\"asset_namespace\":\"models/punctuation/vpcd/qnn_fixed_1024x128\","
-                        + "\"runtime_kind\":\"text_seq2seq\","
-                        + "\"artifacts\":{\"model\":\"model.option1.qdq.onnx\",\"tokenizer_encode\":\"tokenizer.encode.onnx\",\"tokenizer_decode\":\"tokenizer.decode.onnx\",\"tokenizer_to_model_id_map\":\"tokenizer.to_model_id_map.json\",\"model_to_tokenizer_id_map\":\"tokenizer.from_model_id_map.json\"},"
+                        + "\"model_variant\":\"precompiled_qnn_onnx\","
+                        + "\"asset_namespace\":\"models/punctuation/vpcd/precompiled_qnn_onnx\","
+                        + "\"runtime_kind\":\"onnx\","
+                        + "\"artifacts\":{\"model\":\"model.option1.qdq.onnx\",\"tokenizer_encode\":\"tokenizer.encode.onnx\",\"tokenizer_decode\":\"tokenizer.decode.onnx\",\"tokenizer_to_model_id_map\":\"tokenizer.to_model_id_map.json\",\"model_to_tokenizer_id_map\":\"tokenizer.from_model_id_map.json\",\"model_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
                         + "\"fixtures\":{\"golden_samples\":\"golden_samples.jsonl\"},"
                         + "\"metadata\":{\"max_source_length\":384,\"max_decode_length\":64}"
                         + "}")
                         .getBytes(StandardCharsets.UTF_8)
         );
-        assets.put("models/punctuation/vpcd/qnn_fixed_1024x128/model.option1.qdq.onnx", new byte[]{1});
-        assets.put("models/punctuation/vpcd/qnn_fixed_1024x128/model.option1.qdq.onnx.data", new byte[]{2});
-        assets.put("models/punctuation/vpcd/qnn_fixed_1024x128/tokenizer.encode.onnx", new byte[]{3});
-        assets.put("models/punctuation/vpcd/qnn_fixed_1024x128/tokenizer.decode.onnx", new byte[]{4});
-        assets.put("models/punctuation/vpcd/qnn_fixed_1024x128/tokenizer.to_model_id_map.json", "{}".getBytes(StandardCharsets.UTF_8));
-        assets.put("models/punctuation/vpcd/qnn_fixed_1024x128/tokenizer.from_model_id_map.json", "{}".getBytes(StandardCharsets.UTF_8));
-        assets.put("models/punctuation/vpcd/qnn_fixed_1024x128/golden_samples.jsonl", "{}\n".getBytes(StandardCharsets.UTF_8));
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/model.option1.qdq.onnx", new byte[]{1});
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/model.bin", new byte[]{2});
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/io_contract.json", "{}".getBytes(StandardCharsets.UTF_8));
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/tokenizer.encode.onnx", new byte[]{3});
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/tokenizer.decode.onnx", new byte[]{4});
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/tokenizer.to_model_id_map.json", "{}".getBytes(StandardCharsets.UTF_8));
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/tokenizer.from_model_id_map.json", "{}".getBytes(StandardCharsets.UTF_8));
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/golden_samples.jsonl", "{}\n".getBytes(StandardCharsets.UTF_8));
         return assets;
     }
 

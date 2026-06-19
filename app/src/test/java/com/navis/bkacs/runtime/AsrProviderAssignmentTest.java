@@ -9,8 +9,8 @@ public class AsrProviderAssignmentTest {
     @Test
     public void cpuOnlyAssignsAllAsrComponentsToCpu() {
         AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
-                "zipformer/qnn_u16u8",
-                fixedZipformerManifest(),
+                "zipformer/precompiled_qnn_onnx",
+                precompiledZipformerManifest(),
                 new RuntimeConfig()
         );
 
@@ -21,10 +21,10 @@ public class AsrProviderAssignmentTest {
     }
 
     @Test
-    public void autoAssignsOnlyQuantizedFixedShapeZipformerEncoderToQnnHtp() {
+    public void autoAssignsPrecompiledZipformerEncoderToQnnHtp() {
         AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
-                "zipformer/qnn_u16u8",
-                fixedZipformerManifest(),
+                "zipformer/precompiled_qnn_onnx",
+                precompiledZipformerManifest(),
                 new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
         );
 
@@ -48,10 +48,24 @@ public class AsrProviderAssignmentTest {
     }
 
     @Test
-    public void strictDisablesCpuFallbackForQnnRequestedEncoder() {
+    public void autoDoesNotTreatRetiredQuantizedZipformerVariantAsQnnCapable() {
         AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
                 "zipformer/qnn_u16u8",
-                fixedZipformerManifest(),
+                retiredQuantizedZipformerManifest(),
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
+        Assert.assertFalse(assignment.strictQnn);
+    }
+
+    @Test
+    public void strictDisablesCpuFallbackForPrecompiledQnnComponents() {
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                "zipformer/precompiled_qnn_onnx",
+                precompiledZipformerManifest(),
                 new RuntimeConfig(ExecutionMode.QNN_HTP_STRICT, "htp", "balanced", false)
         );
 
@@ -62,30 +76,16 @@ public class AsrProviderAssignmentTest {
     }
 
     @Test
-    public void qnnCpuTestUsesQnnCpuForQuantizedEncoderOnly() {
+    public void qnnCpuTestUsesQnnCpuForPrecompiledEncoderOnly() {
         AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
-                "zipformer/qnn_u16u8",
-                fixedZipformerManifest(),
+                "zipformer/precompiled_qnn_onnx",
+                precompiledZipformerManifest(),
                 new RuntimeConfig(ExecutionMode.QNN_CPU_TEST, "cpu", "balanced", false)
         );
 
         Assert.assertEquals(RuntimeProvider.QNN_CPU, assignment.encoderProvider);
         Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
         Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
-    }
-
-    @Test
-    public void autoAssignsPrecompiledZipformerEncoderToQnnHtp() {
-        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
-                "zipformer/precompiled_qnn_onnx",
-                precompiledZipformerManifest(),
-                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
-        );
-
-        Assert.assertEquals(RuntimeProvider.QNN_HTP, assignment.encoderProvider);
-        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
-        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
-        Assert.assertFalse(assignment.strictQnn);
     }
 
     @Test
@@ -105,8 +105,8 @@ public class AsrProviderAssignmentTest {
     @Test
     public void strictProbeKeepsQnnProvidersAndForcesStrictFallbackDisabled() {
         AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
-                "zipformer/qnn_u16u8",
-                fixedZipformerManifest(),
+                "zipformer/precompiled_qnn_onnx",
+                precompiledZipformerManifest(),
                 new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
         );
 
@@ -117,20 +117,6 @@ public class AsrProviderAssignmentTest {
         Assert.assertEquals(RuntimeProvider.CPU, strictProbe.decoderProvider);
         Assert.assertEquals(RuntimeProvider.CPU, strictProbe.joinerProvider);
         Assert.assertTrue(strictProbe.strictQnn);
-    }
-
-    private static ModelBundleManifest fixedZipformerManifest() {
-        return manifest("{"
-                + "\"bundle_version\":1,"
-                + "\"project\":\"zipformer\","
-                + "\"model_family\":\"zipformer-rnnt\","
-                + "\"model_name\":\"zipformer/qnn_u16u8\","
-                + "\"model_variant\":\"qnn_u16u8\","
-                + "\"asset_namespace\":\"models/asr/zipformer/qnn_u16u8\","
-                + "\"runtime_kind\":\"rnnt_greedy\","
-                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\"},"
-                + "\"metadata\":{\"quantization\":{\"format\":\"QDQ\",\"fixed_shapes\":true},\"fixed_encoder_frames\":2009}"
-                + "}");
     }
 
     private static ModelBundleManifest fp32ZipformerManifest() {
@@ -158,6 +144,20 @@ public class AsrProviderAssignmentTest {
                 + "\"runtime_kind\":\"onnx\","
                 + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\",\"encoder_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
                 + "\"metadata\":{\"aihub\":{\"target_runtime\":\"precompiled_qnn_onnx\",\"components\":{\"encoder\":{\"target_runtime\":\"precompiled_qnn_onnx\"},\"decoder\":{\"target_runtime\":\"cpu_onnx\"},\"joiner\":{\"target_runtime\":\"cpu_onnx\"}}}}"
+                + "}");
+    }
+
+    private static ModelBundleManifest retiredQuantizedZipformerManifest() {
+        return manifest("{"
+                + "\"bundle_version\":1,"
+                + "\"project\":\"zipformer\","
+                + "\"model_family\":\"zipformer-rnnt\","
+                + "\"model_name\":\"zipformer/qnn_u16u8\","
+                + "\"model_variant\":\"qnn_u16u8\","
+                + "\"asset_namespace\":\"models/asr/zipformer/qnn_u16u8\","
+                + "\"runtime_kind\":\"onnx\","
+                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\"},"
+                + "\"metadata\":{\"quantization\":{\"format\":\"QDQ\",\"fixed_shapes\":true},\"qnn_readiness\":{\"target_backend\":\"qnn_htp\",\"fixed_shapes_ready\":true}}"
                 + "}");
     }
 

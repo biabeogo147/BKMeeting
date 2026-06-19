@@ -52,6 +52,9 @@ public final class StreamingPerfSnapshot {
     public final long finalTotalMs;
     public final long rawFinalTotalMs;
     public final long punctuationPromotionMs;
+    public final long sampleDurationMs;
+    public final long rawFinalLagAfterAudioMs;
+    public final long punctuatedFinalLagAfterAudioMs;
     public final int finalPromotionChangedTextCount;
     public final int finalPromotionNoopCount;
     public final List<Long> partialTotalMsSamples;
@@ -98,6 +101,7 @@ public final class StreamingPerfSnapshot {
             long finalTotalMs,
             long rawFinalTotalMs,
             long punctuationPromotionMs,
+            long sampleDurationMs,
             int finalPromotionChangedTextCount,
             int finalPromotionNoopCount,
             List<Long> partialTotalMsSamples,
@@ -146,6 +150,9 @@ public final class StreamingPerfSnapshot {
         this.finalTotalMs = finalTotalMs;
         this.rawFinalTotalMs = Math.max(-1L, rawFinalTotalMs);
         this.punctuationPromotionMs = Math.max(-1L, punctuationPromotionMs);
+        this.sampleDurationMs = Math.max(-1L, sampleDurationMs);
+        this.rawFinalLagAfterAudioMs = lagAfterAudio(this.rawFinalVisibleMs, this.sampleDurationMs);
+        this.punctuatedFinalLagAfterAudioMs = lagAfterAudio(this.punctuatedFinalVisibleMs, this.sampleDurationMs);
         this.finalPromotionChangedTextCount = Math.max(0, finalPromotionChangedTextCount);
         this.finalPromotionNoopCount = Math.max(0, finalPromotionNoopCount);
         this.partialTotalMsSamples = immutableCopy(partialTotalMsSamples);
@@ -173,6 +180,13 @@ public final class StreamingPerfSnapshot {
             return -1L;
         }
         return eventAtMs - runStartedAtMs;
+    }
+
+    private static long lagAfterAudio(long eventOffsetMs, long sampleDurationMs) {
+        if (eventOffsetMs < 0L || sampleDurationMs < 0L) {
+            return -1L;
+        }
+        return eventOffsetMs - sampleDurationMs;
     }
 
     private static List<Long> immutableCopy(List<Long> values) {

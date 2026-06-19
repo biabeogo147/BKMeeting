@@ -16,7 +16,7 @@ public final class PunctuationModelCatalog {
     public static List<ModelOption> all() {
         return Arrays.asList(
                 new ModelOption(
-                        "vietnamese-punc-cap-denorm-v1 (vpcd balanced)",
+                        "VPCD (CPU)",
                         new PostProcessConfig.ModelConfig(
                                 "tourmii/vietnamese-punc-cap-denorm-v1",
                                 "models/punctuation/vpcd/vpcd_balanced",
@@ -26,17 +26,7 @@ public final class PunctuationModelCatalog {
                         everyTarget()
                 ),
                 new ModelOption(
-                        "vietnamese-punc-cap-denorm-v1 (qnn fixed 1024x128)",
-                        new PostProcessConfig.ModelConfig(
-                                "tourmii/vietnamese-punc-cap-denorm-v1",
-                                "models/punctuation/vpcd/qnn_fixed_1024x128",
-                                "bundle_manifest.json",
-                                "models/punctuation/vpcd/qnn_fixed_1024x128"
-                        ),
-                        everyTarget()
-                ),
-                new ModelOption(
-                        "vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)",
+                        "VPCD (NPU)",
                         new PostProcessConfig.ModelConfig(
                                 "tourmii/vietnamese-punc-cap-denorm-v1",
                                 "models/punctuation/vpcd/precompiled_qnn_onnx",

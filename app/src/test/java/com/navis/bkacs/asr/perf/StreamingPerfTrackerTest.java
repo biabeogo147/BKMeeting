@@ -102,6 +102,7 @@ public class StreamingPerfTrackerTest {
     public void snapshot_capturesPhase6RawFinalAndPromotionMetrics() throws Exception {
         StreamingPerfTracker tracker = new StreamingPerfTracker("phase6");
         tracker.markRunStarted(1_000L);
+        invokeTracker(tracker, "recordSampleDuration", 400L);
         invokeTracker(tracker, "recordRawFinalVisible", 1_450L, 90L);
         invokeTracker(tracker, "recordPunctuationPromotionStarted", 1_460L);
         invokeTracker(tracker, "recordPunctuatedFinalVisible", 1_720L, 260L, true);
@@ -114,6 +115,9 @@ public class StreamingPerfTrackerTest {
         Assert.assertEquals(460L, readLongField(snapshot, "punctuationStartedMs"));
         Assert.assertEquals(720L, readLongField(snapshot, "punctuatedFinalVisibleMs"));
         Assert.assertEquals(120L, readLongField(snapshot, "punctuationPromotionMs"));
+        Assert.assertEquals(400L, readLongField(snapshot, "sampleDurationMs"));
+        Assert.assertEquals(50L, readLongField(snapshot, "rawFinalLagAfterAudioMs"));
+        Assert.assertEquals(320L, readLongField(snapshot, "punctuatedFinalLagAfterAudioMs"));
         Assert.assertEquals(1, readIntField(snapshot, "finalPromotionChangedTextCount"));
         Assert.assertEquals(1, readIntField(snapshot, "finalPromotionNoopCount"));
     }

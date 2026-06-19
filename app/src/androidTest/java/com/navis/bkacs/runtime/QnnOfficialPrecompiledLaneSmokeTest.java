@@ -37,6 +37,11 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
     @Test
     public void qnnOfficialBuild_autoDetectsPrecompiledLane_andRunsSample() {
         Assume.assumeTrue(
+                "Requires qnnOfficialArm64 surface with official QNN runtime packaging.",
+                QnnInstrumentationTestSupport.isOfficialQnnPackagedSurface()
+        );
+
+        Assume.assumeTrue(
                 "Set qnn.htp.required=true to run smoke validation on a Snapdragon device.",
                 QnnInstrumentationTestSupport.requireQnnHtp()
         );
@@ -46,7 +51,7 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
         boolean hasPunctuationOverride = BenchmarkConfigOverrides.hasPostProcessOverrides(arguments);
         String expectedPunctuationDisplay = BenchmarkConfigOverrides.readDisplayName(
                 arguments,
-                "vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)"
+                "VPCD (NPU)"
         );
         scenario = ActivityScenario.launch(buildLaunchIntent(arguments));
         if (hasPunctuationOverride) {
@@ -62,12 +67,16 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
         scenario.onActivity(activity -> {
             Spinner asrSpinner = activity.findViewById(R.id.spinner_model);
             Spinner punctuationSpinner = activity.findViewById(R.id.spinner_punctuation_model);
+            Spinner sampleSpinner = activity.findViewById(R.id.spinner_sample);
             Button sampleButton = activity.findViewById(R.id.btn_test_sample);
 
-            Assert.assertEquals("zipformer/precompiled_qnn_onnx", String.valueOf(asrSpinner.getSelectedItem()));
+            Assert.assertEquals(2, asrSpinner.getAdapter().getCount());
+            Assert.assertEquals(2, punctuationSpinner.getAdapter().getCount());
+            Assert.assertTrue("expected bundled samples", sampleSpinner.getAdapter().getCount() > 0);
+            Assert.assertEquals("Zipformer (NPU)", String.valueOf(asrSpinner.getSelectedItem()));
             if (!hasPunctuationOverride) {
                 Assert.assertEquals(
-                        "vietnamese-punc-cap-denorm-v1 (precompiled qnn onnx)",
+                        "VPCD (NPU)",
                         String.valueOf(punctuationSpinner.getSelectedItem())
                 );
             }
@@ -85,6 +94,11 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
             sampleButton.performClick();
         });
 
+        waitUntil("sample partial transcript", activity ->
+                "RUNNING".equals(text(activity, R.id.tv_state))
+                        && !text(activity, R.id.tv_realtime).trim().isEmpty()
+        );
+
         waitUntil("sample inference completion", activity -> {
             String state = text(activity, R.id.tv_state);
             String finalText = text(activity, R.id.tv_final).trim();
@@ -92,9 +106,11 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
         });
 
         scenario.onActivity(activity -> {
+            String rawText = text(activity, R.id.tv_raw_output).trim();
             String finalText = text(activity, R.id.tv_final).trim();
             String lastError = text(activity, R.id.tv_last_error).trim();
 
+            Assert.assertFalse(rawText, rawText.isEmpty());
             Assert.assertFalse(finalText, finalText.startsWith("Model not ready"));
             Assert.assertFalse(finalText, finalText.startsWith("Decode error:"));
             Assert.assertFalse(finalText, finalText.isEmpty());
@@ -122,6 +138,7 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
                 "state=" + text(activity, R.id.tv_state)
                         + ", lane=" + text(activity, R.id.tv_runtime_lane)
                         + ", realtime=" + text(activity, R.id.tv_realtime)
+                        + ", raw=" + text(activity, R.id.tv_raw_output)
                         + ", final=" + text(activity, R.id.tv_final)
                         + ", error=" + text(activity, R.id.tv_last_error)
                         + ", tokens=" + text(activity, R.id.tv_tokens)

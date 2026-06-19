@@ -50,6 +50,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
 
     private final Context appContext;
     private final BackpressurePolicy backpressurePolicy;
+    private final MonotonicClock monotonicClock;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final Object queueLock = new Object();
     private final Object partialDispatchLock = new Object();
@@ -111,9 +112,32 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     }
 
     public StreamingAsrOrchestrator(Context context, BackpressurePolicy backpressurePolicy) {
+        this(context, backpressurePolicy, SYSTEM_MONOTONIC_CLOCK);
+    }
+
+    StreamingAsrOrchestrator(Context context, BackpressurePolicy backpressurePolicy, MonotonicClock monotonicClock) {
         this.appContext = context.getApplicationContext();
         this.backpressurePolicy = backpressurePolicy;
+        this.monotonicClock = monotonicClock == null ? SYSTEM_MONOTONIC_CLOCK : monotonicClock;
     }
+
+    interface MonotonicClock {
+        long nowMs();
+
+        void sleepMs(long durationMs);
+    }
+
+    private static final MonotonicClock SYSTEM_MONOTONIC_CLOCK = new MonotonicClock() {
+        @Override
+        public long nowMs() {
+            return SystemClock.elapsedRealtime();
+        }
+
+        @Override
+        public void sleepMs(long durationMs) {
+            SystemClock.sleep(Math.max(0L, durationMs));
+        }
+    };
 
     static PartialDispatchAction planPartialDispatch(boolean enablePhase4, boolean decodeInFlight, boolean hasPendingRequest) {
         if (!enablePhase4) {
@@ -123,6 +147,29 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             return PartialDispatchAction.SUBMIT_ASYNC;
         }
         return hasPendingRequest ? PartialDispatchAction.REPLACE_PENDING : PartialDispatchAction.QUEUE_LATEST;
+    }
+
+    static long computeSamplePlaybackDelayMs(long playbackStartMs, long sampleOffsetMs, long nowMs) {
+        long targetAtMs = playbackStartMs + Math.max(0L, sampleOffsetMs);
+        return Math.max(0L, targetAtMs - nowMs);
+    }
+
+    static long awaitScheduledSampleTimeMs(MonotonicClock clock, long playbackStartMs, long sampleOffsetMs) {
+        long scheduledTimeMs = playbackStartMs + Math.max(0L, sampleOffsetMs);
+        waitUntilSampleTimeMs(clock, scheduledTimeMs);
+        return scheduledTimeMs;
+    }
+
+    static void awaitSampleCompletionMs(MonotonicClock clock, long playbackStartMs, long sampleDurationMs) {
+        waitUntilSampleTimeMs(clock, playbackStartMs + Math.max(0L, sampleDurationMs));
+    }
+
+    private static void waitUntilSampleTimeMs(MonotonicClock clock, long scheduledTimeMs) {
+        MonotonicClock activeClock = clock == null ? SYSTEM_MONOTONIC_CLOCK : clock;
+        long delayMs = Math.max(0L, scheduledTimeMs - activeClock.nowMs());
+        if (delayMs > 0L) {
+            activeClock.sleepMs(delayMs);
+        }
     }
 
     @Override
@@ -246,16 +293,43 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             return;
         }
         try {
-            List<AudioFrame> frames = SampleAudioFrameExtractor.extractFramesFromAsset(
+            SampleAudioFrameExtractor.SampleSequence sequence = SampleAudioFrameExtractor.extractSequenceFromAsset(
                     appContext,
                     assetPath,
                     config.asr.audio.sampleRate,
                     config.asr.audio.chunkMs
             );
-            runExternalFrames(frames, PartialEmissionMode.SAMPLE_THROTTLED);
+            runPacedSample(sequence);
         } catch (Exception e) {
             emit(new RecognitionEvent.Error("SAMPLE_DECODE_FAILED", e.getMessage(), e));
         }
+    }
+
+    private void runPacedSample(SampleAudioFrameExtractor.SampleSequence sequence) {
+        if (sequence == null || preprocessor == null || vad == null || inference == null) {
+            return;
+        }
+        beginPerfRun("sample");
+        if (perfTracker != null) {
+            perfTracker.recordSampleDuration(sequence.durationMs);
+        }
+        emit(new RecognitionEvent.StateChanged(RecognizerState.RUNNING));
+        long playbackStartMs = monotonicClock.nowMs();
+        for (SampleAudioFrameExtractor.SampleChunk chunk : sequence.chunks) {
+            long captureTimeMs = awaitScheduledSampleTimeMs(
+                    monotonicClock,
+                    playbackStartMs,
+                    chunk.sampleOffsetMs
+            );
+            processFrame(
+                    new AudioFrame(chunk.samples, sequence.sampleRate, sequence.channels, captureTimeMs),
+                    PartialEmissionMode.SAMPLE_THROTTLED
+            );
+        }
+        awaitSampleCompletionMs(monotonicClock, playbackStartMs, sequence.durationMs);
+        waitForFinalPromotion(flushFinalSegment(true));
+        emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
+        finishPerfRun();
     }
 
     private void startPipelineWorker() {

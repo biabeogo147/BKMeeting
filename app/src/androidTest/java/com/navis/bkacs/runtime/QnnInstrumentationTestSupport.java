@@ -8,6 +8,7 @@ import android.os.SystemClock;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.navis.bkacs.BuildConfig;
 import com.navis.bkacs.asr.api.AsrConfig;
 import com.navis.bkacs.modelbundle.ModelBundleManifest;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
@@ -30,8 +31,6 @@ public final class QnnInstrumentationTestSupport {
     private static final String ARG_QNN_SOC_MODEL = "qnn.ort.socModel";
     private static final String ARG_QNN_HTP_ARCH = "qnn.ort.htpArch";
     private static final String ARG_QNN_DEVICE_ID = "qnn.ort.deviceId";
-    private static final String ZIPFORMER_QNN_NAMESPACE = "models/asr/zipformer/qnn_u16u8";
-    private static final String VPCD_QNN_NAMESPACE = "models/punctuation/vpcd/qnn_fixed_1024x128";
     private static final String ZIPFORMER_PRECOMPILED_NAMESPACE =
             "models/asr/zipformer/precompiled_qnn_onnx";
     private static final String VPCD_PRECOMPILED_NAMESPACE =
@@ -55,6 +54,13 @@ public final class QnnInstrumentationTestSupport {
 
     public static boolean requireQnnHtp() {
         return booleanArg(ARG_QNN_HTP_REQUIRED, false);
+    }
+
+    public static boolean isOfficialQnnPackagedSurface() {
+        return QnnRuntimeSurfaceContract.usesOfficialAndroidQnn(
+                BuildConfig.RUNTIME_SURFACE,
+                BuildConfig.QNN_RUNTIME_PACKAGED
+        );
     }
 
     public static boolean allowAutoQnnSuccess() {
@@ -89,31 +95,12 @@ public final class QnnInstrumentationTestSupport {
         );
     }
 
-    public static AsrConfig.ModelConfig zipformerQnnModelConfig() {
-        return new AsrConfig.ModelConfig(
-                "zipformer/qnn_u16u8",
-                ZIPFORMER_QNN_NAMESPACE,
-                "bundle_manifest.json",
-                ZIPFORMER_QNN_NAMESPACE
-        );
-    }
-
     public static AsrConfig.ModelConfig zipformerPrecompiledQnnModelConfig() {
         return new AsrConfig.ModelConfig(
                 "zipformer/precompiled_qnn_onnx",
                 ZIPFORMER_PRECOMPILED_NAMESPACE,
                 "bundle_manifest.json",
                 ZIPFORMER_PRECOMPILED_NAMESPACE
-        );
-    }
-
-    public static PostProcessConfig.ModelConfig vpcdQnnModelConfig() {
-        return new PostProcessConfig.ModelConfig(
-                "tourmii/vietnamese-punc-cap-denorm-v1",
-                VPCD_QNN_NAMESPACE,
-                "bundle_manifest.json",
-                VPCD_QNN_NAMESPACE,
-                false
         );
     }
 

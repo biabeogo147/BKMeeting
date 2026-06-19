@@ -1,139 +1,119 @@
 # Architecture Overview
 
-This document describes the current Android runtime shape of `BKMeeting`.
+This document describes the maintained Android runtime shape of `BKMeeting`.
 
-For a top-level docs index, start with `docs/README.md`.
+## Repo ownership
 
-## What this repo owns
+`BKMeeting` owns:
 
-`BKMeeting` is the Android workspace for:
+- Android UI and session orchestration
+- manifest-driven bundle loading
+- provider-aware CPU / QNN runtime wiring
+- official Android QNN packaging and device validation
 
-- streaming ASR
-- punctuation, capitalization, and denormalization post-processing
-- manifest-driven model loading from shared Python-exported bundles
-- provider-aware runtime selection for CPU, QNN fallback, and strict QNN validation
+`python-model-test` remains the source of truth for:
 
-The Python repo `python-model-test` remains the source of truth for model export, quantization, fixed-shape preparation, and bundle verification.
+- model export
+- quantization
+- AI Hub precompiled bundle synthesis
+- host-side bundle verification
 
-## Repo map
+## Canonical bundle namespaces
 
-```text
-BKMeeting/
-  app/                    Android application module
-  modelassets/            install-time asset pack with model bundles
-  docs/                   canonical docs and historical plans
-  tools/qnn/              helper scripts for ORT/QNN packaging
-```
-
-## Canonical model namespaces
-
-The app currently uses these bundle namespaces:
+The live Android package only keeps these namespaces:
 
 - `models/asr/zipformer/fp32`
-- `models/asr/zipformer/qnn_u16u8`
+- `models/asr/zipformer/precompiled_qnn_onnx`
 - `models/punctuation/vpcd/vpcd_balanced`
-- `models/punctuation/vpcd/qnn_fixed_1024x128`
+- `models/punctuation/vpcd/precompiled_qnn_onnx`
 
-The CPU-safe baselines are:
+These map to the user-facing selectors:
 
-- `models/asr/zipformer/fp32`
-- `models/punctuation/vpcd/vpcd_balanced`
+- `Zipformer (CPU)`
+- `Zipformer (NPU)`
+- `VPCD (CPU)`
+- `VPCD (NPU)`
 
-The current QNN candidates are:
+## Runtime flow
 
-- `models/asr/zipformer/qnn_u16u8`
-- `models/punctuation/vpcd/qnn_fixed_1024x128`
+1. `MainActivity` binds controls and renders transcript state.
+2. `AsrViewModel` owns lane selection, sample selection, and engine lifecycle.
+3. `StreamingAsrOrchestrator` runs audio ingest, VAD, inference, and final promotion.
+4. `StreamingInferenceEngine` runs Zipformer encoder / decoder / joiner.
+5. `PunctuationRuntime` promotes raw final text into punctuated text when enabled.
 
-## Shared bundle contract
+## UI contract
 
-The Android app and the Python repo now meet on one shared contract:
+The screen is split into:
 
-1. `python-model-test` exports a bundle with `bundle_manifest.json`
-2. `modelassets/` packages that bundle under `models/...`
-3. Android resolves the bundle through the shared `modelbundle` layer
-4. runtime files are copied into app-local storage under `filesDir/<namespace>`
-5. ONNX Runtime opens those staged local files
+- `Session Controls`
+- `Transcript Outputs`
+- `Token timestamps`
 
-This shared flow is used by both ASR and punctuation.
+Transcript state is intentionally separate:
 
-## Android runtime pipeline
+- `realtimeText` -> realtime partial transcript
+- `rawFinalText` -> raw post-ASR transcript before punctuation
+- `finalText` -> punctuated / cased output
 
-At a high level, the runtime flow is:
+## Realtime sample semantics
 
-1. `MainActivity` collects user actions and observes UI state
-2. `AsrViewModel` owns session orchestration and model selection
-3. `StreamingAsrOrchestrator` owns the recognition pipeline
-4. audio moves through queueing, optional preprocess, VAD, and feature extraction
-5. `StreamingInferenceEngine` runs Zipformer encoder, decoder, and joiner
-6. `PunctuationRuntime` runs the punctuation stage on decoded text
-7. diagnostics report the requested execution mode, selected execution mode, component providers, and fallback reason when applicable
+`Test Sample` no longer fast-feeds decoded audio.
 
-## Runtime provider policy
+Current behavior:
 
-The runtime supports these execution modes:
+- the ASR bundle supplies sample metadata through `sample_manifest.jsonl`
+- the UI stores the selected sample in ViewModel state
+- sample chunks carry audio-relative offsets
+- chunks are released only when their wall-clock playback time arrives
+- `AudioFrame.captureTimeMs` is set from the scheduled playback point
+- raw final and punctuated final are held until playback has reached sample end
+
+This keeps partial throttling and perf diagnostics aligned with realtime behavior.
+
+## Provider policy
+
+Supported execution modes remain:
 
 - `CPU_ONLY`
 - `AUTO_QNN_HTP_THEN_CPU`
 - `QNN_HTP_STRICT`
 - `QNN_CPU_TEST`
 
-Provider placement is intentionally component-level:
+Live lane intent:
 
-- Zipformer `qnn_u16u8`
-  - first QNN target: encoder
-  - CPU in the first slice: decoder and joiner
-- VPCD `qnn_fixed_1024x128`
-  - first QNN target: `model.mobile.onnx`
-  - CPU in the first slice: tokenizer encode and decode graphs
-- VPCD `vpcd_balanced`
-  - CPU only, because it remains the dynamic-shape baseline
+- CPU surfaces default to the FP32 ASR + CPU VPCD pair
+- packaged Snapdragon surfaces default to the precompiled QNN pair
+- diagnostics log requested mode, selected mode, providers, and fallback reason
 
-`AUTO_QNN_HTP_THEN_CPU` tries QNN only where the selected bundle and policy allow it, then recreates CPU sessions if QNN setup fails.
+Precompiled placement today:
 
-`QNN_HTP_STRICT` is validation-only. It must fail loudly when the requested QNN placement cannot be created.
+- Zipformer precompiled lane
+  - encoder may run on QNN HTP
+  - decoder and joiner may stay on CPU depending on manifest metadata
+- VPCD precompiled lane
+  - model session may run on QNN HTP
+  - tokenizer graphs remain CPU-side
 
-## Fixed-shape handling
+## Delivery model
 
-The QNN candidates rely on fixed-shape metadata from the bundle manifest.
+`modelassets/` is the install-time asset-pack source.
 
-### Zipformer
+Developer behavior:
 
-For `models/asr/zipformer/qnn_u16u8`, Android reads:
+- debug APKs mirror `modelassets/src/main/assets` into the base APK for local runs
+- bundle flows keep the same namespaces while delivering through the asset-pack path
 
-- `metadata.fixed_encoder_frames`
+The runtime always resolves bundles through the same `models/...` namespace contract.
 
-or the equivalent:
+## Verification posture
 
-- `metadata.fixed_input_shapes.encoder.x[1]`
+The maintained verification set covers:
 
-The runtime pads encoder features to that fixed frame count while still passing the real frame count through `x_lens`.
-
-### VPCD
-
-For `models/punctuation/vpcd/qnn_fixed_1024x128`, the bundle carries fixed input sizes for the model session. Tokenizer graphs remain separate and stay on CPU in the first QNN slice.
-
-## Delivery behavior
-
-`modelassets/` is an install-time Play Asset Delivery pack.
-
-Two developer flows matter:
-
-- debug APK builds mirror `modelassets/src/main/assets` into the base APK
-- bundle builds keep model files in the install-time asset pack path
-
-The runtime code stays stable because the app always resolves models through the same `models/...` namespaces.
-
-## Current verification posture
-
-The repo already has:
-
-- unit tests for shared bundle loading and runtime config
-- instrumentation tests for punctuation tokenizer parity and bundle parity
-- instrumentation tests for ASR bundle parity
-- AUTO fallback tests for ASR and VPCD
-- strict QNN device tests for ASR and VPCD
-
-The official Android QNN lane has already been proven on a Snapdragon 8 Gen 2 target through strict precompiled device tests and real app smoke. Emulator-only work remains useful for shared app logic and UI contracts, but it does not replace physical-device HTP proof.
+- unit tests for bundle loading, provider assignment, UI state, and realtime perf math
+- emulator-safe smoke for the CPU lane and new transcript UI shape
+- strict Snapdragon validation for precompiled ASR and precompiled VPCD
+- app-level precompiled smoke on the official QNN Android surface
 
 ## Read next
 

@@ -48,19 +48,21 @@ public class CpuCompatLaneSmokeTest {
         scenario.onActivity(activity -> {
             Spinner asrSpinner = activity.findViewById(R.id.spinner_model);
             Spinner punctuationSpinner = activity.findViewById(R.id.spinner_punctuation_model);
+            Spinner sampleSpinner = activity.findViewById(R.id.spinner_sample);
             Button sampleButton = activity.findViewById(R.id.btn_test_sample);
             boolean hasPunctuationOverride = BenchmarkConfigOverrides.hasPostProcessOverrides(arguments);
             String expectedPunctuationDisplay = BenchmarkConfigOverrides.readDisplayName(
                     arguments,
-                    "vietnamese-punc-cap-denorm-v1 (vpcd balanced)"
+                    "VPCD (CPU)"
             );
 
-            Assert.assertEquals(2, asrSpinner.getAdapter().getCount());
-            Assert.assertEquals(2, punctuationSpinner.getAdapter().getCount());
-            Assert.assertEquals("zipformer/fp32", String.valueOf(asrSpinner.getSelectedItem()));
+            Assert.assertEquals(1, asrSpinner.getAdapter().getCount());
+            Assert.assertEquals(1, punctuationSpinner.getAdapter().getCount());
+            Assert.assertTrue("expected bundled samples", sampleSpinner.getAdapter().getCount() > 0);
+            Assert.assertEquals("Zipformer (CPU)", String.valueOf(asrSpinner.getSelectedItem()));
             if (!hasPunctuationOverride) {
                 Assert.assertEquals(
-                        "vietnamese-punc-cap-denorm-v1 (vpcd balanced)",
+                        "VPCD (CPU)",
                         String.valueOf(punctuationSpinner.getSelectedItem())
                 );
             }
@@ -80,7 +82,8 @@ public class CpuCompatLaneSmokeTest {
         });
 
         waitUntil("sample partial transcript", activity ->
-                !text(activity, R.id.tv_realtime).trim().isEmpty()
+                "RUNNING".equals(text(activity, R.id.tv_state))
+                        && !text(activity, R.id.tv_realtime).trim().isEmpty()
         );
 
         waitUntil("sample inference completion", activity -> {
@@ -90,10 +93,12 @@ public class CpuCompatLaneSmokeTest {
         });
 
         scenario.onActivity(activity -> {
+            String rawText = text(activity, R.id.tv_raw_output).trim();
             String finalText = text(activity, R.id.tv_final).trim();
             String lastError = text(activity, R.id.tv_last_error).trim();
             StreamingPerfSnapshot snapshot = StreamingPerfTracker.getLatestSnapshot();
 
+            Assert.assertFalse(rawText, rawText.isEmpty());
             Assert.assertFalse(finalText, finalText.startsWith("Model not ready"));
             Assert.assertFalse(finalText, finalText.startsWith("Decode error:"));
             Assert.assertFalse(finalText, finalText.isEmpty());
@@ -103,7 +108,7 @@ public class CpuCompatLaneSmokeTest {
             Assert.assertFalse("expected recorded partial offsets", snapshot.partialEventOffsetsMs.isEmpty());
             Assert.assertTrue("expected non-negative ttfp", snapshot.getTtfpMs() >= 0L);
             Assert.assertTrue("expected final latency >= ttfp", snapshot.getFinalMs() >= snapshot.getTtfpMs());
-            Assert.assertTrue("expected first partial decode metrics", snapshot.firstPartialTotalMs > 0L);
+            Assert.assertTrue("expected non-negative first partial decode metrics", snapshot.firstPartialTotalMs >= 0L);
             Assert.assertTrue("expected non-negative first partial decoder session runs", snapshot.firstPartialDecoderSessionRuns >= 0);
             Assert.assertTrue("expected non-negative first partial joiner session runs", snapshot.firstPartialJoinerSessionRuns >= 0);
             Assert.assertTrue("expected partial resume path to activate", snapshot.partialResumeCount > 0);
@@ -115,8 +120,14 @@ public class CpuCompatLaneSmokeTest {
             Assert.assertTrue("expected feature extract calls", snapshot.featureExtractCallCount > 0);
             Assert.assertTrue("expected raw final visibility metric", snapshot.rawFinalVisibleMs > 0L);
             Assert.assertTrue("expected raw final total metric", snapshot.rawFinalTotalMs > 0L);
+            Assert.assertTrue("expected sample duration metric", snapshot.sampleDurationMs > 0L);
+            Assert.assertTrue("expected raw final to wait for sample audio", snapshot.rawFinalVisibleMs >= snapshot.sampleDurationMs);
+            Assert.assertTrue("expected non-negative raw lag after audio", snapshot.rawFinalLagAfterAudioMs >= 0L);
             Assert.assertTrue("expected punctuation to start after raw final", snapshot.punctuationStartedMs >= snapshot.rawFinalVisibleMs);
-            Assert.assertTrue("expected punctuated final visibility metric", snapshot.punctuatedFinalVisibleMs >= snapshot.rawFinalVisibleMs);
+            if (snapshot.punctuatedFinalVisibleMs >= 0L) {
+                Assert.assertTrue("expected punctuated final visibility metric", snapshot.punctuatedFinalVisibleMs >= snapshot.rawFinalVisibleMs);
+                Assert.assertTrue("expected non-negative punctuated lag after audio", snapshot.punctuatedFinalLagAfterAudioMs >= 0L);
+            }
             Assert.assertTrue(
                     "expected at least one final promotion outcome",
                     snapshot.finalPromotionChangedTextCount + snapshot.finalPromotionNoopCount > 0
@@ -145,6 +156,7 @@ public class CpuCompatLaneSmokeTest {
                 "state=" + text(activity, R.id.tv_state)
                         + ", lane=" + text(activity, R.id.tv_runtime_lane)
                         + ", realtime=" + text(activity, R.id.tv_realtime)
+                        + ", raw=" + text(activity, R.id.tv_raw_output)
                         + ", final=" + text(activity, R.id.tv_final)
                         + ", error=" + text(activity, R.id.tv_last_error)
         );

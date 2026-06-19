@@ -46,6 +46,7 @@ public class StreamingPerfTracker {
     private long finalTotalMs;
     private long rawFinalTotalMs = -1L;
     private long punctuationPromotionMs = -1L;
+    private long sampleDurationMs = -1L;
     private int finalPromotionChangedTextCount;
     private int finalPromotionNoopCount;
     private final List<Long> partialTotalMsSamples = new ArrayList<>();
@@ -119,6 +120,10 @@ public class StreamingPerfTracker {
 
     public synchronized void recordPunctuationPromotionStarted(long eventAtMs) {
         punctuationStartedAtMs = eventAtMs;
+    }
+
+    public synchronized void recordSampleDuration(long sampleDurationMs) {
+        this.sampleDurationMs = Math.max(0L, sampleDurationMs);
     }
 
     public synchronized void recordPunctuatedFinalVisible(long eventAtMs, long punctuationPromotionMs, boolean changedText) {
@@ -279,6 +284,7 @@ public class StreamingPerfTracker {
                 finalTotalMs,
                 rawFinalTotalMs,
                 punctuationPromotionMs,
+                sampleDurationMs,
                 finalPromotionChangedTextCount,
                 finalPromotionNoopCount,
                 partialTotalMsSamples,

@@ -16,6 +16,7 @@ public final class AsrModelCatalog {
     public static List<ModelOption> all() {
         return Collections.unmodifiableList(Arrays.asList(
                 new ModelOption(
+                        "Zipformer (CPU)",
                         "zipformer/fp32",
                         new AsrConfig.ModelConfig(
                                 "zipformer/fp32",
@@ -26,16 +27,7 @@ public final class AsrModelCatalog {
                         everyTarget()
                 ),
                 new ModelOption(
-                        "zipformer/qnn_u16u8",
-                        new AsrConfig.ModelConfig(
-                                "zipformer/qnn_u16u8",
-                                "models/asr/zipformer/qnn_u16u8",
-                                "bundle_manifest.json",
-                                "models/asr/zipformer/qnn_u16u8"
-                        ),
-                        everyTarget()
-                ),
-                new ModelOption(
+                        "Zipformer (NPU)",
                         "zipformer/precompiled_qnn_onnx",
                         new AsrConfig.ModelConfig(
                                 "zipformer/precompiled_qnn_onnx",
@@ -81,11 +73,13 @@ public final class AsrModelCatalog {
     }
 
     public static final class ModelOption {
+        public final String displayName;
         public final String name;
         public final AsrConfig.ModelConfig config;
         public final Set<RuntimeTargetProfile> supportedTargets;
 
-        public ModelOption(String name, AsrConfig.ModelConfig config, Set<RuntimeTargetProfile> supportedTargets) {
+        public ModelOption(String displayName, String name, AsrConfig.ModelConfig config, Set<RuntimeTargetProfile> supportedTargets) {
+            this.displayName = displayName == null ? name : displayName;
             this.name = name;
             this.config = config;
             this.supportedTargets = supportedTargets == null
@@ -99,7 +93,7 @@ public final class AsrModelCatalog {
 
         @Override
         public String toString() {
-            return name;
+            return displayName;
         }
     }
 }

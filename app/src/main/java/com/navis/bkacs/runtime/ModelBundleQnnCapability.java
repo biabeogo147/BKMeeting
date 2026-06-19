@@ -36,12 +36,7 @@ final class ModelBundleQnnCapability {
         if (manifest == null) {
             return false;
         }
-        if (isZipformerComponentQnnCandidate(manifest, "encoder")) {
-            return true;
-        }
-        return "zipformer".equals(manifest.project)
-                && "qnn_u16u8".equals(manifest.modelVariant)
-                && isQuantizedFixedShape(manifest);
+        return isZipformerComponentQnnCandidate(manifest, "encoder");
     }
 
     static boolean isZipformerDecoderQnnCandidate(ModelBundleManifest manifest) {

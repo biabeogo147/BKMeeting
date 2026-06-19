@@ -91,11 +91,11 @@ public class ZipformerEncoderInputPreparerTest {
                 + "\"bundle_version\":1,"
                 + "\"project\":\"zipformer\","
                 + "\"model_family\":\"zipformer-rnnt\","
-                + "\"model_name\":\"zipformer/qnn_u16u8\","
-                + "\"model_variant\":\"qnn_u16u8\","
-                + "\"asset_namespace\":\"models/asr/zipformer/qnn_u16u8\","
-                + "\"runtime_kind\":\"rnnt_greedy\","
-                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\"},"
+                + "\"model_name\":\"zipformer/precompiled_qnn_onnx\","
+                + "\"model_variant\":\"precompiled_qnn_onnx\","
+                + "\"asset_namespace\":\"models/asr/zipformer/precompiled_qnn_onnx\","
+                + "\"runtime_kind\":\"onnx\","
+                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\",\"encoder_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
                 + "\"metadata\":{\"fixed_encoder_frames\":2009,\"fixed_input_shapes\":{\"encoder\":{\"x\":[1,999,80]}}}"
                 + "}");
 
@@ -108,11 +108,11 @@ public class ZipformerEncoderInputPreparerTest {
                 + "\"bundle_version\":1,"
                 + "\"project\":\"zipformer\","
                 + "\"model_family\":\"zipformer-rnnt\","
-                + "\"model_name\":\"zipformer/qnn_u16u8\","
-                + "\"model_variant\":\"qnn_u16u8\","
-                + "\"asset_namespace\":\"models/asr/zipformer/qnn_u16u8\","
-                + "\"runtime_kind\":\"rnnt_greedy\","
-                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\"},"
+                + "\"model_name\":\"zipformer/precompiled_qnn_onnx\","
+                + "\"model_variant\":\"precompiled_qnn_onnx\","
+                + "\"asset_namespace\":\"models/asr/zipformer/precompiled_qnn_onnx\","
+                + "\"runtime_kind\":\"onnx\","
+                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\",\"encoder_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
                 + "\"metadata\":{\"fixed_input_shapes\":{\"encoder\":{\"x\":[1,2009,80]}}}"
                 + "}");
 

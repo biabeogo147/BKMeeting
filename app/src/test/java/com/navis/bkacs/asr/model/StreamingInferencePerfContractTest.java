@@ -111,4 +111,61 @@ public class StreamingInferencePerfContractTest {
 
         Assert.assertTrue(reusable);
     }
+
+    @Test
+    public void shouldRetryEmptyPartialWithStrongerPolicy_onlyBeforeFirstMeaningfulPartial() {
+        Assert.assertTrue(StreamingInferenceEngine.shouldRetryEmptyPartialWithStrongerPolicy(
+                true,
+                false,
+                true,
+                false,
+                1,
+                5
+        ));
+
+        Assert.assertFalse(StreamingInferenceEngine.shouldRetryEmptyPartialWithStrongerPolicy(
+                false,
+                false,
+                true,
+                false,
+                1,
+                5
+        ));
+        Assert.assertFalse(StreamingInferenceEngine.shouldRetryEmptyPartialWithStrongerPolicy(
+                true,
+                true,
+                true,
+                false,
+                1,
+                5
+        ));
+        Assert.assertFalse(StreamingInferenceEngine.shouldRetryEmptyPartialWithStrongerPolicy(
+                true,
+                false,
+                false,
+                false,
+                1,
+                5
+        ));
+        Assert.assertFalse(StreamingInferenceEngine.shouldRetryEmptyPartialWithStrongerPolicy(
+                true,
+                false,
+                true,
+                false,
+                5,
+                5
+        ));
+    }
+
+    @Test
+    public void shouldRetryEmptyPartialWithStrongerPolicy_whenInitialPassAlreadyUsesFinalBeam() {
+        Assert.assertTrue(StreamingInferenceEngine.shouldRetryEmptyPartialWithStrongerPolicy(
+                true,
+                false,
+                true,
+                true,
+                5,
+                5
+        ));
+    }
 }

@@ -35,4 +35,58 @@ public class StreamingAsrOrchestratorTest {
 
         Assert.assertEquals(StreamingAsrOrchestrator.PartialDispatchAction.REPLACE_PENDING, action);
     }
+
+    @Test
+    public void computeSamplePlaybackDelayMs_waitsUntilScheduledOffset() {
+        Assert.assertEquals(0L, StreamingAsrOrchestrator.computeSamplePlaybackDelayMs(1_000L, 0L, 1_000L));
+        Assert.assertEquals(150L, StreamingAsrOrchestrator.computeSamplePlaybackDelayMs(1_000L, 400L, 1_250L));
+        Assert.assertEquals(0L, StreamingAsrOrchestrator.computeSamplePlaybackDelayMs(1_000L, 400L, 1_450L));
+    }
+
+    @Test
+    public void awaitScheduledSampleTimeMs_sleepsUntilChunkReleaseTime() {
+        FakeClock clock = new FakeClock(1_000L);
+
+        long scheduledTimeMs = StreamingAsrOrchestrator.awaitScheduledSampleTimeMs(clock, 1_000L, 400L);
+
+        Assert.assertEquals(1_400L, scheduledTimeMs);
+        Assert.assertEquals(1_400L, clock.nowMs());
+    }
+
+    @Test
+    public void awaitScheduledSampleTimeMs_keepsScheduledCapturePointWhenAlreadyLate() {
+        FakeClock clock = new FakeClock(1_500L);
+
+        long scheduledTimeMs = StreamingAsrOrchestrator.awaitScheduledSampleTimeMs(clock, 1_000L, 400L);
+
+        Assert.assertEquals(1_400L, scheduledTimeMs);
+        Assert.assertEquals(1_500L, clock.nowMs());
+    }
+
+    @Test
+    public void awaitSampleCompletionMs_waitsUntilAudioTimelineEnds() {
+        FakeClock clock = new FakeClock(2_000L);
+
+        StreamingAsrOrchestrator.awaitSampleCompletionMs(clock, 2_000L, 650L);
+
+        Assert.assertEquals(2_650L, clock.nowMs());
+    }
+
+    private static final class FakeClock implements StreamingAsrOrchestrator.MonotonicClock {
+        private long nowMs;
+
+        FakeClock(long nowMs) {
+            this.nowMs = nowMs;
+        }
+
+        @Override
+        public long nowMs() {
+            return nowMs;
+        }
+
+        @Override
+        public void sleepMs(long durationMs) {
+            nowMs += Math.max(0L, durationMs);
+        }
+    }
 }

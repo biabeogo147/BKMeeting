@@ -1,8 +1,6 @@
 # Testing Guide
 
-This document groups the current verification entry points for `BKMeeting`.
-
-Unless noted otherwise, run commands from the `BKMeeting/` repo root.
+This document lists the maintained verification entry points for `BKMeeting`.
 
 ## Verification layers
 
@@ -11,9 +9,11 @@ Unless noted otherwise, run commands from the `BKMeeting/` repo root.
 Use unit tests for:
 
 - bundle manifest parsing and asset resolution
-- runtime config parsing and defaults
-- provider assignment and session-option policy
-- punctuation and ASR helper behavior
+- provider assignment and runtime config behavior
+- sample catalog parsing and label generation
+- realtime sample scheduling
+- perf snapshot math
+- ViewModel state transitions
 
 Baseline command:
 
@@ -21,39 +21,34 @@ Baseline command:
 ./gradlew :app:testCpuCompatDebugUnitTest :app:testQnnOfficialArm64DebugUnitTest --no-daemon
 ```
 
-On Windows, use `gradlew.bat`.
+### 2. Emulator-safe instrumentation
 
-### 2. Instrumentation tests
+Use emulator / CPU-safe instrumentation for:
 
-Use instrumentation tests for:
-
-- punctuation tokenizer parity
-- punctuation golden-output parity
-- Zipformer bundle parity
-- runtime fallback behavior
+- main UI smoke
+- realtime sample flow ordering
+- realtime perf snapshot publishing
 
 Build prerequisites:
 
 ```bash
-./gradlew :app:assembleCpuCompatDebug --no-daemon
-./gradlew :app:assembleCpuCompatDebugAndroidTest --no-daemon
-./gradlew :app:assembleQnnOfficialArm64Debug --no-daemon
-./gradlew :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
+./gradlew :app:assembleCpuCompatDebug :app:assembleCpuCompatDebugAndroidTest --no-daemon
 ```
 
 ### 3. Physical-device validation
 
 Use a Snapdragon device for:
 
-- strict QNN HTP validation
-- final AUTO fallback confirmation on real hardware
-- benchmark collection before any promotion decision
+- strict precompiled ASR validation
+- strict precompiled VPCD validation
+- official app-lane smoke
+- CPU-vs-NPU benchmark comparison
 
 The maintained device runbook lives in `docs/qnn/playbook.md`.
 
 ## Recommended local baseline
 
-Before touching a device, keep this baseline green:
+Keep this baseline green before using a cloud or physical device:
 
 ```bash
 ./gradlew :app:verifyQnnRuntimePackageInputs --no-daemon
@@ -63,95 +58,9 @@ Before touching a device, keep this baseline green:
 ./gradlew :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
 ```
 
-Interpretation:
-
-- `verifyQnnRuntimePackageInputs`
-  - hard gate; must pass before claiming the repo is ready for strict QNN device validation
-
 ## Focused instrumentation entry points
 
-### Punctuation tokenizer parity
-
-```bash
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.postprocess.tokenizer.OrtPunctuationTokenizerParityTest \
-  --no-daemon
-```
-
-### Punctuation golden output
-
-```bash
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.postprocess.runtime.PunctuationBundleGoldenOutputTest \
-  --no-daemon
-```
-
-### Zipformer bundle parity
-
-```bash
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.asr.bundle.ZipformerBundleParityTest \
-  --no-daemon
-```
-
-### ASR AUTO fallback
-
-```bash
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest \
-  --no-daemon
-```
-
-### VPCD AUTO fallback
-
-```bash
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest \
-  --no-daemon
-```
-
-### ASR strict QNN HTP
-
-```bash
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.asr.runtime.QnnHtpStrictDeviceTest \
-  -Pandroid.testInstrumentationRunnerArguments.qnn.htp.required=true \
-  --no-daemon
-```
-
-### VPCD strict QNN HTP
-
-```bash
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.navis.bkacs.postprocess.runtime.VpcdQnnHtpStrictDeviceTest \
-  -Pandroid.testInstrumentationRunnerArguments.qnn.htp.required=true \
-  --no-daemon
-```
-
-## When to prefer `adb shell am instrument`
-
-On Qualcomm Device Cloud, direct instrumentation has been more reliable than Gradle UTP.
-
-When the device is already connected through an ADB remote host or SSH tunnel, prefer:
-
-```bash
-adb -H 127.0.0.1 -P <ADB_PORT> shell am instrument -w -r ...
-```
-
-Use the exact commands from `docs/qnn/playbook.md`.
-
-## Emulator-safe smoke baseline
-
-Use the `cpuCompat` surface for emulator and CPU-safe local sanity runs.
-
-Install:
-
-```bash
-adb install -r app/build/outputs/apk/cpuCompat/debug/app-cpuCompat-debug.apk
-adb install -r app/build/outputs/apk/androidTest/cpuCompat/debug/app-cpuCompat-debug-androidTest.apk
-```
-
-Run the maintained smoke test:
+### CPU-safe app smoke
 
 ```bash
 adb shell am instrument -w -r \
@@ -159,46 +68,98 @@ adb shell am instrument -w -r \
   com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-What this covers:
+This covers:
 
-- app boots on emulator on the maintained `cpuCompat` surface
-- runtime detection classifies translated `arm64-v8a` on `x86_64` emulator as the CPU-safe lane
-- default lane selection is `zipformer/fp32` plus `vpcd_balanced`
-- `Test Sample` completes end-to-end on emulator
+- app boots on emulator
+- default lane is CPU-safe
+- sample selector is visible and populated
+- `tv_realtime`, `tv_raw_output`, and `tv_final` populate in the expected order
 
-## Realtime benchmark harness
-
-Use the maintained benchmark harness when comparing realtime phases or validating that a performance change actually improved the shared Android path.
-
-Primary scripts:
+### Sample realtime flow
 
 ```bash
-powershell -ExecutionPolicy Bypass -File .\tools\perf\run-android-realtime-benchmark.ps1 -Variant cpuCompatDebug -Runs 5 -Label <phase-label>
-powershell -ExecutionPolicy Bypass -File .\tools\perf\summarize-android-realtime-benchmark.ps1
+adb shell am instrument -w -r \
+  -e class com.navis.bkacs.asr.runtime.SampleFlowInstrumentationTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Primary app-side contract:
+This covers:
 
-- `app/src/androidTest/java/com/navis/bkacs/asr/runtime/RealtimePerfInstrumentationTest.java`
-- `app/src/androidTest/java/com/navis/bkacs/runtime/CpuCompatLaneSmokeTest.java`
+- partial text appears before raw final
+- raw final appears before punctuated final
+- first partial lands while sample playback is still in progress
 
-Use this harness for:
+### Realtime perf contract
 
-- median and p95 comparison between accepted phases
-- `TTFP_MS`, `PARTIAL_GAP_MS`, `FINAL_MS`, and partial-count tracking
-- emulator-safe validation before asking for a Snapdragon rerun
+```bash
+adb shell am instrument -w -r \
+  -e class com.navis.bkacs.asr.runtime.RealtimePerfInstrumentationTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
 
-Historical benchmark-plan detail remains in `docs/plans/archive/2026-05-23-android-realtime-benchmark-protocol.md`, but this section is the maintained current-state entrypoint.
+This covers:
 
-## Test policy notes
+- `sampleDurationMs`
+- `rawFinalLagAfterAudioMs`
+- `punctuatedFinalLagAfterAudioMs`
+- existing partial / final metrics
 
-- `zipformer/qnn_u16u8` does not require exact FP32 transcript parity.
-- For the quantized Zipformer candidate, the runtime gate is:
-  - bundle loads
-  - no `Decode error:`
-  - transcript is non-empty and usable
-- VPCD strict QNN validation targets `qnn_fixed_1024x128`, not the dynamic `vpcd_balanced` namespace.
-- VPCD tokenizer graphs stay on CPU in the first QNN slice.
+### ASR AUTO fallback
+
+```bash
+adb shell am instrument -w -r \
+  -e class com.navis.bkacs.asr.runtime.QnnRuntimeFallbackInstrumentationTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+### VPCD AUTO fallback
+
+```bash
+adb shell am instrument -w -r \
+  -e class com.navis.bkacs.postprocess.runtime.VpcdQnnRuntimeFallbackInstrumentationTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+### ASR strict precompiled QNN HTP
+
+```bash
+adb shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.asr.runtime.AiHubZipformerQnnHtpStrictDeviceTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+### VPCD strict precompiled QNN HTP
+
+```bash
+adb shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.postprocess.runtime.AiHubVpcdQnnHtpStrictDeviceTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+### Official app-lane Snapdragon smoke
+
+```bash
+adb shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.runtime.QnnOfficialPrecompiledLaneSmokeTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+## Benchmark notes
+
+The realtime benchmark harness should now compare CPU and NPU using audio-relative timing, not fast-feed timing.
+
+Important fields:
+
+- `sampleDurationMs`
+- `rawFinalLagAfterAudioMs`
+- `punctuatedFinalLagAfterAudioMs`
+
+Interpretation rule:
+
+- if NPU seems slower than CPU, first check provider diagnostics and fallback reason before blaming raw model throughput
 
 ## Read next
 

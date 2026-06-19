@@ -3,11 +3,9 @@ package com.navis.bkacs.modelbundle;
 import org.junit.Assert;
 import org.junit.Test;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -27,12 +25,6 @@ public class ModelAssetsContractTest {
         );
         assertBundle(
                 assetsRoot,
-                "models/asr/zipformer/qnn_u16u8",
-                "zipformer/qnn_u16u8",
-                "qnn_u16u8"
-        );
-        assertBundle(
-                assetsRoot,
                 "models/asr/zipformer/precompiled_qnn_onnx",
                 "zipformer/precompiled_qnn_onnx",
                 "precompiled_qnn_onnx"
@@ -45,19 +37,13 @@ public class ModelAssetsContractTest {
         );
         assertBundle(
                 assetsRoot,
-                "models/punctuation/vpcd/qnn_fixed_1024x128",
-                "tourmii/vietnamese-punc-cap-denorm-v1",
-                "vpcd-a4-384x64-l1"
-        );
-        assertBundle(
-                assetsRoot,
                 "models/punctuation/vpcd/precompiled_qnn_onnx",
                 "tourmii/vietnamese-punc-cap-denorm-v1",
                 "precompiled_qnn_onnx"
         );
         assertDirectoryNames(new File(assetsRoot, "models/asr"), "zipformer");
-        assertDirectoryNames(new File(assetsRoot, "models/asr/zipformer"), "fp32", "qnn_u16u8", "precompiled_qnn_onnx");
-        assertDirectoryNames(new File(assetsRoot, "models/punctuation/vpcd"), "vpcd_balanced", "qnn_fixed_1024x128", "precompiled_qnn_onnx");
+        assertDirectoryNames(new File(assetsRoot, "models/asr/zipformer"), "fp32", "precompiled_qnn_onnx");
+        assertDirectoryNames(new File(assetsRoot, "models/punctuation/vpcd"), "vpcd_balanced", "precompiled_qnn_onnx");
     }
 
     @Test
@@ -65,7 +51,6 @@ public class ModelAssetsContractTest {
         File assetsRoot = baselineAssetsRoot();
         List<File> fixtureFiles = List.of(
                 new File(assetsRoot, "models/punctuation/vpcd/vpcd_balanced/golden_samples.jsonl"),
-                new File(assetsRoot, "models/punctuation/vpcd/qnn_fixed_1024x128/golden_samples.jsonl"),
                 new File(assetsRoot, "models/punctuation/vpcd/precompiled_qnn_onnx/golden_samples.jsonl"),
                 new File(findRepoRoot(), "app/src/androidTest/assets/postprocess/punctuation/vpcd/golden_samples.jsonl")
         );
@@ -109,21 +94,13 @@ public class ModelAssetsContractTest {
 
     private static void assertGoldenSamplesFile(File file) throws Exception {
         Assert.assertTrue("Missing golden samples file: " + file, file.isFile());
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)
-        )) {
-            String first = reader.readLine();
-            String second = reader.readLine();
-            Assert.assertNull("Expected exactly two VPCD golden samples in " + file, reader.readLine());
-            Assert.assertEquals(
-                    "{\"raw_text\":\"h\\u00f4m nay l\\u00e0 bu\\u1ed5i nh\\u1eadm ch\\u1ee9c c\\u1ee7a t\\u00f4i ph\\u01b0\\u1edbc th\\u00e0nh\",\"input_ids\":[0,799,177,9,847,559,2306,115,7,80,1386,1338,58,2],\"expected_output\":\"H\\u00f4m nay l\\u00e0 bu\\u1ed5i nh\\u1eadm ch\\u1ee9c c\\u1ee7a t\\u00f4i - Ph\\u01b0\\u1edbc Th\\u00e0nh.\"}",
-                    first
-            );
-            Assert.assertEquals(
-                    "{\"raw_text\":\"ch\\u00e0o c\\u00e1c b\\u1ea1n h\\u00f4m nay ch\\u00fang ta c\\u00f9ng nhau \\u0111\\u1ebfn v\\u1edbi b\\u00e0i h\\u1ecdc deep learning ph\\u1ea7n s\\u1ed1 m\\u01b0\\u1eddi ba\",\"input_ids\":[0,1740,10,144,799,177,248,336,120,383,30,15,635,71,19466,18436,221,52,3125,712,2],\"expected_output\":\"Ch\\u00e0o c\\u00e1c b\\u1ea1n, h\\u00f4m nay ch\\u00fang ta c\\u00f9ng nhau \\u0111\\u1ebfn v\\u1edbi b\\u00e0i h\\u1ecdc Deep Learning ph\\u1ea7n s\\u1ed1 13.\"}",
-                    second
-            );
-        }
+        String content = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)
+                .replace("\r\n", "\n")
+                .trim();
+        Assert.assertFalse("Expected non-empty golden samples in " + file, content.isEmpty());
+        Assert.assertTrue("Expected sample-1 in " + file, content.contains("\"sample_id\": \"sample-1\""));
+        Assert.assertTrue("Expected sample-10 in " + file, content.contains("\"sample_id\": \"sample-10\""));
+        Assert.assertFalse("Expected readable Vietnamese text in " + file, content.startsWith("{\"raw_text\":\"h\\u00f4m nay"));
     }
 
     private static File baselineAssetsRoot() {

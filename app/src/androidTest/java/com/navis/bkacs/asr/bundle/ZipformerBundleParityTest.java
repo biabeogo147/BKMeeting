@@ -13,11 +13,13 @@ import com.navis.bkacs.asr.model.DecodedTokensResult;
 import com.navis.bkacs.asr.model.OnnxSessionManager;
 import com.navis.bkacs.asr.model.StreamingInferenceEngine;
 import com.navis.bkacs.asr.storage.ModelPathResolver;
+import com.navis.bkacs.runtime.QnnInstrumentationTestSupport;
 
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -102,12 +104,17 @@ public class ZipformerBundleParityTest {
     }
 
     @Test
-    public void finalDecode_qnnBundle_isRunnableAndEmitsUsableTranscriptForSample1() throws Exception {
+    public void finalDecode_precompiledBundle_isRunnableAndEmitsUsableTranscriptForSample1() throws Exception {
+        Assume.assumeTrue(
+                "Requires qnnOfficialArm64 surface with official QNN runtime packaging.",
+                QnnInstrumentationTestSupport.isOfficialQnnPackagedSurface()
+        );
+
         AsrConfig.ModelConfig qnnModelConfig = new AsrConfig.ModelConfig(
-                "zipformer/qnn_u16u8",
-                "models/asr/zipformer/qnn_u16u8",
+                "zipformer/precompiled_qnn_onnx",
+                "models/asr/zipformer/precompiled_qnn_onnx",
                 "bundle_manifest.json",
-                "models/asr/zipformer/qnn_u16u8"
+                "models/asr/zipformer/precompiled_qnn_onnx"
         );
 
         ModelPathResolver.ResolvedModelPaths qnnResolvedPaths =

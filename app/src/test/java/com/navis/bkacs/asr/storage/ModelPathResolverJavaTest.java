@@ -28,10 +28,10 @@ public class ModelPathResolverJavaTest {
         String afterModelUpdate = ModelPathResolver.buildInstallStamp(
                 100L,
                 new AsrConfig.ModelConfig(
-                        "zipformer/qnn_u16u8",
-                        "models/asr/zipformer/qnn_u16u8",
+                        "zipformer/precompiled_qnn_onnx",
+                        "models/asr/zipformer/precompiled_qnn_onnx",
                         "bundle_manifest.json",
-                        "models/asr/zipformer/qnn_u16u8"
+                        "models/asr/zipformer/precompiled_qnn_onnx"
                 )
         );
 

@@ -14,6 +14,7 @@ import com.navis.bkacs.asr.storage.ModelPathResolver;
 import com.navis.bkacs.runtime.QnnInstrumentationTestSupport;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -32,9 +33,14 @@ public class QnnRuntimeFallbackInstrumentationTest {
 
     @Test
     public void autoQnnFallback_keepsZipformerRunnableAndRecordsDiagnostics() throws Exception {
+        Assume.assumeTrue(
+                "Requires qnnOfficialArm64 surface with official QNN runtime packaging.",
+                QnnInstrumentationTestSupport.isOfficialQnnPackagedSurface()
+        );
+
         Context appContext = QnnInstrumentationTestSupport.appContext();
         AsrConfig.InferenceConfig inferenceConfig = new AsrConfig.InferenceConfig();
-        AsrConfig.ModelConfig modelConfig = QnnInstrumentationTestSupport.zipformerQnnModelConfig();
+        AsrConfig.ModelConfig modelConfig = QnnInstrumentationTestSupport.zipformerPrecompiledQnnModelConfig();
         ModelPathResolver.ResolvedModelPaths resolvedPaths =
                 new ModelPathResolver(appContext, modelConfig).resolveModelPaths();
 

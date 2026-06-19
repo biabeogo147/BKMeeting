@@ -79,7 +79,7 @@
       "encoder_sequence": 384,
       "decoder_sequence": 64,
       "policy_mode": "local_quality_parity",
-      "control_manifest_path": "D:/DS-AI/BKMeeting-Research/python-model-test/build/model_bundle/vpcd/qnn_fixed_1024x128/bundle_manifest.json"
+      "control_manifest_path": "D:/DS-AI/BKMeeting-Research/python-model-test/build/model_bundle/vpcd/precompiled_qnn_onnx/bundle_manifest.json"
     },
     "aihub": {
       "run_label": "phase8-a4-384x64-l1",

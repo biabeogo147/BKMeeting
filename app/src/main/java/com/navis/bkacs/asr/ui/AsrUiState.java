@@ -14,6 +14,8 @@ public class AsrUiState {
     public final List<TokenTimestamp> tokens;
     public final String selectedAsrModelName;
     public final String selectedPunctuationModelName;
+    public final String selectedSampleId;
+    public final String selectedSampleLabel;
     public final boolean isInitializing;
     public final boolean isSwitchingModel;
     public final boolean isRunningSampleTest;
@@ -29,6 +31,8 @@ public class AsrUiState {
                 "",
                 "",
                 Collections.emptyList(),
+                "",
+                "",
                 "",
                 "",
                 false,
@@ -48,6 +52,8 @@ public class AsrUiState {
             List<TokenTimestamp> tokens,
             String selectedAsrModelName,
             String selectedPunctuationModelName,
+            String selectedSampleId,
+            String selectedSampleLabel,
             boolean isInitializing,
             boolean isSwitchingModel,
             boolean isRunningSampleTest,
@@ -61,6 +67,8 @@ public class AsrUiState {
                 tokens,
                 selectedAsrModelName,
                 selectedPunctuationModelName,
+                selectedSampleId,
+                selectedSampleLabel,
                 isInitializing,
                 isSwitchingModel,
                 isRunningSampleTest,
@@ -79,6 +87,8 @@ public class AsrUiState {
             List<TokenTimestamp> tokens,
             String selectedAsrModelName,
             String selectedPunctuationModelName,
+            String selectedSampleId,
+            String selectedSampleLabel,
             boolean isInitializing,
             boolean isSwitchingModel,
             boolean isRunningSampleTest,
@@ -94,6 +104,8 @@ public class AsrUiState {
         this.tokens = tokens == null ? Collections.emptyList() : tokens;
         this.selectedAsrModelName = selectedAsrModelName == null ? "" : selectedAsrModelName;
         this.selectedPunctuationModelName = selectedPunctuationModelName == null ? "" : selectedPunctuationModelName;
+        this.selectedSampleId = selectedSampleId == null ? "" : selectedSampleId;
+        this.selectedSampleLabel = selectedSampleLabel == null ? "" : selectedSampleLabel;
         this.isInitializing = isInitializing;
         this.isSwitchingModel = isSwitchingModel;
         this.isRunningSampleTest = isRunningSampleTest;

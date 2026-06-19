@@ -43,6 +43,11 @@ public class AiHubVpcdQnnHtpStrictDeviceTest {
     @Test
     public void strictQnnHtp_loadsPrecompiledVpcdModelWithTokenizerOnCpu() throws Exception {
         Assume.assumeTrue(
+                "Requires qnnOfficialArm64 surface with official QNN runtime packaging.",
+                QnnInstrumentationTestSupport.isOfficialQnnPackagedSurface()
+        );
+
+        Assume.assumeTrue(
                 "Set qnn.htp.required=true to run strict HTP validation on a Snapdragon device.",
                 QnnInstrumentationTestSupport.requireQnnHtp()
         );

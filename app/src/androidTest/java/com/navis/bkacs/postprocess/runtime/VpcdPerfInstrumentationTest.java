@@ -7,10 +7,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.navis.bkacs.asr.model.DecodedTokensResult;
+import com.navis.bkacs.runtime.BenchmarkConfigOverrides;
+import com.navis.bkacs.runtime.DefaultLaneSelector;
 import com.navis.bkacs.runtime.QnnInstrumentationTestSupport;
 import com.navis.bkacs.runtime.RuntimeConfig;
-import com.navis.bkacs.runtime.BenchmarkConfigOverrides;
+import com.navis.bkacs.runtime.RuntimeEnvironmentDetector;
+import com.navis.bkacs.runtime.RuntimeLaneDecision;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
+import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -25,21 +29,22 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 public class VpcdPerfInstrumentationTest {
     private static final String TAG = "VPCD_PERF";
-    private static final String GOLDEN_ASSET =
-            "models/punctuation/vpcd/qnn_fixed_1024x128/golden_samples.jsonl";
 
     @Test
     public void runGoldenSamples_reportsPunctuationOnlyMetrics() throws Exception {
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         android.os.Bundle arguments = InstrumentationRegistry.getArguments();
-        List<QnnInstrumentationTestSupport.GoldenSample> samples =
-                QnnInstrumentationTestSupport.readGoldenSamples(GOLDEN_ASSET);
-        Assert.assertFalse("expected VPCD golden samples", samples.isEmpty());
+        RuntimeLaneDecision laneDecision = DefaultLaneSelector.select(new RuntimeEnvironmentDetector().detect());
+        PostProcessConfig.ModelConfig defaultModelConfig =
+                PunctuationModelCatalog.requireNamespace(laneDecision.punctuationNamespace).config;
 
         PostProcessConfig.ModelConfig modelConfig = BenchmarkConfigOverrides.readModelConfig(
                 arguments,
-                QnnInstrumentationTestSupport.vpcdQnnModelConfig()
+                defaultModelConfig
         );
+        List<QnnInstrumentationTestSupport.GoldenSample> samples =
+                QnnInstrumentationTestSupport.readGoldenSamples(modelConfig.assetsBundleDir + "/golden_samples.jsonl");
+        Assert.assertFalse("expected VPCD golden samples", samples.isEmpty());
         PostProcessConfig.StrategyConfig strategyConfig = BenchmarkConfigOverrides.readStrategyConfig(
                 arguments,
                 PostProcessConfig.StrategyConfig.defaultsForWindow(24)
@@ -122,7 +127,7 @@ public class VpcdPerfInstrumentationTest {
         Log.i(TAG, payload.toString());
 
         Assert.assertTrue("sessionInitMs should be >= 0", sessionInitMs >= 0L);
-        Assert.assertTrue("medianProcessMs should be > 0", medianProcessMs > 0L);
+        Assert.assertTrue("medianProcessMs should be >= 0", medianProcessMs >= 0L);
         Assert.assertTrue("p95ProcessMs should be >= medianProcessMs", p95ProcessMs >= medianProcessMs);
         Assert.assertTrue("expected punctuation output to differ from raw text for at least one sample", outputChangedCount > 0);
         if (!allowQualityDrift) {

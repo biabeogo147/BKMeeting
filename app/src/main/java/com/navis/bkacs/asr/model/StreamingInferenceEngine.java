@@ -51,6 +51,7 @@ public class StreamingInferenceEngine {
     private long lastPartialSegmentEndMs;
     private int lastPartialSegmentSequence = -1;
     private int lastDecodedTimeStep;
+    private boolean segmentHasMeaningfulPartial;
     private List<BeamSearchTransducerDecoder.DecodeCheckpoint> lastPartialCheckpoints;
     private StreamingPerfTracker perfTracker;
     private DecodeCallMetrics lastDecodeCallMetrics = DecodeCallMetrics.empty();
@@ -233,10 +234,17 @@ public class StreamingInferenceEngine {
             long encoderRunStartMs = SystemClock.elapsedRealtime();
             decoder.encodeFeatures(features);
             long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
+            boolean preferHighQualityInitialPartial = config.enablePhase3 && !segmentHasMeaningfulPartial;
+            AsrConfig.InferenceConfig.PartialDecodeMode activePartialDecodeMode = preferHighQualityInitialPartial
+                    ? AsrConfig.InferenceConfig.PartialDecodeMode.BEAM
+                    : (config.enablePhase3 ? config.partialDecodeMode : AsrConfig.InferenceConfig.PartialDecodeMode.BEAM);
+            int activePartialBeamSize = preferHighQualityInitialPartial
+                    ? config.finalBeamSize
+                    : (config.enablePhase3 ? config.partialBeamSize : BEAM_SIZE);
             decoder.setDecodePolicy(
-                    config.enablePhase3 ? config.partialDecodeMode : AsrConfig.InferenceConfig.PartialDecodeMode.BEAM,
-                    config.enablePhase3 ? config.partialBeamSize : BEAM_SIZE,
-                    config.enablePhase3
+                    activePartialDecodeMode,
+                    activePartialBeamSize,
+                    config.enablePhase3 && !preferHighQualityInitialPartial
             );
 
             PartialDecodePlan plan = planPartialDecode(
@@ -276,10 +284,66 @@ public class StreamingInferenceEngine {
 
             BeamSearchTransducerDecoder.DecodeResult partialResult = decoder.getPartialResult();
             BeamSearchTransducerDecoder.DecodePerfCounters counters = decoder.getLastPerfCounters();
+            int encoderFramesThisCall = counters == null ? 0 : counters.encoderInputFrames;
+            int validEncoderStepsThisCall = counters == null ? 0 : counters.validEncoderSteps;
+            int decodeStepsThisCall = counters == null ? 0 : counters.decodeSteps;
+            int decoderSessionRunsThisCall = counters == null ? 0 : counters.decoderSessionRuns;
+            int joinerSessionRunsThisCall = counters == null ? 0 : counters.joinerSessionRuns;
+            TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(
+                    partialResult,
+                    snapshot.segmentStartMs,
+                    snapshot.segmentEndMs
+            );
+            long tokenDecodeMs = timedDecoded.tokenDecodeMs;
+            long timestampMs = timedDecoded.timestampMs;
+            boolean retriedWithStrongerPolicy = false;
+            if (shouldRetryEmptyPartialWithStrongerPolicy(
+                    timedDecoded.decodedTokens.rawText.trim().isEmpty(),
+                    segmentHasMeaningfulPartial,
+                    config.enablePhase3,
+                    preferHighQualityInitialPartial,
+                    config.partialBeamSize,
+                    config.finalBeamSize
+            )) {
+                long retryEncoderRunStartMs = SystemClock.elapsedRealtime();
+                decoder.encodeFeatures(features);
+                encoderRunMs += SystemClock.elapsedRealtime() - retryEncoderRunStartMs;
+                decoder.setDecodePolicy(
+                        AsrConfig.InferenceConfig.PartialDecodeMode.BEAM,
+                        config.finalBeamSize,
+                        false
+                );
+
+                long retryDecodeLoopStartMs = SystemClock.elapsedRealtime();
+                while (decoder.decodeStep()) {
+                    // Continue decoding
+                }
+                decodeLoopMs += SystemClock.elapsedRealtime() - retryDecodeLoopStartMs;
+
+                partialResult = decoder.getPartialResult();
+                BeamSearchTransducerDecoder.DecodePerfCounters retryCounters = decoder.getLastPerfCounters();
+                if (retryCounters != null) {
+                    encoderFramesThisCall += retryCounters.encoderInputFrames;
+                    validEncoderStepsThisCall += retryCounters.validEncoderSteps;
+                    decodeStepsThisCall += retryCounters.decodeSteps;
+                    decoderSessionRunsThisCall += retryCounters.decoderSessionRuns;
+                    joinerSessionRunsThisCall += retryCounters.joinerSessionRuns;
+                }
+                timedDecoded = timedDecodedTokensFrom(
+                        partialResult,
+                        snapshot.segmentStartMs,
+                        snapshot.segmentEndMs
+                );
+                tokenDecodeMs += timedDecoded.tokenDecodeMs;
+                timestampMs += timedDecoded.timestampMs;
+                retriedWithStrongerPolicy = true;
+            }
             boolean duplicatePartial = matchesPreviousPartial(snapshot.segmentSequence, partialResult);
             updatePartialDecodeProgress(snapshot, partialResult);
-            if (usedResumePath && perfTracker != null) {
-                perfTracker.recordPartialResume(Math.max(0, counters.validEncoderSteps - counters.decodeSteps));
+            if (retriedWithStrongerPolicy && perfTracker != null) {
+                perfTracker.recordPartialFullDecodeFallback();
+            } else if (usedResumePath && perfTracker != null) {
+                perfTracker.recordPartialResume(Math.max(0, validEncoderStepsThisCall - decodeStepsThisCall));
             } else if (!countedFallback
                     && plan.action == PartialDecodeAction.RESUME_FROM_CHECKPOINT
                     && perfTracker != null) {
@@ -288,16 +352,16 @@ public class StreamingInferenceEngine {
             if (duplicatePartial) {
                 lastPartialResult = partialResult;
                 lastDecodeCallMetrics = new DecodeCallMetrics(
-                        counters.encoderInputFrames,
-                        counters.validEncoderSteps,
-                        counters.decodeSteps,
-                        counters.decoderSessionRuns,
-                        counters.joinerSessionRuns,
+                        encoderFramesThisCall,
+                        validEncoderStepsThisCall,
+                        decodeStepsThisCall,
+                        decoderSessionRunsThisCall,
+                        joinerSessionRunsThisCall,
                         featureMaterializeMs,
                         encoderRunMs,
                         decodeLoopMs,
-                        0L,
-                        0L,
+                        tokenDecodeMs,
+                        timestampMs,
                         SystemClock.elapsedRealtime() - totalStartMs
                 );
                 recordPerfSample(lastDecodeCallMetrics);
@@ -306,20 +370,20 @@ public class StreamingInferenceEngine {
                         : lastPartialDecodedTokens;
             }
 
-            TimedDecodedTokens timedDecoded = timedDecodedTokensFrom(partialResult, snapshot.segmentStartMs, snapshot.segmentEndMs);
             lastPartialResult = partialResult;
             lastPartialDecodedTokens = timedDecoded.decodedTokens;
+            segmentHasMeaningfulPartial = !timedDecoded.decodedTokens.rawText.trim().isEmpty();
             lastDecodeCallMetrics = new DecodeCallMetrics(
-                    counters.encoderInputFrames,
-                    counters.validEncoderSteps,
-                    counters.decodeSteps,
-                    counters.decoderSessionRuns,
-                    counters.joinerSessionRuns,
+                    encoderFramesThisCall,
+                    validEncoderStepsThisCall,
+                    decodeStepsThisCall,
+                    decoderSessionRunsThisCall,
+                    joinerSessionRunsThisCall,
                     featureMaterializeMs,
                     encoderRunMs,
                     decodeLoopMs,
-                    timedDecoded.tokenDecodeMs,
-                    timedDecoded.timestampMs,
+                    tokenDecodeMs,
+                    timestampMs,
                     SystemClock.elapsedRealtime() - totalStartMs
             );
             recordPerfSample(lastDecodeCallMetrics);
@@ -647,6 +711,7 @@ public class StreamingInferenceEngine {
     private void clearDecodeState(boolean resetDecoder) {
         lastPartialResult = null;
         lastPartialDecodedTokens = null;
+        segmentHasMeaningfulPartial = false;
         synchronized (bufferLock) {
             lastPartialFeatureCount = -1;
             lastPartialSegmentEndMs = -1L;
@@ -707,6 +772,20 @@ public class StreamingInferenceEngine {
                 && snapshotSegmentEndMs >= 0L
                 && lastPartialSegmentEndMs >= 0L
                 && (snapshotSegmentEndMs - lastPartialSegmentEndMs) <= 600L;
+    }
+
+    static boolean shouldRetryEmptyPartialWithStrongerPolicy(
+            boolean partialIsEmpty,
+            boolean hasMeaningfulPartialHistory,
+            boolean enablePhase3,
+            boolean forcedHighQualityInitialPass,
+            int partialBeamSize,
+            int finalBeamSize
+    ) {
+        return partialIsEmpty
+                && !hasMeaningfulPartialHistory
+                && enablePhase3
+                && (forcedHighQualityInitialPass || finalBeamSize > partialBeamSize);
     }
 
     enum PartialDecodeAction {

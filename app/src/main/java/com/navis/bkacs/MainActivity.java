@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.catalog.AsrModelCatalog;
+import com.navis.bkacs.asr.catalog.AsrSampleCatalog;
 import com.navis.bkacs.asr.ui.AsrUiEffect;
 import com.navis.bkacs.asr.ui.AsrUiState;
 import com.navis.bkacs.asr.ui.AsrViewModel;
@@ -33,6 +34,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvRuntimeLane;
     private TextView tvLastError;
     private TextView tvRealtime;
+    private TextView tvRawOutput;
     private TextView tvFinal;
     private TextView tvTokens;
     private Button btnStart;
@@ -40,6 +42,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnTestSample;
     private Spinner spinnerModel;
     private Spinner spinnerPunctuationModel;
+    private Spinner spinnerSample;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
         viewModel = new ViewModelProvider(this).get(AsrViewModel.class);
         setupModelSelector();
         setupPunctuationModelSelector();
+        setupSampleSelector();
         setupButtons();
         applyBenchmarkOverrides(getIntent() == null ? null : getIntent().getExtras());
         observeUiState();
@@ -64,6 +68,7 @@ public class MainActivity extends AppCompatActivity {
         tvRuntimeLane = findViewById(R.id.tv_runtime_lane);
         tvLastError = findViewById(R.id.tv_last_error);
         tvRealtime = findViewById(R.id.tv_realtime);
+        tvRawOutput = findViewById(R.id.tv_raw_output);
         tvFinal = findViewById(R.id.tv_final);
         tvTokens = findViewById(R.id.tv_tokens);
         btnStart = findViewById(R.id.btn_start);
@@ -71,6 +76,7 @@ public class MainActivity extends AppCompatActivity {
         btnTestSample = findViewById(R.id.btn_test_sample);
         spinnerModel = findViewById(R.id.spinner_model);
         spinnerPunctuationModel = findViewById(R.id.spinner_punctuation_model);
+        spinnerSample = findViewById(R.id.spinner_sample);
     }
 
     private void setupModelSelector() {
@@ -115,6 +121,31 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private void setupSampleSelector() {
+        bindSampleSelectorOptions();
+        spinnerSample.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
+                viewModel.selectSample(position);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                // no-op
+            }
+        });
+    }
+
+    private void bindSampleSelectorOptions() {
+        ArrayAdapter<AsrSampleCatalog.SampleOption> adapter = new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_item,
+                viewModel.getSampleOptions()
+        );
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerSample.setAdapter(adapter);
+    }
+
     private void setupButtons() {
         btnStart.setOnClickListener(v -> checkPermissionAndStart());
         btnStop.setOnClickListener(v -> viewModel.stopRecognition());
@@ -134,11 +165,14 @@ public class MainActivity extends AppCompatActivity {
         tvRuntimeLane.setText(state.runtimeLaneSummary);
         tvLastError.setText(state.lastError == null ? "" : state.lastError);
         tvRealtime.setText(state.realtimeText);
+        tvRawOutput.setText(state.rawFinalText);
         tvFinal.setText(state.finalText);
         displayWordTimestamps(state.tokens);
 
+        refreshSampleSelectorIfNeeded();
         syncSpinnerSelection(spinnerModel, findAsrModelIndex(state.selectedAsrModelName));
         syncSpinnerSelection(spinnerPunctuationModel, findPunctuationModelIndex(state.selectedPunctuationModelName));
+        syncSpinnerSelection(spinnerSample, findSampleIndex(state.selectedSampleId));
 
         btnStart.setEnabled(!state.isInitializing && !state.isSwitchingModel);
         btnStop.setEnabled(true);
@@ -208,6 +242,45 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         return -1;
+    }
+
+    private int findSampleIndex(String sampleId) {
+        List<AsrSampleCatalog.SampleOption> options = viewModel.getSampleOptions();
+        for (int i = 0; i < options.size(); i++) {
+            if (options.get(i).sampleId.equals(sampleId)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void refreshSampleSelectorIfNeeded() {
+        if (spinnerSample == null) {
+            return;
+        }
+        List<AsrSampleCatalog.SampleOption> options = viewModel.getSampleOptions();
+        if (!(spinnerSample.getAdapter() instanceof ArrayAdapter)) {
+            bindSampleSelectorOptions();
+            return;
+        }
+        if (spinnerSample.getAdapter().getCount() != options.size()) {
+            bindSampleSelectorOptions();
+            return;
+        }
+        for (int i = 0; i < options.size(); i++) {
+            Object item = spinnerSample.getAdapter().getItem(i);
+            if (!(item instanceof AsrSampleCatalog.SampleOption)) {
+                bindSampleSelectorOptions();
+                return;
+            }
+            AsrSampleCatalog.SampleOption current = (AsrSampleCatalog.SampleOption) item;
+            AsrSampleCatalog.SampleOption expected = options.get(i);
+            if (!current.sampleId.equals(expected.sampleId)
+                    || !current.displayLabel.equals(expected.displayLabel)) {
+                bindSampleSelectorOptions();
+                return;
+            }
+        }
     }
 
     private void showToast(String message) {

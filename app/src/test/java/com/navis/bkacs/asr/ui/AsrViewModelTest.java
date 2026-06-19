@@ -9,6 +9,7 @@ import com.navis.bkacs.asr.api.RecognitionEvent;
 import com.navis.bkacs.asr.api.RecognitionSessionConfig;
 import com.navis.bkacs.asr.api.RecognizerState;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
+import com.navis.bkacs.asr.catalog.AsrSampleCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
 
 import org.junit.Assert;
@@ -24,6 +25,7 @@ import org.robolectric.annotation.LooperMode;
 
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -36,13 +38,9 @@ public class AsrViewModelTest {
         SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
 
         try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
-             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class)) {
-            engineFactory.when(() -> AsrEngineFactory.create(application)).thenReturn(engine);
-            configLoader.when(() -> AsrConfigLoader.loadFromAssets(
-                    Mockito.eq(application),
-                    Mockito.eq("asr_config.json"),
-                    Mockito.any(RecognitionSessionConfig.class)
-            )).thenReturn(new RecognitionSessionConfig());
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
 
             AsrViewModel viewModel = new AsrViewModel(application);
             Method reduce = AsrViewModel.class.getDeclaredMethod("reduce", RecognitionEvent.class);
@@ -66,13 +64,9 @@ public class AsrViewModelTest {
         SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
 
         try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
-             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class)) {
-            engineFactory.when(() -> AsrEngineFactory.create(application)).thenReturn(engine);
-            configLoader.when(() -> AsrConfigLoader.loadFromAssets(
-                    Mockito.eq(application),
-                    Mockito.eq("asr_config.json"),
-                    Mockito.any(RecognitionSessionConfig.class)
-            )).thenReturn(new RecognitionSessionConfig());
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
 
             AsrViewModel viewModel = new AsrViewModel(application);
             Method reduce = AsrViewModel.class.getDeclaredMethod("reduce", RecognitionEvent.class);
@@ -99,13 +93,9 @@ public class AsrViewModelTest {
         SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
 
         try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
-             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class)) {
-            engineFactory.when(() -> AsrEngineFactory.create(application)).thenReturn(engine);
-            configLoader.when(() -> AsrConfigLoader.loadFromAssets(
-                    Mockito.eq(application),
-                    Mockito.eq("asr_config.json"),
-                    Mockito.any(RecognitionSessionConfig.class)
-            )).thenReturn(new RecognitionSessionConfig());
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
 
             AsrViewModel viewModel = new AsrViewModel(application);
             Method reduce = AsrViewModel.class.getDeclaredMethod("reduce", RecognitionEvent.class);
@@ -116,16 +106,16 @@ public class AsrViewModelTest {
 
             AsrUiState stateAfterRawFinal = viewModel.getUiState().getValue();
             Assert.assertNotNull(stateAfterRawFinal);
-            Assert.assertEquals("xin chao", stateAfterRawFinal.finalText);
+            Assert.assertEquals("", stateAfterRawFinal.finalText);
             Assert.assertEquals("xin chao", stateAfterRawFinal.rawFinalText);
             Assert.assertTrue(stateAfterRawFinal.isFinalPromotionPending);
 
-            reduce.invoke(viewModel, new RecognitionEvent.FinalResult("Xin chào.", Collections.emptyList()));
+            reduce.invoke(viewModel, new RecognitionEvent.FinalResult("Xin chÃ o.", Collections.emptyList()));
             Shadows.shadowOf(Looper.getMainLooper()).idle();
 
             AsrUiState stateAfterPromotion = viewModel.getUiState().getValue();
             Assert.assertNotNull(stateAfterPromotion);
-            Assert.assertEquals("Xin chào.", stateAfterPromotion.finalText);
+            Assert.assertEquals("Xin chÃ o.", stateAfterPromotion.finalText);
             Assert.assertEquals("xin chao", stateAfterPromotion.rawFinalText);
             Assert.assertFalse(stateAfterPromotion.isFinalPromotionPending);
         }
@@ -137,13 +127,9 @@ public class AsrViewModelTest {
         SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
 
         try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
-             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class)) {
-            engineFactory.when(() -> AsrEngineFactory.create(application)).thenReturn(engine);
-            configLoader.when(() -> AsrConfigLoader.loadFromAssets(
-                    Mockito.eq(application),
-                    Mockito.eq("asr_config.json"),
-                    Mockito.any(RecognitionSessionConfig.class)
-            )).thenReturn(new RecognitionSessionConfig());
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
 
             AsrViewModel viewModel = new AsrViewModel(application);
             Method reduce = AsrViewModel.class.getDeclaredMethod("reduce", RecognitionEvent.class);
@@ -155,7 +141,7 @@ public class AsrViewModelTest {
 
             AsrUiState state = viewModel.getUiState().getValue();
             Assert.assertNotNull(state);
-            Assert.assertEquals("xin chao", state.finalText);
+            Assert.assertEquals("", state.finalText);
             Assert.assertEquals("xin chao", state.rawFinalText);
             Assert.assertFalse(state.isFinalPromotionPending);
             Assert.assertEquals(RecognizerState.STOPPED, state.state);
@@ -168,13 +154,9 @@ public class AsrViewModelTest {
         SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
 
         try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
-             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class)) {
-            engineFactory.when(() -> AsrEngineFactory.create(application)).thenReturn(engine);
-            configLoader.when(() -> AsrConfigLoader.loadFromAssets(
-                    Mockito.eq(application),
-                    Mockito.eq("asr_config.json"),
-                    Mockito.any(RecognitionSessionConfig.class)
-            )).thenReturn(new RecognitionSessionConfig());
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
 
             AsrViewModel viewModel = new AsrViewModel(application);
             Mockito.clearInvocations(engine);
@@ -182,8 +164,8 @@ public class AsrViewModelTest {
             Bundle arguments = new Bundle();
             arguments.putString("vpcd.model.displayName", "VPCD-A4-R1-tail12");
             arguments.putString("vpcd.model.name", "tourmii/vietnamese-punc-cap-denorm-v1");
-            arguments.putString("vpcd.model.namespace", "models/punctuation/vpcd/qnn_fixed_1024x128");
-            arguments.putString("vpcd.model.localSubdir", "models/punctuation/vpcd/qnn_fixed_1024x128");
+            arguments.putString("vpcd.model.namespace", "models/punctuation/vpcd/precompiled_qnn_onnx");
+            arguments.putString("vpcd.model.localSubdir", "models/punctuation/vpcd/precompiled_qnn_onnx");
             arguments.putString("vpcd.model.manifest", "bundle_manifest.json");
             arguments.putString("vpcd.strategy.mode", "TAIL_WINDOW");
             arguments.putString("vpcd.strategy.tail", "12");
@@ -194,7 +176,7 @@ public class AsrViewModelTest {
                     config != null
                             && config.postProcess != null
                             && config.postProcess.model != null
-                            && "models/punctuation/vpcd/qnn_fixed_1024x128".equals(config.postProcess.model.assetsBundleDir)
+                            && "models/punctuation/vpcd/precompiled_qnn_onnx".equals(config.postProcess.model.assetsBundleDir)
                             && config.postProcess.strategy != null
                             && config.postProcess.strategy.mode == com.navis.bkacs.postprocess.api.PostProcessConfig.StrategyConfig.Mode.TAIL_WINDOW
                             && config.postProcess.strategy.tailWindowTokenCount == 12
@@ -207,5 +189,56 @@ public class AsrViewModelTest {
             Assert.assertEquals("VPCD-A4-R1-tail12", state.selectedPunctuationModelName);
             Assert.assertTrue(state.runtimeLaneSummary.contains("Punc=VPCD-A4-R1-tail12"));
         }
+    }
+
+    @Test
+    public void runSampleTest_usesSelectedSampleAssetPathAndPublishesSelectedSampleLabel() {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            viewModel.selectSample(1);
+            viewModel.runSampleTest();
+
+            Mockito.verify(engine, Mockito.timeout(1000L)).runSample("speech/sample-2.wav");
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals("sample-2", state.selectedSampleId);
+            Assert.assertEquals("S02 - THEO BÀ ĐÂY LÀ MỘT...", state.selectedSampleLabel);
+        }
+    }
+
+    private static void mockViewModelDependencies(
+            Application application,
+            SpeechRecognizerEngine engine,
+            MockedStatic<AsrEngineFactory> engineFactory,
+            MockedStatic<AsrConfigLoader> configLoader,
+            MockedStatic<AsrSampleCatalog> sampleCatalog
+    ) {
+        engineFactory.when(() -> AsrEngineFactory.create(application)).thenReturn(engine);
+        configLoader.when(() -> AsrConfigLoader.loadFromAssets(
+                Mockito.eq(application),
+                Mockito.eq("asr_config.json"),
+                Mockito.any(RecognitionSessionConfig.class)
+        )).thenReturn(new RecognitionSessionConfig());
+        sampleCatalog.when(() -> AsrSampleCatalog.load(
+                Mockito.eq(application),
+                Mockito.any(com.navis.bkacs.asr.api.AsrConfig.ModelConfig.class)
+        ))
+                .thenReturn(defaultSamples());
+    }
+
+    private static List<AsrSampleCatalog.SampleOption> defaultSamples() {
+        return List.of(
+                new AsrSampleCatalog.SampleOption("sample-1", "speech/sample-1.mp3", "S01 - CHÀO CÁC BẠN HÔM NAY..."),
+                new AsrSampleCatalog.SampleOption("sample-2", "speech/sample-2.wav", "S02 - THEO BÀ ĐÂY LÀ MỘT...")
+        );
     }
 }

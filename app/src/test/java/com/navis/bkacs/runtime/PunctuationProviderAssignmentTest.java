@@ -7,10 +7,10 @@ import org.junit.Test;
 
 public class PunctuationProviderAssignmentTest {
     @Test
-    public void autoAssignsFixedShapeVpcdModelToQnnAndKeepsTokenizersOnCpu() {
+    public void autoAssignsPrecompiledVpcdModelToQnnAndKeepsTokenizersOnCpu() {
         PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
                 "tourmii/vietnamese-punc-cap-denorm-v1",
-                fixedVpcdManifest(),
+                precompiledVpcdManifest(),
                 new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
         );
 
@@ -32,10 +32,10 @@ public class PunctuationProviderAssignmentTest {
     }
 
     @Test
-    public void strictSetsFixedShapeVpcdModelToQnnHtpWithStrictFallbackDisabled() {
+    public void strictSetsPrecompiledVpcdModelToQnnHtpWithStrictFallbackDisabled() {
         PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
                 "tourmii/vietnamese-punc-cap-denorm-v1",
-                fixedVpcdManifest(),
+                precompiledVpcdManifest(),
                 new RuntimeConfig(ExecutionMode.QNN_HTP_STRICT, "htp", "balanced", false)
         );
 
@@ -48,7 +48,7 @@ public class PunctuationProviderAssignmentTest {
     public void strictProbeKeepsQnnModelProviderAndForcesStrictFallbackDisabled() {
         PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
                 "tourmii/vietnamese-punc-cap-denorm-v1",
-                fixedVpcdManifest(),
+                precompiledVpcdManifest(),
                 new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
         );
 
@@ -58,34 +58,6 @@ public class PunctuationProviderAssignmentTest {
         Assert.assertEquals(RuntimeProvider.QNN_HTP, strictProbe.modelProvider);
         Assert.assertEquals(RuntimeProvider.CPU, strictProbe.tokenizerProvider);
         Assert.assertTrue(strictProbe.strictQnn);
-    }
-
-    @Test
-    public void autoAssignsPrecompiledVpcdModelToQnnAndKeepsTokenizersOnCpu() {
-        PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
-                "tourmii/vietnamese-punc-cap-denorm-v1",
-                precompiledVpcdManifest(),
-                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
-        );
-
-        Assert.assertEquals(RuntimeProvider.QNN_HTP, assignment.modelProvider);
-        Assert.assertEquals(RuntimeProvider.CPU, assignment.tokenizerProvider);
-        Assert.assertFalse(assignment.strictQnn);
-    }
-
-    private static ModelBundleManifest fixedVpcdManifest() {
-        return manifest("{"
-                + "\"bundle_version\":1,"
-                + "\"project\":\"vpcd\","
-                + "\"model_family\":\"bartpho-seq2seq\","
-                + "\"model_name\":\"tourmii/vietnamese-punc-cap-denorm-v1\","
-                + "\"model_variant\":\"vpcd_balanced_fixed_1024x128\","
-                + "\"asset_namespace\":\"models/punctuation/vpcd/qnn_fixed_1024x128\","
-                + "\"runtime_kind\":\"text_seq2seq\","
-                + "\"artifacts\":{\"model\":\"model.mobile.onnx\"},"
-                + "\"metadata\":{\"quantization\":{\"format\":\"QDQ\",\"fixed_shapes\":true},"
-                + "\"qnn_readiness\":{\"model_session_candidate\":true,\"fixed_shapes_ready\":true}}"
-                + "}");
     }
 
     private static ModelBundleManifest dynamicVpcdManifest() {

@@ -11,13 +11,14 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public final class SampleAudioFrameExtractor {
     private SampleAudioFrameExtractor() {
     }
 
-    public static List<AudioFrame> extractFramesFromAsset(
+    public static SampleSequence extractSequenceFromAsset(
             Context context,
             String assetPath,
             int targetSampleRate,
@@ -27,18 +28,48 @@ public final class SampleAudioFrameExtractor {
         short[] mono = decoded.sampleRate == targetSampleRate
                 ? decoded.samples
                 : resampleLinear(decoded.samples, decoded.sampleRate, targetSampleRate);
+        return buildSampleSequence(mono, targetSampleRate, chunkMs);
+    }
 
-        int frameSamples = (targetSampleRate * chunkMs) / 1000;
+    public static List<AudioFrame> extractFramesFromAsset(
+            Context context,
+            String assetPath,
+            int targetSampleRate,
+            int chunkMs
+    ) throws IOException {
+        SampleSequence sequence = extractSequenceFromAsset(context, assetPath, targetSampleRate, chunkMs);
         List<AudioFrame> frames = new ArrayList<>();
         long startMs = System.currentTimeMillis();
-        for (int i = 0; i < mono.length; i += frameSamples) {
-            int len = Math.min(frameSamples, mono.length - i);
-            short[] chunk = new short[len];
-            System.arraycopy(mono, i, chunk, 0, len);
-            long captureMs = startMs + ((long) i * 1000L / targetSampleRate);
-            frames.add(new AudioFrame(chunk, targetSampleRate, 1, captureMs));
+        for (SampleChunk chunk : sequence.chunks) {
+            frames.add(new AudioFrame(
+                    chunk.samples,
+                    sequence.sampleRate,
+                    sequence.channels,
+                    startMs + chunk.sampleOffsetMs
+            ));
         }
         return frames;
+    }
+
+    static SampleSequence buildSampleSequence(short[] monoSamples, int sampleRate, int chunkMs) {
+        int safeSampleRate = Math.max(1, sampleRate);
+        int frameSamples = Math.max(1, (safeSampleRate * Math.max(1, chunkMs)) / 1000);
+        short[] samples = monoSamples == null ? new short[0] : monoSamples;
+        List<SampleChunk> chunks = new ArrayList<>();
+        for (int i = 0; i < samples.length; i += frameSamples) {
+            int len = Math.min(frameSamples, samples.length - i);
+            short[] chunk = new short[len];
+            System.arraycopy(samples, i, chunk, 0, len);
+            long offsetMs = ((long) i * 1000L) / safeSampleRate;
+            chunks.add(new SampleChunk(chunk, offsetMs));
+        }
+        long durationMs = ((long) samples.length * 1000L) / safeSampleRate;
+        return new SampleSequence(
+                safeSampleRate,
+                1,
+                durationMs,
+                Collections.unmodifiableList(chunks)
+        );
     }
 
     private static DecodedPcm decodeToMonoPcm16(Context context, String assetPath) throws IOException {
@@ -177,6 +208,30 @@ public final class SampleAudioFrameExtractor {
         DecodedPcm(short[] samples, int sampleRate) {
             this.samples = samples;
             this.sampleRate = sampleRate;
+        }
+    }
+
+    public static final class SampleSequence {
+        public final int sampleRate;
+        public final int channels;
+        public final long durationMs;
+        public final List<SampleChunk> chunks;
+
+        SampleSequence(int sampleRate, int channels, long durationMs, List<SampleChunk> chunks) {
+            this.sampleRate = sampleRate;
+            this.channels = channels;
+            this.durationMs = Math.max(0L, durationMs);
+            this.chunks = chunks == null ? Collections.emptyList() : chunks;
+        }
+    }
+
+    public static final class SampleChunk {
+        public final short[] samples;
+        public final long sampleOffsetMs;
+
+        SampleChunk(short[] samples, long sampleOffsetMs) {
+            this.samples = samples == null ? new short[0] : samples;
+            this.sampleOffsetMs = Math.max(0L, sampleOffsetMs);
         }
     }
 }

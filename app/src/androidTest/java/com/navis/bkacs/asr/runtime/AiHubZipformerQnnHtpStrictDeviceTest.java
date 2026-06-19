@@ -34,6 +34,11 @@ public class AiHubZipformerQnnHtpStrictDeviceTest {
     @Test
     public void strictQnnHtp_loadsPrecompiledZipformerLaneWithoutCpuFallback() throws Exception {
         Assume.assumeTrue(
+                "Requires qnnOfficialArm64 surface with official QNN runtime packaging.",
+                QnnInstrumentationTestSupport.isOfficialQnnPackagedSurface()
+        );
+
+        Assume.assumeTrue(
                 "Set qnn.htp.required=true to run strict HTP validation on a Snapdragon device.",
                 QnnInstrumentationTestSupport.requireQnnHtp()
         );

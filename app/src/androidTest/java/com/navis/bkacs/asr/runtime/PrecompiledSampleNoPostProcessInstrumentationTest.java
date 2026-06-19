@@ -50,6 +50,11 @@ public class PrecompiledSampleNoPostProcessInstrumentationTest {
     @Test
     public void runSample_emitsFinalResult_whenPostProcessDisabled() throws Exception {
         Assume.assumeTrue(
+                "Requires qnnOfficialArm64 surface with official QNN runtime packaging.",
+                QnnInstrumentationTestSupport.isOfficialQnnPackagedSurface()
+        );
+
+        Assume.assumeTrue(
                 "Set qnn.htp.required=true to run precompiled smoke validation on a Snapdragon device.",
                 QnnInstrumentationTestSupport.requireQnnHtp()
         );

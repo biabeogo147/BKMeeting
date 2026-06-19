@@ -15,6 +15,7 @@ import com.navis.bkacs.runtime.QnnInstrumentationTestSupport;
 
 import org.junit.After;
 import org.junit.Assert;
+import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -24,7 +25,7 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 public class VpcdQnnRuntimeFallbackInstrumentationTest {
     private static final String GOLDEN_ASSET_PATH =
-            "models/punctuation/vpcd/qnn_fixed_1024x128/golden_samples.jsonl";
+            "models/punctuation/vpcd/precompiled_qnn_onnx/golden_samples.jsonl";
 
     private PunctuationOnnxSessionManager sessionManager;
     private OrtTokenizerSessionManager tokenizerSessionManager;
@@ -41,8 +42,13 @@ public class VpcdQnnRuntimeFallbackInstrumentationTest {
 
     @Test
     public void autoQnnFallback_keepsGoldenSamplesPassingAndTokenizerOnCpu() throws Exception {
+        Assume.assumeTrue(
+                "Requires qnnOfficialArm64 surface with official QNN runtime packaging.",
+                QnnInstrumentationTestSupport.isOfficialQnnPackagedSurface()
+        );
+
         Context appContext = QnnInstrumentationTestSupport.appContext();
-        PostProcessConfig.ModelConfig modelConfig = QnnInstrumentationTestSupport.vpcdQnnModelConfig();
+        PostProcessConfig.ModelConfig modelConfig = QnnInstrumentationTestSupport.vpcdPrecompiledQnnModelConfig();
         PostProcessConfig config = new PostProcessConfig(
                 true,
                 24,

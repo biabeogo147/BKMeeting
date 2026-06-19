@@ -2,6 +2,7 @@ package com.navis.bkacs.asr.ui;
 
 import android.app.Application;
 import android.os.Bundle;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
@@ -15,6 +16,7 @@ import com.navis.bkacs.asr.api.RecognitionSessionConfig;
 import com.navis.bkacs.asr.api.RecognizerState;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 import com.navis.bkacs.asr.catalog.AsrModelCatalog;
+import com.navis.bkacs.asr.catalog.AsrSampleCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
@@ -30,8 +32,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 public class AsrViewModel extends AndroidViewModel {
-    private static final String SAMPLE_ASSET_PATH = "speech/sample-1.mp3";
-
+    private static final String TAG = "AsrViewModel";
     private final SpeechRecognizerEngine engine;
     private final ExecutorService engineExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService eventExecutor = Executors.newSingleThreadExecutor();
@@ -45,9 +46,11 @@ public class AsrViewModel extends AndroidViewModel {
     private final List<PunctuationModelCatalog.ModelOption> punctuationModelOptions;
     private final RuntimeTargetProfile runtimeTargetProfile;
     private final RuntimeLaneDecision defaultLaneDecision;
+    private List<AsrSampleCatalog.SampleOption> sampleOptions;
 
     private AsrModelCatalog.ModelOption selectedAsrModel;
     private PunctuationModelCatalog.ModelOption selectedPunctuationModel;
+    private AsrSampleCatalog.SampleOption selectedSample;
     private PostProcessConfig.ModelConfig benchmarkPostProcessModelOverride;
     private PostProcessConfig.StrategyConfig benchmarkPostProcessStrategyOverride;
     private String benchmarkPunctuationDisplayNameOverride;
@@ -69,6 +72,8 @@ public class AsrViewModel extends AndroidViewModel {
         this.punctuationModelOptions = PunctuationModelCatalog.forTarget(runtimeTargetProfile);
         this.selectedAsrModel = resolveInitialAsrModel();
         this.selectedPunctuationModel = resolveInitialPunctuationModel();
+        this.sampleOptions = loadSampleOptions();
+        this.selectedSample = resolveSelectedSample(null);
         publishSelectionState(false, false, false, null);
         initializeEngine(false);
     }
@@ -89,6 +94,10 @@ public class AsrViewModel extends AndroidViewModel {
         return punctuationModelOptions;
     }
 
+    public List<AsrSampleCatalog.SampleOption> getSampleOptions() {
+        return sampleOptions;
+    }
+
     public void selectAsrModel(int position) {
         if (position < 0 || position >= asrModelOptions.size()) {
             return;
@@ -97,7 +106,10 @@ public class AsrViewModel extends AndroidViewModel {
         if (selectedAsrModel != null && selectedAsrModel.name.equals(next.name)) {
             return;
         }
+        String previousSampleId = getSelectedSampleId();
         selectedAsrModel = next;
+        sampleOptions = loadSampleOptions();
+        selectedSample = resolveSelectedSample(previousSampleId);
         publishSelectionState(false, true, false, null);
         initializeEngine(true);
     }
@@ -115,6 +127,18 @@ public class AsrViewModel extends AndroidViewModel {
         publishSelectionState(false, false, false, null);
         emitEffect("Switched punctuation model: " + next.displayName);
         engineExecutor.execute(() -> engine.updatePostProcessModel(next.config));
+    }
+
+    public void selectSample(int position) {
+        if (position < 0 || sampleOptions == null || position >= sampleOptions.size()) {
+            return;
+        }
+        AsrSampleCatalog.SampleOption next = sampleOptions.get(position);
+        if (selectedSample != null && selectedSample.sampleId.equals(next.sampleId)) {
+            return;
+        }
+        selectedSample = next;
+        publishSelectionState(false, false, false, null);
     }
 
     public void applyBenchmarkOverrides(Bundle arguments) {
@@ -146,10 +170,12 @@ public class AsrViewModel extends AndroidViewModel {
                 current.state,
                 "",
                 "",
-                current.rawFinalText,
+                "",
                 current.tokens,
                 current.selectedAsrModelName,
                 current.selectedPunctuationModelName,
+                getSelectedSampleId(),
+                getSelectedSampleLabel(),
                 current.isInitializing,
                 current.isSwitchingModel,
                 true,
@@ -158,7 +184,7 @@ public class AsrViewModel extends AndroidViewModel {
                 null,
                 false
         ));
-        engineExecutor.execute(() -> engine.runSample(SAMPLE_ASSET_PATH));
+        engineExecutor.execute(() -> engine.runSample(getSelectedSampleAssetPath()));
     }
 
     public void consumeUiEffect() {
@@ -182,6 +208,8 @@ public class AsrViewModel extends AndroidViewModel {
                 current.tokens,
                 getSelectedAsrModelName(),
                 getSelectedPunctuationModelName(),
+                getSelectedSampleId(),
+                getSelectedSampleLabel(),
                 true,
                 isSwitchingModel,
                 current.isRunningSampleTest,
@@ -191,6 +219,12 @@ public class AsrViewModel extends AndroidViewModel {
                 current.isFinalPromotionPending
         ));
         RecognitionSessionConfig sessionConfig = buildSessionConfig();
+        Log.i(
+                TAG,
+                "UI_LANE profile=" + runtimeTargetProfile.label
+                        + " lane=" + buildLaneSummary()
+                        + " sample=" + getSelectedSampleId()
+        );
         engineExecutor.execute(() -> {
             if (isSwitchingModel) {
                 engine.reconfigure(sessionConfig);
@@ -237,6 +271,8 @@ public class AsrViewModel extends AndroidViewModel {
                     partial.getTokens(),
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
+                    current.selectedSampleId,
+                    current.selectedSampleLabel,
                     false,
                     false,
                     current.isRunningSampleTest,
@@ -253,11 +289,13 @@ public class AsrViewModel extends AndroidViewModel {
             postUiState(new AsrUiState(
                     current.state,
                     "",
-                    result.getText(),
+                    current.finalText,
                     result.getText(),
                     result.getTokens(),
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
+                    current.selectedSampleId,
+                    current.selectedSampleLabel,
                     false,
                     false,
                     current.isRunningSampleTest,
@@ -279,6 +317,8 @@ public class AsrViewModel extends AndroidViewModel {
                     result.getTokens(),
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
+                    current.selectedSampleId,
+                    current.selectedSampleLabel,
                     false,
                     false,
                     false,
@@ -300,6 +340,8 @@ public class AsrViewModel extends AndroidViewModel {
                     current.tokens,
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
+                    current.selectedSampleId,
+                    current.selectedSampleLabel,
                     state == RecognizerState.INITIALIZED ? false : current.isInitializing,
                     state == RecognizerState.INITIALIZED ? false : current.isSwitchingModel,
                     state == RecognizerState.STOPPED ? false : current.isRunningSampleTest,
@@ -322,6 +364,8 @@ public class AsrViewModel extends AndroidViewModel {
                     current.tokens,
                     current.selectedAsrModelName,
                     current.selectedPunctuationModelName,
+                    current.selectedSampleId,
+                    current.selectedSampleLabel,
                     false,
                     false,
                     false,
@@ -343,6 +387,8 @@ public class AsrViewModel extends AndroidViewModel {
                 current.tokens,
                 getSelectedAsrModelName(),
                 getSelectedPunctuationModelName(),
+                getSelectedSampleId(),
+                getSelectedSampleLabel(),
                 isInitializing,
                 isSwitchingModel,
                 isRunningSampleTest,
@@ -383,6 +429,18 @@ public class AsrViewModel extends AndroidViewModel {
             return benchmarkPunctuationDisplayNameOverride;
         }
         return selectedPunctuationModel == null ? "" : selectedPunctuationModel.displayName;
+    }
+
+    private String getSelectedSampleAssetPath() {
+        return selectedSample == null ? "speech/sample-1.mp3" : selectedSample.assetPath;
+    }
+
+    private String getSelectedSampleId() {
+        return selectedSample == null ? "" : selectedSample.sampleId;
+    }
+
+    private String getSelectedSampleLabel() {
+        return selectedSample == null ? "" : selectedSample.displayLabel;
     }
 
     private PostProcessConfig.ModelConfig resolvePostProcessModelConfig() {
@@ -449,6 +507,24 @@ public class AsrViewModel extends AndroidViewModel {
                 + " | ASR=" + getSelectedAsrModelName()
                 + " | Punc=" + getSelectedPunctuationModelName()
                 + " | Mode=" + defaultLaneDecision.runtimeConfig.executionMode.name();
+    }
+
+    private List<AsrSampleCatalog.SampleOption> loadSampleOptions() {
+        return AsrSampleCatalog.load(getApplication(), selectedAsrModel == null ? null : selectedAsrModel.config);
+    }
+
+    private AsrSampleCatalog.SampleOption resolveSelectedSample(String preferredSampleId) {
+        if (sampleOptions == null || sampleOptions.isEmpty()) {
+            return null;
+        }
+        if (preferredSampleId != null) {
+            for (AsrSampleCatalog.SampleOption option : sampleOptions) {
+                if (preferredSampleId.equals(option.sampleId)) {
+                    return option;
+                }
+            }
+        }
+        return sampleOptions.get(0);
     }
 
     private interface StateTransformer {
