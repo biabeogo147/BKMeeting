@@ -79,6 +79,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private PartialDecodeRequest pendingPartialRequest;
     private long activeRunId;
     private long latestFinalizationId;
+    private boolean successfulTranscriptSeenInRun;
 
     private enum PartialEmissionMode {
         LIVE_REALTIME,
@@ -162,6 +163,10 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
 
     static void awaitSampleCompletionMs(MonotonicClock clock, long playbackStartMs, long sampleDurationMs) {
         waitUntilSampleTimeMs(clock, playbackStartMs + Math.max(0L, sampleDurationMs));
+    }
+
+    static boolean shouldSurfaceDecodeFailureToUi(boolean terminalSegment, boolean successfulTranscriptSeenInRun) {
+        return terminalSegment && !successfulTranscriptSeenInRun;
     }
 
     private static void waitUntilSampleTimeMs(MonotonicClock clock, long scheduledTimeMs) {
@@ -546,10 +551,18 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         DecodedTokensResult partialTokens = request.preparedDecode == null
                 ? inference.decodePartial()
                 : inference.decodePreparedPartial(request.preparedDecode);
+        if (partialTokens == null) {
+            return;
+        }
+        if (partialTokens.hasFailure()) {
+            logDecodeFailure("partial", partialTokens, false);
+            return;
+        }
         DecodeResult partial = postProcessDecode(partialTokens, shouldPostProcessPartial());
         long partialTotalMs = SystemClock.elapsedRealtime() - partialStartedAtMs;
         String partialText = partial.text == null ? "" : partial.text.trim();
         if (!partialText.isEmpty()) {
+            noteSuccessfulTranscript();
             emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
             if (perfTracker != null) {
                 StreamingInferenceEngine.DecodeCallMetrics metrics = inference.getLastDecodeCallMetrics();
@@ -581,6 +594,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             if (perfTracker != null) {
                 perfTracker.recordFinalResult(SystemClock.elapsedRealtime(), finalTotalMs);
             }
+            noteSuccessfulTranscript();
             emit(new RecognitionEvent.FinalResult(result.text, result.tokens));
             segmentAssembler.clear();
             return null;
@@ -591,11 +605,25 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             return null;
         }
 
+        if (decodedTokens.hasFailure()) {
+            logDecodeFailure("final", decodedTokens, terminalSegment);
+            if (shouldSurfaceDecodeFailureToUi(terminalSegment, successfulTranscriptSeenInRun)) {
+                emit(new RecognitionEvent.Error(
+                        decodedTokens.failureCode,
+                        decodedTokens.failureMessage,
+                        null
+                ));
+            }
+            segmentAssembler.clear();
+            return null;
+        }
+
         long rawFinalVisibleAtMs = SystemClock.elapsedRealtime();
         long rawFinalTotalMs = rawFinalVisibleAtMs - finalStartedAtMs;
         if (perfTracker != null) {
             perfTracker.recordRawFinalVisible(rawFinalVisibleAtMs, rawFinalTotalMs);
         }
+        noteSuccessfulTranscript();
         emit(new RecognitionEvent.RawFinalResult(decodedTokens.rawText, decodedTokens.tokens));
 
         long runId = snapshotActiveRunId();
@@ -872,10 +900,28 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
     }
 
+    private void noteSuccessfulTranscript() {
+        successfulTranscriptSeenInRun = true;
+    }
+
+    private void logDecodeFailure(String stage, DecodedTokensResult decodedTokens, boolean terminalSegment) {
+        if (decodedTokens == null || !decodedTokens.hasFailure()) {
+            return;
+        }
+        Log.w(
+                TAG,
+                "DECODE_FAILURE stage=" + stage
+                        + " terminal=" + terminalSegment
+                        + " code=" + decodedTokens.failureCode
+                        + " message=" + decodedTokens.failureMessage
+        );
+    }
+
     private void beginPerfRun(String runLabel) {
         StreamingPerfTracker.clearLatestSnapshot();
         perfTracker = new StreamingPerfTracker(runLabel);
         perfTracker.markRunStarted(SystemClock.elapsedRealtime());
+        successfulTranscriptSeenInRun = false;
         synchronized (promotionStateLock) {
             activeRunId++;
             latestFinalizationId = 0L;

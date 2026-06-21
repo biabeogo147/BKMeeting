@@ -19,6 +19,7 @@ public class AsrUiState {
     public final boolean isInitializing;
     public final boolean isSwitchingModel;
     public final boolean isRunningSampleTest;
+    public final boolean liveControlsEnabled;
     public final String runtimeTargetProfile;
     public final String runtimeLaneSummary;
     public final String lastError;
@@ -38,6 +39,7 @@ public class AsrUiState {
                 false,
                 false,
                 false,
+                true,
                 "",
                 "",
                 null,
@@ -57,6 +59,7 @@ public class AsrUiState {
             boolean isInitializing,
             boolean isSwitchingModel,
             boolean isRunningSampleTest,
+            boolean liveControlsEnabled,
             String lastError
     ) {
         this(
@@ -72,6 +75,7 @@ public class AsrUiState {
                 isInitializing,
                 isSwitchingModel,
                 isRunningSampleTest,
+                liveControlsEnabled,
                 "",
                 "",
                 lastError,
@@ -92,6 +96,7 @@ public class AsrUiState {
             boolean isInitializing,
             boolean isSwitchingModel,
             boolean isRunningSampleTest,
+            boolean liveControlsEnabled,
             String runtimeTargetProfile,
             String runtimeLaneSummary,
             String lastError,
@@ -109,6 +114,7 @@ public class AsrUiState {
         this.isInitializing = isInitializing;
         this.isSwitchingModel = isSwitchingModel;
         this.isRunningSampleTest = isRunningSampleTest;
+        this.liveControlsEnabled = liveControlsEnabled;
         this.runtimeTargetProfile = runtimeTargetProfile == null ? "" : runtimeTargetProfile;
         this.runtimeLaneSummary = runtimeLaneSummary == null ? "" : runtimeLaneSummary;
         this.lastError = lastError;

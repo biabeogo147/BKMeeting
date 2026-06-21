@@ -72,6 +72,13 @@ public class StreamingAsrOrchestratorTest {
         Assert.assertEquals(2_650L, clock.nowMs());
     }
 
+    @Test
+    public void shouldSurfaceDecodeFailureToUi_onlyWhenTerminalRunNeverProducedTranscript() {
+        Assert.assertTrue(StreamingAsrOrchestrator.shouldSurfaceDecodeFailureToUi(true, false));
+        Assert.assertFalse(StreamingAsrOrchestrator.shouldSurfaceDecodeFailureToUi(false, false));
+        Assert.assertFalse(StreamingAsrOrchestrator.shouldSurfaceDecodeFailureToUi(true, true));
+    }
+
     private static final class FakeClock implements StreamingAsrOrchestrator.MonotonicClock {
         private long nowMs;
 

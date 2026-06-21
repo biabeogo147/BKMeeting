@@ -4,6 +4,7 @@ import android.app.Application;
 import android.os.Bundle;
 import android.os.Looper;
 
+import com.navis.bkacs.asr.api.AsrConfig;
 import com.navis.bkacs.asr.api.AsrConfigLoader;
 import com.navis.bkacs.asr.api.RecognitionEvent;
 import com.navis.bkacs.asr.api.RecognitionSessionConfig;
@@ -11,6 +12,7 @@ import com.navis.bkacs.asr.api.RecognizerState;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
 import com.navis.bkacs.asr.catalog.AsrSampleCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
+import com.navis.bkacs.postprocess.api.PostProcessConfig;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -23,6 +25,8 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
@@ -192,6 +196,61 @@ public class AsrViewModelTest {
     }
 
     @Test
+    public void state_publishesLiveControlsToggleFromConfig() {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            engineFactory.when(() -> AsrEngineFactory.create(application)).thenReturn(engine);
+            configLoader.when(() -> AsrConfigLoader.loadFromAssets(
+                    Mockito.eq(application),
+                    Mockito.eq("asr_config.json"),
+                    Mockito.any(RecognitionSessionConfig.class)
+            )).thenReturn(recognitionSessionConfigWithUiEnabled(false));
+            sampleCatalog.when(() -> AsrSampleCatalog.load(
+                    Mockito.eq(application),
+                    Mockito.any(com.navis.bkacs.asr.api.AsrConfig.ModelConfig.class)
+            )).thenReturn(defaultSamples());
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertFalse(readLiveControlsEnabled(state));
+        }
+    }
+
+    @Test
+    public void staleEventsFromPreviousGeneration_doNotOverwriteNewSampleState() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            viewModel.runSampleTest();
+
+            invokeReduceForGeneration(
+                    viewModel,
+                    new RecognitionEvent.RawFinalResult("Decode error: stale result", Collections.emptyList()),
+                    0
+            );
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals("", state.rawFinalText);
+            Assert.assertEquals("", state.finalText);
+        }
+    }
+
+    @Test
     public void runSampleTest_usesSelectedSampleAssetPathAndPublishesSelectedSampleLabel() {
         Application application = RuntimeEnvironment.getApplication();
         SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
@@ -240,5 +299,36 @@ public class AsrViewModelTest {
                 new AsrSampleCatalog.SampleOption("sample-1", "speech/sample-1.mp3", "S01 - CHÀO CÁC BẠN HÔM NAY..."),
                 new AsrSampleCatalog.SampleOption("sample-2", "speech/sample-2.wav", "S02 - THEO BÀ ĐÂY LÀ MỘT...")
         );
+    }
+    private static boolean readLiveControlsEnabled(AsrUiState state) {
+        try {
+            Field field = AsrUiState.class.getField("liveControlsEnabled");
+            return field.getBoolean(state);
+        } catch (Exception exception) {
+            throw new AssertionError("AsrUiState should expose liveControlsEnabled", exception);
+        }
+    }
+
+    private static RecognitionSessionConfig recognitionSessionConfigWithUiEnabled(boolean enabled) {
+        try {
+            Class<?> uiClass = Class.forName("com.navis.bkacs.asr.api.RecognitionSessionConfig$UiConfig");
+            Constructor<?> uiConstructor = uiClass.getConstructor(boolean.class);
+            Object uiConfig = uiConstructor.newInstance(enabled);
+            Constructor<RecognitionSessionConfig> sessionConstructor =
+                    RecognitionSessionConfig.class.getConstructor(AsrConfig.class, PostProcessConfig.class, uiClass);
+            return sessionConstructor.newInstance(new AsrConfig(), new PostProcessConfig(), uiConfig);
+        } catch (Exception exception) {
+            throw new AssertionError("RecognitionSessionConfig should support UiConfig construction", exception);
+        }
+    }
+
+    private static void invokeReduceForGeneration(
+            AsrViewModel viewModel,
+            RecognitionEvent event,
+            int generation
+    ) throws Exception {
+        Method reduce = AsrViewModel.class.getDeclaredMethod("reduce", RecognitionEvent.class, int.class);
+        reduce.setAccessible(true);
+        reduce.invoke(viewModel, event, generation);
     }
 }

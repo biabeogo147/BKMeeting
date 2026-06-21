@@ -8,9 +8,11 @@ Live Android model lanes:
 
 - CPU baselines
   - `models/asr/zipformer/fp32`
+  - `models/punctuation/vpcd/fp32`
   - `models/punctuation/vpcd/vpcd_balanced`
-- precompiled NPU lanes
+- precompiled ASR lane
   - `models/asr/zipformer/precompiled_qnn_onnx`
+- retained punctuation validation lane
   - `models/punctuation/vpcd/precompiled_qnn_onnx`
 
 The old retained candidate bundles are no longer part of the shipped Android package.
@@ -82,9 +84,11 @@ adb -H 127.0.0.1 -P 15037 shell am instrument -w -r \
 Expected app state:
 
 - default ASR selector -> `Zipformer (NPU)`
-- default punctuation selector -> `VPCD (NPU)`
-- runtime lane summary mentions `AI Hub precompiled lane`
+- default punctuation selector -> `VPCD (Quantized)`
+- live punctuation selector also includes -> `VPCD (FP32)`
+- runtime lane summary mentions `AI Hub precompiled ASR lane + CPU punctuation`
 - sample flow shows `Realtime partial`, then `Raw output`, then `Punctuation output`
+- live `Start` / `Stop` controls are hidden on the shipped config
 
 ## Local baseline before device time
 
@@ -140,8 +144,9 @@ From `python-model-test`, the maintained Android sync set is now:
 
 - `fp32`
 - `precompiled_qnn_onnx` for Zipformer
+- `fp32` for VPCD
 - `vpcd_balanced`
-- `precompiled_qnn_onnx` for VPCD
+- `precompiled_qnn_onnx` for VPCD retained strict validation
 
 ## Read next
 

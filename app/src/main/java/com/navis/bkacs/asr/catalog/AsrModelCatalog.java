@@ -16,7 +16,7 @@ public final class AsrModelCatalog {
     public static List<ModelOption> all() {
         return Collections.unmodifiableList(Arrays.asList(
                 new ModelOption(
-                        "Zipformer (CPU)",
+                        "Zipformer (NPU)",
                         "zipformer/fp32",
                         new AsrConfig.ModelConfig(
                                 "zipformer/fp32",
@@ -27,7 +27,7 @@ public final class AsrModelCatalog {
                         everyTarget()
                 ),
                 new ModelOption(
-                        "Zipformer (NPU)",
+                        "Zipformer (CPU)",
                         "zipformer/precompiled_qnn_onnx",
                         new AsrConfig.ModelConfig(
                                 "zipformer/precompiled_qnn_onnx",

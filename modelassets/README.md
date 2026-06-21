@@ -4,14 +4,27 @@
 
 ## Live bundles
 
-Only these four bundle namespaces are kept in the shipped Android package:
+The shipped Android package currently keeps these namespaces staged:
 
 - `models/asr/zipformer/fp32`
 - `models/asr/zipformer/precompiled_qnn_onnx`
+- `models/punctuation/vpcd/fp32`
 - `models/punctuation/vpcd/vpcd_balanced`
 - `models/punctuation/vpcd/precompiled_qnn_onnx`
 
-The retained QNN candidate namespaces were intentionally removed from the live Android package.
+Live selector surface:
+
+- `Zipformer (CPU)`
+- `Zipformer (NPU)`
+- `VPCD (Quantized)`
+- `VPCD (FP32)`
+
+Retained validation-only bundle:
+
+- `models/punctuation/vpcd/precompiled_qnn_onnx`
+  - kept for strict / lab validation, not exposed as the default live punctuation selector
+
+The older QNN candidate namespaces were intentionally removed from the Android package.
 
 ## Bundle contract
 
@@ -37,8 +50,9 @@ Maintained sync targets:
 
 - Zipformer FP32 baseline
 - Zipformer AI Hub precompiled lane
-- VPCD CPU baseline
-- VPCD AI Hub precompiled lane
+- VPCD quantized baseline
+- VPCD FP32 baseline
+- VPCD AI Hub precompiled lane for retained strict validation
 
 ## Typical sync commands
 
@@ -88,7 +102,8 @@ python -m tools.sync_android_bundle \
 
 ## Notes on precompiled bundles
 
-The precompiled AI Hub bundles are the maintained Android NPU lanes.
+The Zipformer precompiled AI Hub bundle is the maintained live ASR NPU lane.
+The VPCD precompiled AI Hub bundle remains staged for retained validation and future re-enable work.
 
 Important artifacts:
 

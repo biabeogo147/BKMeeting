@@ -14,42 +14,11 @@ public final class PunctuationModelCatalog {
     }
 
     public static List<ModelOption> all() {
-        return Arrays.asList(
-                new ModelOption(
-                        "VPCD (CPU)",
-                        new PostProcessConfig.ModelConfig(
-                                "tourmii/vietnamese-punc-cap-denorm-v1",
-                                "models/punctuation/vpcd/vpcd_balanced",
-                                "bundle_manifest.json",
-                                "models/punctuation/vpcd/vpcd_balanced"
-                        ),
-                        everyTarget()
-                ),
-                new ModelOption(
-                        "VPCD (NPU)",
-                        new PostProcessConfig.ModelConfig(
-                                "tourmii/vietnamese-punc-cap-denorm-v1",
-                                "models/punctuation/vpcd/precompiled_qnn_onnx",
-                                "bundle_manifest.json",
-                                "models/punctuation/vpcd/precompiled_qnn_onnx"
-                        ),
-                        EnumSet.of(RuntimeTargetProfile.ARM64_QNN_PACKAGED)
-                )
-        );
+        return Arrays.asList(quantizedCpuOption(), fp32CpuOption(), retainedPrecompiledOption());
     }
 
     public static List<ModelOption> forTarget(RuntimeTargetProfile targetProfile) {
-        List<ModelOption> options = all();
-        if (targetProfile == null) {
-            return options;
-        }
-        java.util.ArrayList<ModelOption> filtered = new java.util.ArrayList<>();
-        for (ModelOption option : options) {
-            if (option.supports(targetProfile)) {
-                filtered.add(option);
-            }
-        }
-        return Collections.unmodifiableList(filtered);
+        return Collections.unmodifiableList(Arrays.asList(quantizedCpuOption(), fp32CpuOption()));
     }
 
     public static ModelOption requireNamespace(String assetsBundleDir) {
@@ -68,6 +37,45 @@ public final class PunctuationModelCatalog {
                 RuntimeTargetProfile.ARM64_QNN_PACKAGED,
                 RuntimeTargetProfile.UNKNOWN_CPU_ONLY
         ));
+    }
+
+    private static ModelOption quantizedCpuOption() {
+        return new ModelOption(
+                "VPCD (NPU)",
+                new PostProcessConfig.ModelConfig(
+                        "tourmii/vietnamese-punc-cap-denorm-v1",
+                        "models/punctuation/vpcd/vpcd_balanced",
+                        "bundle_manifest.json",
+                        "models/punctuation/vpcd/vpcd_balanced"
+                ),
+                everyTarget()
+        );
+    }
+
+    private static ModelOption fp32CpuOption() {
+        return new ModelOption(
+                "VPCD (CPU)",
+                new PostProcessConfig.ModelConfig(
+                        "tourmii/vietnamese-punc-cap-denorm-v1",
+                        "models/punctuation/vpcd/fp32",
+                        "bundle_manifest.json",
+                        "models/punctuation/vpcd/fp32"
+                ),
+                everyTarget()
+        );
+    }
+
+    private static ModelOption retainedPrecompiledOption() {
+        return new ModelOption(
+                "VPCD (NPU)",
+                new PostProcessConfig.ModelConfig(
+                        "tourmii/vietnamese-punc-cap-denorm-v1",
+                        "models/punctuation/vpcd/precompiled_qnn_onnx",
+                        "bundle_manifest.json",
+                        "models/punctuation/vpcd/precompiled_qnn_onnx"
+                ),
+                EnumSet.of(RuntimeTargetProfile.ARM64_QNN_PACKAGED)
+        );
     }
 
     public static final class ModelOption {

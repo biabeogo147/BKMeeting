@@ -13,9 +13,9 @@ public final class DefaultLaneSelector {
                 return new RuntimeLaneDecision(
                         profile,
                         "zipformer/precompiled_qnn_onnx",
-                        "models/punctuation/vpcd/precompiled_qnn_onnx",
+                        "models/punctuation/vpcd/vpcd_balanced",
                         new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false),
-                        "Detected target: arm64 qnn packaged -> AI Hub precompiled lane"
+                        "Detected target: arm64 qnn packaged -> AI Hub precompiled ASR lane + CPU punctuation"
                 );
             case EMULATOR_TRANSLATED_ARM64:
                 return cpuCompatDecision(

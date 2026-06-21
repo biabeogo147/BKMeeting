@@ -207,13 +207,13 @@ public class StreamingInferenceEngine {
         long totalStartMs = SystemClock.elapsedRealtime();
         if (!modelReady || decoder == null) {
             lastDecodeCallMetrics = DecodeCallMetrics.empty();
-            return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
+            return DecodedTokensResult.failure("MODEL_NOT_READY", "Model not ready");
         }
 
         SegmentSnapshot snapshot = prepared == null ? SegmentSnapshot.empty(liveSegmentSequence) : prepared.snapshot;
         if (snapshot.isEmpty()) {
             lastDecodeCallMetrics = DecodeCallMetrics.empty();
-            return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
+            return DecodedTokensResult.empty();
         }
 
         if (canReuseLastPartialResult(snapshot)) {
@@ -391,7 +391,7 @@ public class StreamingInferenceEngine {
 
         } catch (OrtException | IllegalArgumentException e) {
             lastDecodeCallMetrics = DecodeCallMetrics.failed(SystemClock.elapsedRealtime() - totalStartMs);
-            return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
+            return DecodedTokensResult.failure("DECODE_ERROR", e.getMessage());
         }
     }
     
@@ -399,14 +399,14 @@ public class StreamingInferenceEngine {
         long totalStartMs = SystemClock.elapsedRealtime();
         if (!modelReady || decoder == null) {
             lastDecodeCallMetrics = DecodeCallMetrics.empty();
-            return new DecodedTokensResult(Collections.emptyList(), "Model not ready", Collections.emptyList());
+            return DecodedTokensResult.failure("MODEL_NOT_READY", "Model not ready");
         }
 
         SegmentSnapshot snapshot = captureFinalSnapshotAndResetLiveSegment();
         if (snapshot.isEmpty()) {
             lastDecodeCallMetrics = DecodeCallMetrics.empty();
             clearDecodeState(false);
-            return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
+            return DecodedTokensResult.empty();
         }
 
         try {
@@ -463,7 +463,7 @@ public class StreamingInferenceEngine {
         } catch (OrtException | IllegalArgumentException e) {
             lastDecodeCallMetrics = DecodeCallMetrics.failed(SystemClock.elapsedRealtime() - totalStartMs);
             clearDecodeState(true);
-            return new DecodedTokensResult(Collections.emptyList(), "Decode error: " + e.getMessage(), Collections.emptyList());
+            return DecodedTokensResult.failure("DECODE_ERROR", e.getMessage());
         }
     }
 
@@ -562,7 +562,7 @@ public class StreamingInferenceEngine {
             SegmentSnapshot snapshot
     ) {
         if (decodeResult == null) {
-            return new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList());
+            return DecodedTokensResult.empty();
         }
         long startMs = snapshot == null ? -1L : snapshot.segmentStartMs;
         long endMs = snapshot == null ? -1L : snapshot.segmentEndMs;
@@ -584,7 +584,7 @@ public class StreamingInferenceEngine {
     ) {
         if (decodeResult == null) {
             return new TimedDecodedTokens(
-                    new DecodedTokensResult(Collections.emptyList(), "", Collections.emptyList()),
+                    DecodedTokensResult.empty(),
                     0L,
                     0L
             );

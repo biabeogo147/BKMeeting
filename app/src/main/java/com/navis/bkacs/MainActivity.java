@@ -3,9 +3,11 @@ package com.navis.bkacs;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -37,6 +39,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvRawOutput;
     private TextView tvFinal;
     private TextView tvTokens;
+    private LinearLayout layoutLiveControls;
     private Button btnStart;
     private Button btnStop;
     private Button btnTestSample;
@@ -71,6 +74,7 @@ public class MainActivity extends AppCompatActivity {
         tvRawOutput = findViewById(R.id.tv_raw_output);
         tvFinal = findViewById(R.id.tv_final);
         tvTokens = findViewById(R.id.tv_tokens);
+        layoutLiveControls = findViewById(R.id.layout_live_controls);
         btnStart = findViewById(R.id.btn_start);
         btnStop = findViewById(R.id.btn_stop);
         btnTestSample = findViewById(R.id.btn_test_sample);
@@ -174,8 +178,11 @@ public class MainActivity extends AppCompatActivity {
         syncSpinnerSelection(spinnerPunctuationModel, findPunctuationModelIndex(state.selectedPunctuationModelName));
         syncSpinnerSelection(spinnerSample, findSampleIndex(state.selectedSampleId));
 
-        btnStart.setEnabled(!state.isInitializing && !state.isSwitchingModel);
-        btnStop.setEnabled(true);
+        if (layoutLiveControls != null) {
+            layoutLiveControls.setVisibility(state.liveControlsEnabled ? View.VISIBLE : View.GONE);
+        }
+        btnStart.setEnabled(state.liveControlsEnabled && !state.isInitializing && !state.isSwitchingModel);
+        btnStop.setEnabled(state.liveControlsEnabled);
         btnTestSample.setEnabled(!state.isInitializing && !state.isSwitchingModel);
     }
 

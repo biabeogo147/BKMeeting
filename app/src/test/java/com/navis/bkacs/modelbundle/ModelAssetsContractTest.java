@@ -37,13 +37,19 @@ public class ModelAssetsContractTest {
         );
         assertBundle(
                 assetsRoot,
+                "models/punctuation/vpcd/fp32",
+                "tourmii/vietnamese-punc-cap-denorm-v1",
+                "fp32"
+        );
+        assertBundle(
+                assetsRoot,
                 "models/punctuation/vpcd/precompiled_qnn_onnx",
                 "tourmii/vietnamese-punc-cap-denorm-v1",
                 "precompiled_qnn_onnx"
         );
         assertDirectoryNames(new File(assetsRoot, "models/asr"), "zipformer");
         assertDirectoryNames(new File(assetsRoot, "models/asr/zipformer"), "fp32", "precompiled_qnn_onnx");
-        assertDirectoryNames(new File(assetsRoot, "models/punctuation/vpcd"), "vpcd_balanced", "precompiled_qnn_onnx");
+        assertDirectoryNames(new File(assetsRoot, "models/punctuation/vpcd"), "fp32", "vpcd_balanced", "precompiled_qnn_onnx");
     }
 
     @Test
@@ -51,6 +57,7 @@ public class ModelAssetsContractTest {
         File assetsRoot = baselineAssetsRoot();
         List<File> fixtureFiles = List.of(
                 new File(assetsRoot, "models/punctuation/vpcd/vpcd_balanced/golden_samples.jsonl"),
+                new File(assetsRoot, "models/punctuation/vpcd/fp32/golden_samples.jsonl"),
                 new File(assetsRoot, "models/punctuation/vpcd/precompiled_qnn_onnx/golden_samples.jsonl"),
                 new File(findRepoRoot(), "app/src/androidTest/assets/postprocess/punctuation/vpcd/golden_samples.jsonl")
         );

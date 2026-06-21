@@ -84,7 +84,9 @@ public class SampleFlowInstrumentationTest {
                 "sample run did not emit final result; states=" + states + " error=" + lastError.get(),
                 finalResult.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         );
+        Assert.assertTrue("expected no terminal error", lastError.get().trim().isEmpty());
         Assert.assertFalse("final text should not be empty", finalText.get().trim().isEmpty());
+        Assert.assertFalse("final text should not expose decode error", finalText.get().startsWith("Decode error:"));
     }
 
     @Test
@@ -168,9 +170,12 @@ public class SampleFlowInstrumentationTest {
                 "sample run did not stop cleanly; states=" + states + " error=" + lastError.get(),
                 stopped.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         );
+        Assert.assertTrue("expected no terminal error", lastError.get().trim().isEmpty());
         Assert.assertFalse("partial text should not be empty", partialText.get().trim().isEmpty());
         Assert.assertFalse("raw final text should not be empty", rawFinalText.get().trim().isEmpty());
         Assert.assertFalse("final text should not be empty", finalText.get().trim().isEmpty());
+        Assert.assertFalse("raw final should not expose decode error", rawFinalText.get().startsWith("Decode error:"));
+        Assert.assertFalse("final text should not expose decode error", finalText.get().startsWith("Decode error:"));
         Assert.assertTrue("expected partial before raw final", eventOrder.indexOf("partial") >= 0 && eventOrder.indexOf("partial") < eventOrder.indexOf("raw"));
         Assert.assertTrue("expected raw final before punctuated final", eventOrder.indexOf("raw") >= 0 && eventOrder.indexOf("raw") < eventOrder.indexOf("final"));
 

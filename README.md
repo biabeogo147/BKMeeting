@@ -15,17 +15,22 @@ The old retained QNN candidate lanes are no longer part of the shipped Android p
 
 ## Live model surface
 
-The app now ships exactly four live bundle entries:
+The app now exposes this live selector surface:
 
 - `Zipformer (CPU)` -> `models/asr/zipformer/fp32`
 - `Zipformer (NPU)` -> `models/asr/zipformer/precompiled_qnn_onnx`
-- `VPCD (CPU)` -> `models/punctuation/vpcd/vpcd_balanced`
-- `VPCD (NPU)` -> `models/punctuation/vpcd/precompiled_qnn_onnx`
+- `VPCD (Quantized)` -> `models/punctuation/vpcd/vpcd_balanced`
+- `VPCD (FP32)` -> `models/punctuation/vpcd/fp32`
+
+Retained validation-only bundle:
+
+- `models/punctuation/vpcd/precompiled_qnn_onnx`
+  - kept for strict / lab validation, not for the default live selector surface
 
 Defaults:
 
-- CPU / emulator -> `Zipformer (CPU)` + `VPCD (CPU)`
-- packaged Snapdragon surface -> `Zipformer (NPU)` + `VPCD (NPU)`
+- CPU / emulator -> `Zipformer (CPU)` + `VPCD (Quantized)`
+- packaged Snapdragon surface -> `Zipformer (NPU)` + `VPCD (Quantized)`
 
 ## UI shape
 
@@ -34,7 +39,7 @@ The main screen is organized into:
 - `Session Controls`
   - state, runtime lane, last error
   - ASR selector, punctuation selector, sample selector
-  - live start / stop / sample actions
+  - sample action by default; live start / stop stay behind config
 - `Transcript Outputs`
   - `Realtime partial`
   - `Raw output`
@@ -46,6 +51,11 @@ The main screen is organized into:
 - sample chunks are fed on a realtime wall-clock schedule
 - partial text is not allowed to look ahead past future audio
 - raw final and punctuated final are held until sample playback has reached audio end
+
+Shipped default:
+
+- `ui.liveControlsEnabled = false` in `asr_config.json`
+- the default app surface is sample-only unless a different config re-enables live controls
 
 ## Build
 
@@ -86,6 +96,7 @@ What this proves:
 
 - app boots on emulator
 - default lane stays CPU-safe
+- live start / stop controls are hidden on the shipped config
 - sample selector is populated from the active ASR bundle
 - `tv_realtime` fills while playback is still running
 - `tv_raw_output` and `tv_final` populate in order

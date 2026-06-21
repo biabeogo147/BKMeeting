@@ -73,6 +73,14 @@ public final class AsrConfigLoader {
                 runtime = readRuntimeConfig(runtimeNode, fallback.asr.runtime);
             }
 
+            JSONObject uiNode = root.optJSONObject("ui");
+            RecognitionSessionConfig.UiConfig ui = fallback.ui;
+            if (uiNode != null) {
+                ui = new RecognitionSessionConfig.UiConfig(
+                        uiNode.optBoolean("liveControlsEnabled", fallback.ui.liveControlsEnabled)
+                );
+            }
+
             JSONObject postNode = root.optJSONObject("postProcess");
             com.navis.bkacs.postprocess.api.PostProcessConfig postProcess = fallback.postProcess;
             if (postNode != null) {
@@ -113,7 +121,8 @@ public final class AsrConfigLoader {
                             fallback.asr.model,
                             runtime
                     ),
-                    postProcess
+                    postProcess,
+                    ui
             );
         } catch (Exception e) {
             Log.w(TAG, "Cannot load config from asset: " + assetPath, e);

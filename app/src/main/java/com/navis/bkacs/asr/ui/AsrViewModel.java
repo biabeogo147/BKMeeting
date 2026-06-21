@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class AsrViewModel extends AndroidViewModel {
     private static final String TAG = "AsrViewModel";
@@ -37,6 +38,7 @@ public class AsrViewModel extends AndroidViewModel {
     private final ExecutorService engineExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService eventExecutor = Executors.newSingleThreadExecutor();
     private final Object stateLock = new Object();
+    private final AtomicInteger activeEventGeneration = new AtomicInteger(0);
     private final MutableLiveData<AsrUiState> uiState = new MutableLiveData<>(new AsrUiState());
     private final MutableLiveData<AsrUiEffect> uiEffect = new MutableLiveData<>();
     private AsrUiState currentState = new AsrUiState();
@@ -59,8 +61,9 @@ public class AsrViewModel extends AndroidViewModel {
         super(application);
         this.engine = AsrEngineFactory.create(application);
         this.engine.setListener(event -> {
+            final int eventGenerationAtEmit = activeEventGeneration.get();
             try {
-                eventExecutor.execute(() -> reduce(event));
+                eventExecutor.execute(() -> reduce(event, eventGenerationAtEmit));
             } catch (RejectedExecutionException ignored) {
                 // Ignore late events emitted while the ViewModel is shutting down.
             }
@@ -158,6 +161,7 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     public void startRecognition() {
+        advanceEventGeneration();
         engineExecutor.execute(engine::start);
     }
 
@@ -166,6 +170,7 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     public void runSampleTest() {
+        advanceEventGeneration();
         updateState(current -> new AsrUiState(
                 current.state,
                 "",
@@ -179,6 +184,7 @@ public class AsrViewModel extends AndroidViewModel {
                 current.isInitializing,
                 current.isSwitchingModel,
                 true,
+                areLiveControlsEnabled(),
                 current.runtimeTargetProfile,
                 current.runtimeLaneSummary,
                 null,
@@ -200,6 +206,7 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     private void initializeEngine(boolean isSwitchingModel) {
+        advanceEventGeneration();
         updateState(current -> new AsrUiState(
                 current.state,
                 current.realtimeText,
@@ -213,6 +220,7 @@ public class AsrViewModel extends AndroidViewModel {
                 true,
                 isSwitchingModel,
                 current.isRunningSampleTest,
+                areLiveControlsEnabled(),
                 current.runtimeTargetProfile,
                 buildLaneSummary(),
                 null,
@@ -254,11 +262,19 @@ public class AsrViewModel extends AndroidViewModel {
                         selectedAsrModel != null ? selectedAsrModel.config : baseConfig.asr.model,
                         defaultLaneDecision.runtimeConfig
                 ),
-                postProcessConfig
+                postProcessConfig,
+                baseConfig.ui
         );
     }
 
     private void reduce(RecognitionEvent event) {
+        reduce(event, activeEventGeneration.get());
+    }
+
+    private void reduce(RecognitionEvent event, int eventGenerationAtEmit) {
+        if (eventGenerationAtEmit != activeEventGeneration.get()) {
+            return;
+        }
         AsrUiState current = snapshotState();
 
         if (event instanceof RecognitionEvent.PartialResult) {
@@ -276,6 +292,7 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     current.isRunningSampleTest,
+                    current.liveControlsEnabled,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
                     null,
@@ -299,6 +316,7 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     current.isRunningSampleTest,
+                    current.liveControlsEnabled,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
                     null,
@@ -322,6 +340,7 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     false,
+                    current.liveControlsEnabled,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
                     null,
@@ -345,6 +364,7 @@ public class AsrViewModel extends AndroidViewModel {
                     state == RecognizerState.INITIALIZED ? false : current.isInitializing,
                     state == RecognizerState.INITIALIZED ? false : current.isSwitchingModel,
                     state == RecognizerState.STOPPED ? false : current.isRunningSampleTest,
+                    current.liveControlsEnabled,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
                     current.lastError,
@@ -369,6 +389,7 @@ public class AsrViewModel extends AndroidViewModel {
                     false,
                     false,
                     false,
+                    current.liveControlsEnabled,
                     current.runtimeTargetProfile,
                     current.runtimeLaneSummary,
                     message,
@@ -392,6 +413,7 @@ public class AsrViewModel extends AndroidViewModel {
                 isInitializing,
                 isSwitchingModel,
                 isRunningSampleTest,
+                areLiveControlsEnabled(),
                 runtimeTargetProfile.label,
                 buildLaneSummary(),
                 lastError,
@@ -441,6 +463,14 @@ public class AsrViewModel extends AndroidViewModel {
 
     private String getSelectedSampleLabel() {
         return selectedSample == null ? "" : selectedSample.displayLabel;
+    }
+
+    private boolean areLiveControlsEnabled() {
+        return baseConfig != null && baseConfig.ui != null && baseConfig.ui.liveControlsEnabled;
+    }
+
+    private int advanceEventGeneration() {
+        return activeEventGeneration.incrementAndGet();
     }
 
     private PostProcessConfig.ModelConfig resolvePostProcessModelConfig() {

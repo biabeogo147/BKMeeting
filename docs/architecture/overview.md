@@ -20,19 +20,25 @@ This document describes the maintained Android runtime shape of `BKMeeting`.
 
 ## Canonical bundle namespaces
 
-The live Android package only keeps these namespaces:
+The Android package currently stages these namespaces:
 
 - `models/asr/zipformer/fp32`
 - `models/asr/zipformer/precompiled_qnn_onnx`
+- `models/punctuation/vpcd/fp32`
 - `models/punctuation/vpcd/vpcd_balanced`
 - `models/punctuation/vpcd/precompiled_qnn_onnx`
 
-These map to the user-facing selectors:
+The live selector surface maps to:
 
 - `Zipformer (CPU)`
 - `Zipformer (NPU)`
-- `VPCD (CPU)`
-- `VPCD (NPU)`
+- `VPCD (Quantized)`
+- `VPCD (FP32)`
+
+Retained validation-only punctuation bundle:
+
+- `models/punctuation/vpcd/precompiled_qnn_onnx`
+  - kept for strict / lab validation, not exposed on the default live selector surface
 
 ## Runtime flow
 
@@ -49,6 +55,11 @@ The screen is split into:
 - `Session Controls`
 - `Transcript Outputs`
 - `Token timestamps`
+
+Shipped default UI mode:
+
+- sample-only surface via `ui.liveControlsEnabled = false`
+- live `Start` / `Stop` controls remain in code but are hidden unless config re-enables them
 
 Transcript state is intentionally separate:
 
@@ -82,8 +93,8 @@ Supported execution modes remain:
 
 Live lane intent:
 
-- CPU surfaces default to the FP32 ASR + CPU VPCD pair
-- packaged Snapdragon surfaces default to the precompiled QNN pair
+- CPU surfaces default to the FP32 ASR + quantized VPCD pair
+- packaged Snapdragon surfaces default to precompiled Zipformer ASR + quantized VPCD
 - diagnostics log requested mode, selected mode, providers, and fallback reason
 
 Precompiled placement today:
@@ -113,7 +124,7 @@ The maintained verification set covers:
 - unit tests for bundle loading, provider assignment, UI state, and realtime perf math
 - emulator-safe smoke for the CPU lane and new transcript UI shape
 - strict Snapdragon validation for precompiled ASR and precompiled VPCD
-- app-level precompiled smoke on the official QNN Android surface
+- app-level smoke on the official QNN Android surface with precompiled ASR + CPU punctuation
 
 ## Read next
 

@@ -13,14 +13,19 @@ public class PunctuationModelCatalogTest {
     public void all_includesOnlyCpuAndPrecompiledOptions() {
         List<PunctuationModelCatalog.ModelOption> options = PunctuationModelCatalog.all();
 
-        Assert.assertEquals(2, options.size());
+        Assert.assertEquals(3, options.size());
         assertOption(
                 options.get(0),
-                "VPCD (CPU)",
+                "VPCD (Quantized)",
                 "models/punctuation/vpcd/vpcd_balanced"
         );
         assertOption(
                 options.get(1),
+                "VPCD (FP32)",
+                "models/punctuation/vpcd/fp32"
+        );
+        assertOption(
+                options.get(2),
                 "VPCD (NPU)",
                 "models/punctuation/vpcd/precompiled_qnn_onnx"
         );
@@ -30,11 +35,33 @@ public class PunctuationModelCatalogTest {
     public void forTarget_hidesPrecompiledLaneOnEmulator() {
         List<PunctuationModelCatalog.ModelOption> options = PunctuationModelCatalog.forTarget(RuntimeTargetProfile.EMULATOR_TRANSLATED_ARM64);
 
-        Assert.assertEquals(1, options.size());
+        Assert.assertEquals(2, options.size());
         assertOption(
                 options.get(0),
-                "VPCD (CPU)",
+                "VPCD (Quantized)",
                 "models/punctuation/vpcd/vpcd_balanced"
+        );
+        assertOption(
+                options.get(1),
+                "VPCD (FP32)",
+                "models/punctuation/vpcd/fp32"
+        );
+    }
+
+    @Test
+    public void forTarget_hidesPrecompiledLaneOnPackagedQnnSurface() {
+        List<PunctuationModelCatalog.ModelOption> options = PunctuationModelCatalog.forTarget(RuntimeTargetProfile.ARM64_QNN_PACKAGED);
+
+        Assert.assertEquals(2, options.size());
+        assertOption(
+                options.get(0),
+                "VPCD (Quantized)",
+                "models/punctuation/vpcd/vpcd_balanced"
+        );
+        assertOption(
+                options.get(1),
+                "VPCD (FP32)",
+                "models/punctuation/vpcd/fp32"
         );
     }
 
@@ -43,6 +70,10 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(
                 "VPCD (NPU)",
                 PunctuationModelCatalog.requireNamespace("models/punctuation/vpcd/precompiled_qnn_onnx").displayName
+        );
+        Assert.assertEquals(
+                "VPCD (FP32)",
+                PunctuationModelCatalog.requireNamespace("models/punctuation/vpcd/fp32").displayName
         );
     }
 

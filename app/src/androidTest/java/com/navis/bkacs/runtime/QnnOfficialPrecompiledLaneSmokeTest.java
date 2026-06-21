@@ -3,6 +3,7 @@ package com.navis.bkacs.runtime;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.View;
 import android.widget.Button;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -51,7 +52,7 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
         boolean hasPunctuationOverride = BenchmarkConfigOverrides.hasPostProcessOverrides(arguments);
         String expectedPunctuationDisplay = BenchmarkConfigOverrides.readDisplayName(
                 arguments,
-                "VPCD (NPU)"
+                "VPCD (Quantized)"
         );
         scenario = ActivityScenario.launch(buildLaunchIntent(arguments));
         if (hasPunctuationOverride) {
@@ -68,6 +69,9 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
             Spinner asrSpinner = activity.findViewById(R.id.spinner_model);
             Spinner punctuationSpinner = activity.findViewById(R.id.spinner_punctuation_model);
             Spinner sampleSpinner = activity.findViewById(R.id.spinner_sample);
+            View liveControls = activity.findViewById(R.id.layout_live_controls);
+            Button startButton = activity.findViewById(R.id.btn_start);
+            Button stopButton = activity.findViewById(R.id.btn_stop);
             Button sampleButton = activity.findViewById(R.id.btn_test_sample);
 
             Assert.assertEquals(2, asrSpinner.getAdapter().getCount());
@@ -76,13 +80,13 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
             Assert.assertEquals("Zipformer (NPU)", String.valueOf(asrSpinner.getSelectedItem()));
             if (!hasPunctuationOverride) {
                 Assert.assertEquals(
-                        "VPCD (NPU)",
+                        "VPCD (Quantized)",
                         String.valueOf(punctuationSpinner.getSelectedItem())
                 );
             }
 
             String laneSummary = text(activity, R.id.tv_runtime_lane);
-            Assert.assertTrue(laneSummary, laneSummary.contains("AI Hub precompiled lane"));
+            Assert.assertTrue(laneSummary, laneSummary.contains("AI Hub precompiled ASR lane + CPU punctuation"));
             Assert.assertTrue(laneSummary, laneSummary.contains("ASR=zipformer/precompiled_qnn_onnx"));
             Assert.assertTrue(
                     laneSummary,
@@ -90,6 +94,9 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
             );
 
             Assert.assertTrue(text(activity, R.id.tv_last_error), text(activity, R.id.tv_last_error).trim().isEmpty());
+            Assert.assertEquals(View.GONE, liveControls.getVisibility());
+            Assert.assertFalse("start button should not be shown", startButton.isShown());
+            Assert.assertFalse("stop button should not be shown", stopButton.isShown());
             Assert.assertTrue("sample button should be enabled after init", sampleButton.isEnabled());
             sampleButton.performClick();
         });
@@ -111,6 +118,7 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
             String lastError = text(activity, R.id.tv_last_error).trim();
 
             Assert.assertFalse(rawText, rawText.isEmpty());
+            Assert.assertFalse(rawText, rawText.startsWith("Decode error:"));
             Assert.assertFalse(finalText, finalText.startsWith("Model not ready"));
             Assert.assertFalse(finalText, finalText.startsWith("Decode error:"));
             Assert.assertFalse(finalText, finalText.isEmpty());

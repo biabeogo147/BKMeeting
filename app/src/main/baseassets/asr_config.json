@@ -1,4 +1,7 @@
 {
+  "ui": {
+    "liveControlsEnabled": false
+  },
   "pipeline": {
     "enableVad": true
   },

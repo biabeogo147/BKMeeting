@@ -20,6 +20,7 @@ That means a fresh clone can still run without a checked-in `asr_config.json`.
 
 `AsrConfigLoader` reads these top-level sections:
 
+- `ui`
 - `pipeline`
 - `vad`
 - `inference`
@@ -31,6 +32,12 @@ Inside `postProcess`, it also reads:
 - `runtime`
 
 Model selection does not currently come from JSON. The app selects active ASR and punctuation bundles through the Android model catalogs.
+
+UI surface selection does come from JSON:
+
+- `ui.liveControlsEnabled`
+  - `true` keeps the live `Start` / `Stop` controls visible
+  - `false` ships the sample-only surface
 
 ## Defaults
 
@@ -70,6 +77,7 @@ From `PostProcessConfig`:
 - model
   - `modelName = "tourmii/vietnamese-punc-cap-denorm-v1"`
   - `assetsBundleDir = "models/punctuation/vpcd/vpcd_balanced"`
+  - note: this shipped default is the quantized punctuation lane; the live catalog also exposes `models/punctuation/vpcd/fp32`
 
 ### Runtime defaults
 
@@ -79,6 +87,16 @@ From `RuntimeConfig`:
 - `qnnBackendType = "htp"`
 - `htpPerformanceMode = "balanced"`
 - `enableProfiling = false`
+
+### UI defaults
+
+From `RecognitionSessionConfig.UiConfig`:
+
+- `liveControlsEnabled = true`
+
+Shipped asset override in `app/src/main/baseassets/asr_config.json`:
+
+- `liveControlsEnabled = false`
 
 ## Execution modes
 
@@ -104,6 +122,9 @@ Behavior summary:
 
 ```json
 {
+  "ui": {
+    "liveControlsEnabled": false
+  },
   "pipeline": {
     "enableVad": true
   },
@@ -148,12 +169,18 @@ These still come from the Android catalogs and app wiring:
 
 That keeps model inventory and app-visible choices aligned with what is actually packaged under `modelassets/`.
 
+Current lane defaults still come from the Android catalogs:
+
+- CPU / emulator -> `Zipformer (CPU)` + `VPCD (Quantized)`
+- packaged Snapdragon -> `Zipformer (NPU)` + `VPCD (Quantized)`
+
 ## Practical guidance
 
 - Use `CPU_ONLY` as the default developer mode.
 - Use `AUTO_QNN_HTP_THEN_CPU` only on a packaged QNN-capable surface when you want to exercise fallback behavior.
 - Use `QNN_HTP_STRICT` only on a real Snapdragon validation target.
-- Keep tokenizer graphs on CPU in the first punctuation QNN slice even if the punctuation model session moves to QNN.
+- Keep `ui.liveControlsEnabled = false` in the shipped config unless you intentionally want to expose live capture controls.
+- Keep tokenizer graphs on CPU in the retained punctuation QNN validation slice.
 
 ## Read next
 

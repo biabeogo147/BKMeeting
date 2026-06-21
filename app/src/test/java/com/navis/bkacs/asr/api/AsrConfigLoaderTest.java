@@ -13,11 +13,19 @@ import org.mockito.Mockito;
 import org.robolectric.RobolectricTestRunner;
 
 import java.io.ByteArrayInputStream;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 
 @RunWith(RobolectricTestRunner.class)
 public class AsrConfigLoaderTest {
+    @Test
+    public void recognitionSessionConfig_defaultsUiLiveControlsToTrue() {
+        RecognitionSessionConfig config = new RecognitionSessionConfig();
+
+        Assert.assertTrue(readLiveControlsEnabled(config));
+    }
+
     @Test
     public void loadFromAssets_parsesAsrAndPostProcessRuntimeConfig() throws Exception {
         String json = "{"
@@ -143,6 +151,29 @@ public class AsrConfigLoaderTest {
         Assert.assertFalse(readEnablePhase6(config.asr.inference));
     }
 
+    @Test
+    public void loadFromAssets_parsesUiLiveControlsToggle() throws Exception {
+        String json = "{"
+                + "\"ui\":{"
+                + "\"liveControlsEnabled\":false"
+                + "}"
+                + "}";
+        Context context = Mockito.mock(Context.class);
+        AssetManager assets = Mockito.mock(AssetManager.class);
+        Mockito.when(context.getAssets()).thenReturn(assets);
+        Mockito.when(assets.open("asr_config.json")).thenReturn(
+                new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))
+        );
+
+        RecognitionSessionConfig config = AsrConfigLoader.loadFromAssets(
+                context,
+                "asr_config.json",
+                recognitionSessionConfigWithUiEnabled(true)
+        );
+
+        Assert.assertFalse(readLiveControlsEnabled(config));
+    }
+
     private static boolean readEnablePhase5(AsrConfig.InferenceConfig inferenceConfig) {
         try {
             Field field = AsrConfig.InferenceConfig.class.getField("enablePhase5");
@@ -158,6 +189,30 @@ public class AsrConfigLoaderTest {
             return field.getBoolean(inferenceConfig);
         } catch (Exception exception) {
             throw new AssertionError("enablePhase6 field should exist on InferenceConfig", exception);
+        }
+    }
+
+    private static boolean readLiveControlsEnabled(RecognitionSessionConfig config) {
+        try {
+            Field uiField = RecognitionSessionConfig.class.getField("ui");
+            Object uiConfig = uiField.get(config);
+            Field liveControlsField = uiConfig.getClass().getField("liveControlsEnabled");
+            return liveControlsField.getBoolean(uiConfig);
+        } catch (Exception exception) {
+            throw new AssertionError("ui.liveControlsEnabled should exist on RecognitionSessionConfig", exception);
+        }
+    }
+
+    private static RecognitionSessionConfig recognitionSessionConfigWithUiEnabled(boolean enabled) {
+        try {
+            Class<?> uiClass = Class.forName("com.navis.bkacs.asr.api.RecognitionSessionConfig$UiConfig");
+            Constructor<?> uiConstructor = uiClass.getConstructor(boolean.class);
+            Object uiConfig = uiConstructor.newInstance(enabled);
+            Constructor<RecognitionSessionConfig> sessionConstructor =
+                    RecognitionSessionConfig.class.getConstructor(AsrConfig.class, PostProcessConfig.class, uiClass);
+            return sessionConstructor.newInstance(new AsrConfig(), new PostProcessConfig(), uiConfig);
+        } catch (Exception exception) {
+            throw new AssertionError("RecognitionSessionConfig should support UiConfig construction", exception);
         }
     }
 }

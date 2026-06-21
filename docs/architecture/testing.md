@@ -40,8 +40,8 @@ Build prerequisites:
 Use a Snapdragon device for:
 
 - strict precompiled ASR validation
-- strict precompiled VPCD validation
-- official app-lane smoke
+- strict retained precompiled VPCD validation
+- official app-lane smoke with precompiled ASR + CPU punctuation
 - CPU-vs-NPU benchmark comparison
 
 The maintained device runbook lives in `docs/qnn/playbook.md`.
@@ -72,8 +72,10 @@ This covers:
 
 - app boots on emulator
 - default lane is CPU-safe
+- shipped sample-only controls stay intact
 - sample selector is visible and populated
 - `tv_realtime`, `tv_raw_output`, and `tv_final` populate in the expected order
+- no decode error sentinel leaks into transcript fields
 
 ### Sample realtime flow
 
@@ -88,6 +90,7 @@ This covers:
 - partial text appears before raw final
 - raw final appears before punctuated final
 - first partial lands while sample playback is still in progress
+- raw / punctuated outputs do not expose decode-error sentinels
 
 ### Realtime perf contract
 
@@ -137,6 +140,8 @@ adb shell am instrument -w -r \
   -e class com.navis.bkacs.postprocess.runtime.AiHubVpcdQnnHtpStrictDeviceTest \
   com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
+
+This remains a retained validation lane, not the shipped live punctuation default.
 
 ### Official app-lane Snapdragon smoke
 

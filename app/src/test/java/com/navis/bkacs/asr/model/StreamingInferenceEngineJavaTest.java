@@ -43,8 +43,9 @@ public class StreamingInferenceEngineJavaTest {
         engine.acceptAudioChunk(new AudioFrame(new short[320], 16000, 1, 1000L));
         DecodedTokensResult result = engine.decodePartial();
 
-        Assert.assertEquals("Model not ready", result.rawText);
+        Assert.assertEquals("", result.rawText);
         Assert.assertTrue(result.tokens.isEmpty());
+        Assert.assertEquals("MODEL_NOT_READY", failureCode(result));
     }
 
     @Test
@@ -60,8 +61,9 @@ public class StreamingInferenceEngineJavaTest {
         engine.acceptAudioChunk(new AudioFrame(new short[320], 16000, 1, 1000L));
         DecodedTokensResult result = engine.finalizeSegment();
 
-        Assert.assertEquals("Model not ready", result.rawText);
+        Assert.assertEquals("", result.rawText);
         Assert.assertTrue(result.tokens.isEmpty());
+        Assert.assertEquals("MODEL_NOT_READY", failureCode(result));
     }
 
     @Test
@@ -101,7 +103,8 @@ public class StreamingInferenceEngineJavaTest {
         engine.resetSegment();
 
         DecodedTokensResult result = engine.decodePartial();
-        Assert.assertEquals("Model not ready", result.rawText);
+        Assert.assertEquals("", result.rawText);
+        Assert.assertEquals("MODEL_NOT_READY", failureCode(result));
     }
 
     @Test
@@ -116,8 +119,9 @@ public class StreamingInferenceEngineJavaTest {
 
         DecodedTokensResult result = engine.decodePartial();
 
-        Assert.assertEquals("Model not ready", result.rawText);
+        Assert.assertEquals("", result.rawText);
         Assert.assertTrue(result.tokens.isEmpty());
+        Assert.assertEquals("MODEL_NOT_READY", failureCode(result));
     }
 
     @Test
@@ -214,6 +218,16 @@ public class StreamingInferenceEngineJavaTest {
             return (Integer) featureCountField.get(snapshot);
         } catch (Exception exception) {
             throw new AssertionError("Unable to inspect preview snapshot", exception);
+        }
+    }
+
+    private static String failureCode(DecodedTokensResult result) {
+        try {
+            Field field = DecodedTokensResult.class.getField("failureCode");
+            Object value = field.get(result);
+            return value == null ? "" : value.toString();
+        } catch (Exception exception) {
+            throw new AssertionError("DecodedTokensResult should expose failureCode", exception);
         }
     }
 }

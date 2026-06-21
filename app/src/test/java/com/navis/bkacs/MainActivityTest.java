@@ -24,5 +24,14 @@ public class MainActivityTest {
         Assert.assertTrue(layout.contains("Punctuation output"));
         Assert.assertTrue(layout.contains("Raw output"));
         Assert.assertTrue(layout.contains("Token timestamps"));
+        Assert.assertTrue(layout.contains("BKMeeting Sample Runner"));
+        Assert.assertFalse(layout.contains("BKMeeting Realtime Harness"));
+        Assert.assertFalse(layout.contains("Switch lanes, choose a bundled sample, and inspect raw versus punctuated output in one place."));
+        Assert.assertTrue(layout.contains("@+id/layout_live_controls"));
+        Assert.assertTrue(layout.contains("@+id/btn_test_sample"));
+        Assert.assertTrue(
+                "Raw output should appear before Punctuation output",
+                layout.indexOf("Raw output") < layout.indexOf("Punctuation output")
+        );
     }
 }
