@@ -13,7 +13,8 @@ public class StreamingInferencePerfContractTest {
                 true,
                 true,
                 120,
-                16
+                16,
+                false
         );
 
         Assert.assertEquals(
@@ -32,7 +33,8 @@ public class StreamingInferencePerfContractTest {
                 true,
                 true,
                 80,
-                16
+                16,
+                false
         );
 
         Assert.assertEquals(
@@ -55,7 +57,8 @@ public class StreamingInferencePerfContractTest {
                 true,
                 false,
                 80,
-                16
+                16,
+                false
         );
 
         Assert.assertEquals(
@@ -74,7 +77,8 @@ public class StreamingInferencePerfContractTest {
                 true,
                 true,
                 80,
-                16
+                16,
+                false
         );
 
         Assert.assertEquals(
@@ -167,5 +171,25 @@ public class StreamingInferencePerfContractTest {
                 5,
                 5
         ));
+    }
+
+    @Test
+    public void planPartialDecode_forcesFullRedecodeWhenStrongerRetryRequestsSameSnapshot() {
+        StreamingInferenceEngine.PartialDecodePlan plan = StreamingInferenceEngine.planPartialDecode(
+                true,
+                64,
+                64,
+                true,
+                true,
+                120,
+                16,
+                true
+        );
+
+        Assert.assertEquals(
+                StreamingInferenceEngine.PartialDecodeAction.FULL_REDECODE,
+                plan.action
+        );
+        Assert.assertEquals(0, plan.resumeStep);
     }
 }

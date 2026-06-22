@@ -79,6 +79,42 @@ public class StreamingAsrOrchestratorTest {
         Assert.assertFalse(StreamingAsrOrchestrator.shouldSurfaceDecodeFailureToUi(true, true));
     }
 
+    @Test
+    public void shouldRetryStagnantSamplePartial_retriesDuplicateSamplePrefix() {
+        Assert.assertTrue(StreamingAsrOrchestrator.shouldRetryStagnantSamplePartial(
+                true,
+                "xin chao cac ban",
+                4,
+                "xin chao cac ban",
+                4
+        ));
+    }
+
+    @Test
+    public void shouldRetryStagnantSamplePartial_keepsLivePathUnchanged() {
+        Assert.assertFalse(StreamingAsrOrchestrator.shouldRetryStagnantSamplePartial(
+                false,
+                "xin chao cac ban",
+                4,
+                "xin chao cac ban",
+                4
+        ));
+    }
+
+    @Test
+    public void shouldSuppressDuplicateSamplePartial_hidesUnchangedRetryResult() {
+        Assert.assertTrue(StreamingAsrOrchestrator.shouldSuppressDuplicateSamplePartial(
+                true,
+                "xin chao cac ban",
+                "xin chao cac ban"
+        ));
+        Assert.assertFalse(StreamingAsrOrchestrator.shouldSuppressDuplicateSamplePartial(
+                true,
+                "xin chao cac ban",
+                "xin chao cac ban toi la navis"
+        ));
+    }
+
     private static final class FakeClock implements StreamingAsrOrchestrator.MonotonicClock {
         private long nowMs;
 

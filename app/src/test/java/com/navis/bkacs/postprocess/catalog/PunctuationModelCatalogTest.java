@@ -16,12 +16,12 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(3, options.size());
         assertOption(
                 options.get(0),
-                "VPCD (Quantized)",
+                "VPCD (NPU)",
                 "models/punctuation/vpcd/vpcd_balanced"
         );
         assertOption(
                 options.get(1),
-                "VPCD (FP32)",
+                "VPCD (CPU)",
                 "models/punctuation/vpcd/fp32"
         );
         assertOption(
@@ -38,12 +38,12 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(2, options.size());
         assertOption(
                 options.get(0),
-                "VPCD (Quantized)",
+                "VPCD (NPU)",
                 "models/punctuation/vpcd/vpcd_balanced"
         );
         assertOption(
                 options.get(1),
-                "VPCD (FP32)",
+                "VPCD (CPU)",
                 "models/punctuation/vpcd/fp32"
         );
     }
@@ -55,12 +55,12 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(2, options.size());
         assertOption(
                 options.get(0),
-                "VPCD (Quantized)",
+                "VPCD (NPU)",
                 "models/punctuation/vpcd/vpcd_balanced"
         );
         assertOption(
                 options.get(1),
-                "VPCD (FP32)",
+                "VPCD (CPU)",
                 "models/punctuation/vpcd/fp32"
         );
     }
@@ -72,7 +72,7 @@ public class PunctuationModelCatalogTest {
                 PunctuationModelCatalog.requireNamespace("models/punctuation/vpcd/precompiled_qnn_onnx").displayName
         );
         Assert.assertEquals(
-                "VPCD (FP32)",
+                "VPCD (CPU)",
                 PunctuationModelCatalog.requireNamespace("models/punctuation/vpcd/fp32").displayName
         );
     }

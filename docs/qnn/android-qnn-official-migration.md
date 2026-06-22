@@ -56,9 +56,11 @@ The live lane must keep these rules true:
 
 - `cpuCompat` remains the emulator-safe control lane
 - `qnnOfficialArm64` resolves native runtime content from Maven artifacts
+- `qnnOfficialArm64` release delivery stays bundle-based, not single-APK based
 - official support libraries remain staged only under:
   - `app/src/qnnOfficialArm64/minimal-jniLibs/arm64-v8a/`
 - debug APKs mirror `modelassets` into the base APK so IntelliJ Run builds are self-contained
+- release builds keep the unchanged offline model surface inside the install-time `modelassets` asset pack
 
 ### Provider-option contract
 
@@ -332,6 +334,7 @@ The repo is complete for the official Android QNN migration when judged against 
 
 - `cpuCompat` remains the emulator-safe control surface
 - `qnnOfficialArm64` is the live Snapdragon lane
+- `qnnOfficialArm64` release truth is `AAB -> split/APKS delivery`, not a single tappable APK
 - precompiled ASR and punctuation strict tests prove real HTP execution
 - the real app smoke test proves the user-facing lane on device
 - the sample UI contract is guarded on emulator:
@@ -342,6 +345,10 @@ One caveat remains:
 
 - direct native QAIRT probe with local SDK `2.46.0.260424` is treated as diagnostic only
 - shipping proof is the app-owned strict and smoke path, not standalone probe parity
+- any future strict single-APK reopen must first change one of:
+  - packaging architecture
+  - shipped offline payload size
+  - distribution model
 
 ## Where to look next
 

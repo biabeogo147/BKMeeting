@@ -16,7 +16,38 @@ val usesInstallTimeAssetPack = requestedTaskNames.any { taskName ->
             || normalized.contains("makeapkfrombundle")
             || normalized.contains("extractapksfrombundle")
 }
+val blockedQnnOfficialSingleApkReleaseTasks = setOf(
+        "assembleqnnofficialarm64release",
+        ":app:assembleqnnofficialarm64release",
+        "packageqnnofficialarm64release",
+        ":app:packageqnnofficialarm64release",
+        "installqnnofficialarm64release",
+        ":app:installqnnofficialarm64release",
+)
+val qnnOfficialReleaseRequiresSplitDelivery = requestedTaskNames.any { taskName ->
+    blockedQnnOfficialSingleApkReleaseTasks.contains(taskName)
+}
 val includeModelAssetsInBaseDebugApk = !usesInstallTimeAssetPack
+
+val qnnOfficialReleaseDeliveryMessage = """
+qnnOfficialArm64 does not support strict single-APK release delivery.
+
+Supported release path:
+  .\gradlew.bat :app:bundleQnnOfficialArm64Release --no-daemon
+
+Reason:
+ - release models are shipped through the install-time asset-pack module :modelassets
+ - the unchanged offline qnnOfficialArm64 payload does not fit the normal single-tappable APK path
+
+See:
+ - README.md
+ - docs/qnn/playbook.md
+ - modelassets/README.md
+""".trimIndent()
+
+if (qnnOfficialReleaseRequiresSplitDelivery) {
+    throw GradleException(qnnOfficialReleaseDeliveryMessage)
+}
 
 val officialQnnOrtVersion = "1.24.3"
 val officialQnnRuntimeVersion = "2.45.0"
@@ -75,6 +106,14 @@ tasks.register("verifyQnnRuntimePackageInputs") {
                     "QNN runtime package inputs are incomplete:\n - " + failures.joinToString("\n - ")
             )
         }
+    }
+}
+
+tasks.register("printQnnOfficialArm64ReleaseDeliveryTruth") {
+    group = "help"
+    description = "Print the supported qnnOfficialArm64 release delivery path and why a single APK is blocked."
+    doLast {
+        println(qnnOfficialReleaseDeliveryMessage)
     }
 }
 

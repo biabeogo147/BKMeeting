@@ -204,6 +204,14 @@ public class StreamingInferenceEngine {
     }
 
     public DecodedTokensResult decodePreparedPartial(PreparedPartialDecode prepared) {
+        return decodePreparedPartial(prepared, false);
+    }
+
+    public DecodedTokensResult decodePreparedPartialWithStrongerPolicy(PreparedPartialDecode prepared) {
+        return decodePreparedPartial(prepared, true);
+    }
+
+    private DecodedTokensResult decodePreparedPartial(PreparedPartialDecode prepared, boolean forceStrongerRetry) {
         long totalStartMs = SystemClock.elapsedRealtime();
         if (!modelReady || decoder == null) {
             lastDecodeCallMetrics = DecodeCallMetrics.empty();
@@ -216,7 +224,7 @@ public class StreamingInferenceEngine {
             return DecodedTokensResult.empty();
         }
 
-        if (canReuseLastPartialResult(snapshot)) {
+        if (!forceStrongerRetry && canReuseLastPartialResult(snapshot)) {
             if (perfTracker != null) {
                 perfTracker.recordPartialReuseHit();
             }
@@ -235,16 +243,17 @@ public class StreamingInferenceEngine {
             decoder.encodeFeatures(features);
             long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
             boolean preferHighQualityInitialPartial = config.enablePhase3 && !segmentHasMeaningfulPartial;
-            AsrConfig.InferenceConfig.PartialDecodeMode activePartialDecodeMode = preferHighQualityInitialPartial
+            boolean useStrongerPolicy = forceStrongerRetry || preferHighQualityInitialPartial;
+            AsrConfig.InferenceConfig.PartialDecodeMode activePartialDecodeMode = useStrongerPolicy
                     ? AsrConfig.InferenceConfig.PartialDecodeMode.BEAM
                     : (config.enablePhase3 ? config.partialDecodeMode : AsrConfig.InferenceConfig.PartialDecodeMode.BEAM);
-            int activePartialBeamSize = preferHighQualityInitialPartial
-                    ? config.finalBeamSize
+            int activePartialBeamSize = useStrongerPolicy
+                    ? (config.enablePhase3 ? config.finalBeamSize : BEAM_SIZE)
                     : (config.enablePhase3 ? config.partialBeamSize : BEAM_SIZE);
             decoder.setDecodePolicy(
                     activePartialDecodeMode,
                     activePartialBeamSize,
-                    config.enablePhase3 && !preferHighQualityInitialPartial
+                    config.enablePhase3 && !useStrongerPolicy
             );
 
             PartialDecodePlan plan = planPartialDecode(
@@ -254,7 +263,8 @@ public class StreamingInferenceEngine {
                     hasPartialResultForSegment(snapshot.segmentSequence),
                     hasSavedCheckpointForSegment(snapshot.segmentSequence),
                     lastDecodedTimeStepForSegment(snapshot.segmentSequence),
-                    PARTIAL_RESUME_OVERLAP_STEPS
+                    PARTIAL_RESUME_OVERLAP_STEPS,
+                    forceStrongerRetry
             );
             boolean usedResumePath = false;
             boolean countedFallback = false;
@@ -297,7 +307,7 @@ public class StreamingInferenceEngine {
             long tokenDecodeMs = timedDecoded.tokenDecodeMs;
             long timestampMs = timedDecoded.timestampMs;
             boolean retriedWithStrongerPolicy = false;
-            if (shouldRetryEmptyPartialWithStrongerPolicy(
+            if (!forceStrongerRetry && shouldRetryEmptyPartialWithStrongerPolicy(
                     timedDecoded.decodedTokens.rawText.trim().isEmpty(),
                     segmentHasMeaningfulPartial,
                     config.enablePhase3,
@@ -744,8 +754,12 @@ public class StreamingInferenceEngine {
             boolean hasPartialResult,
             boolean hasCheckpoint,
             int lastDecodedTimeStep,
-            int overlapSteps
+            int overlapSteps,
+            boolean forceFullRedecode
     ) {
+        if (forceFullRedecode) {
+            return new PartialDecodePlan(PartialDecodeAction.FULL_REDECODE, 0);
+        }
         if (hasPartialResult && currentFeatureCount == lastPartialFeatureCount) {
             return new PartialDecodePlan(PartialDecodeAction.REUSE_CACHED, 0);
         }

@@ -5,6 +5,26 @@ This file keeps only the live checkpoints that still matter to the current repo.
 For the maintained runbook, use `docs/qnn/playbook.md`.
 For the canonical migration and runtime contract, use `docs/qnn/android-qnn-official-migration.md`.
 
+## 2026-06-22: strict single-APK release path closed as no-go
+
+This checkpoint records why `qnnOfficialArm64` release stays split-delivery based.
+
+### What was verified
+
+- `app/build.gradle.kts` still wires `modelassets` as an install-time asset pack for bundle flows
+- local release artifact sizes already exceed a practical monolithic-APK path:
+  - `app-qnnOfficialArm64-release.aab` about `3.13 GB`
+  - extracted `modelassets-master.apk` about `3.53 GB`
+  - prior monolithic debug APK about `4.45 GB`
+- direct single-APK install / parse attempts failed on device
+- standard split install also failed on the large asset split until that split was handled separately, which confirmed the deliverable shape is still split-package based
+
+### Current interpretation
+
+- the supported offline release truth is `AAB -> split/APKS delivery`
+- `:app:assembleQnnOfficialArm64Release` should not be treated as a product deliverable
+- any future one-file APK project must first change packaging architecture, payload size, or distribution constraints
+
 ## 2026-05-23: emulator realtime-partial contract re-proved
 
 This checkpoint re-proves the shared app UX contract on the maintained `cpuCompat` surface.

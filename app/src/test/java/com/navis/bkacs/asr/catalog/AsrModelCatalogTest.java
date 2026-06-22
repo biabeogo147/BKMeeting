@@ -13,8 +13,8 @@ public class AsrModelCatalogTest {
         List<AsrModelCatalog.ModelOption> options = AsrModelCatalog.all();
 
         Assert.assertEquals(2, options.size());
-        assertOption(options.get(0), "Zipformer (CPU)", "zipformer/fp32", "models/asr/zipformer/fp32");
-        assertOption(options.get(1), "Zipformer (NPU)", "zipformer/precompiled_qnn_onnx", "models/asr/zipformer/precompiled_qnn_onnx");
+        assertOption(options.get(0), "Zipformer (NPU)", "zipformer/fp32", "models/asr/zipformer/fp32");
+        assertOption(options.get(1), "Zipformer (CPU)", "zipformer/precompiled_qnn_onnx", "models/asr/zipformer/precompiled_qnn_onnx");
     }
 
     @Test
@@ -22,7 +22,7 @@ public class AsrModelCatalogTest {
         List<AsrModelCatalog.ModelOption> options = AsrModelCatalog.forTarget(RuntimeTargetProfile.EMULATOR_TRANSLATED_ARM64);
 
         Assert.assertEquals(1, options.size());
-        assertOption(options.get(0), "Zipformer (CPU)", "zipformer/fp32", "models/asr/zipformer/fp32");
+        assertOption(options.get(0), "Zipformer (NPU)", "zipformer/fp32", "models/asr/zipformer/fp32");
     }
 
     @Test

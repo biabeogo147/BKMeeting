@@ -17,6 +17,23 @@ Live Android model lanes:
 
 The old retained candidate bundles are no longer part of the shipped Android package.
 
+## Release delivery truth
+
+`qnnOfficialArm64` release is not a single local `.apk` lane.
+
+Supported current-state release shape:
+
+- build `:app:bundleQnnOfficialArm64Release`
+- treat the result as a split package derived from the AAB
+- keep full offline availability through the install-time `modelassets` asset pack
+
+Intentionally unsupported:
+
+- promising a final artifact under `app/build/outputs/apk/qnnOfficialArm64/release/*.apk`
+- claiming one-file tap-to-install delivery without changing packaging architecture or shipped payload size
+
+The build blocks `:app:assembleQnnOfficialArm64Release` on purpose so the repo does not advertise a misleading single-APK release path.
+
 ## Validation order
 
 Use this order:
@@ -40,6 +57,12 @@ powershell -ExecutionPolicy Bypass -File .\tools\qnn\check-local-qnn-prereqs.ps1
 
 ```powershell
 .\gradlew.bat :app:assembleQnnOfficialArm64Debug :app:assembleQnnOfficialArm64DebugAndroidTest --no-daemon
+```
+
+### 2b. Build the official QNN release bundle
+
+```powershell
+.\gradlew.bat :app:bundleQnnOfficialArm64Release --no-daemon
 ```
 
 ### 3. Open the Snapdragon tunnel

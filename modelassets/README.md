@@ -2,6 +2,12 @@
 
 `modelassets/` is the Android install-time asset-pack source for the live `BKMeeting` model surface.
 
+That delivery shape matters for release packaging:
+
+- `qnnOfficialArm64` release is built as `:app:bundleQnnOfficialArm64Release`
+- the maintained offline deliverable is a split package derived from the AAB
+- a strict single local `.apk` is intentionally not supported for the unchanged shipped surface
+
 ## Live bundles
 
 The shipped Android package currently keeps these namespaces staged:

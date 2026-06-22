@@ -73,6 +73,16 @@ Run from the `BKMeeting/` repo root.
 ./gradlew :app:assembleQnnOfficialArm64Debug --no-daemon
 ```
 
+### Snapdragon / NPU release delivery
+
+```bash
+./gradlew :app:bundleQnnOfficialArm64Release --no-daemon
+```
+
+`qnnOfficialArm64` release is intentionally not a single local `.apk`.
+The shipped offline model surface lives in the install-time `modelassets` asset pack, so the maintained release truth is `AAB -> split/APKS delivery`.
+`assembleQnnOfficialArm64Release` is blocked on purpose to avoid producing a misleading artifact path under `app/build/outputs/apk/qnnOfficialArm64/release/`.
+
 ## Verification
 
 ### Unit tests

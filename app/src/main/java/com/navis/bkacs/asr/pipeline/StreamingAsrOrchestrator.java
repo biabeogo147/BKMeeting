@@ -8,6 +8,7 @@ import com.navis.bkacs.asr.api.RecognitionEvent;
 import com.navis.bkacs.asr.api.RecognitionSessionConfig;
 import com.navis.bkacs.asr.api.RecognizerState;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
+import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.audio.AudioFrame;
 import com.navis.bkacs.asr.audio.AudioPreprocessor;
 import com.navis.bkacs.asr.audio.MicrophoneCapturer;
@@ -80,6 +81,8 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private long activeRunId;
     private long latestFinalizationId;
     private boolean successfulTranscriptSeenInRun;
+    private String lastSamplePartialRawText = "";
+    private int lastSamplePartialProgressUnits;
 
     private enum PartialEmissionMode {
         LIVE_REALTIME,
@@ -167,6 +170,38 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
 
     static boolean shouldSurfaceDecodeFailureToUi(boolean terminalSegment, boolean successfulTranscriptSeenInRun) {
         return terminalSegment && !successfulTranscriptSeenInRun;
+    }
+
+    static boolean shouldRetryStagnantSamplePartial(
+            boolean sampleThrottled,
+            String lastSamplePartialText,
+            int lastSamplePartialProgressUnits,
+            String candidateText,
+            int candidateProgressUnits
+    ) {
+        if (!sampleThrottled) {
+            return false;
+        }
+        String previous = normalizeTextForComparison(lastSamplePartialText);
+        String candidate = normalizeTextForComparison(candidateText);
+        if (previous.isEmpty() || candidate.isEmpty()) {
+            return false;
+        }
+        if (candidate.equals(previous)) {
+            return true;
+        }
+        return Math.max(0, candidateProgressUnits) <= Math.max(0, lastSamplePartialProgressUnits);
+    }
+
+    static boolean shouldSuppressDuplicateSamplePartial(
+            boolean sampleThrottled,
+            String lastSamplePartialText,
+            String candidateText
+    ) {
+        return sampleThrottled
+                && !normalizeTextForComparison(lastSamplePartialText).isEmpty()
+                && normalizeTextForComparison(lastSamplePartialText)
+                .equals(normalizeTextForComparison(candidateText));
     }
 
     private static void waitUntilSampleTimeMs(MonotonicClock clock, long scheduledTimeMs) {
@@ -558,10 +593,39 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             logDecodeFailure("partial", partialTokens, false);
             return;
         }
+        if (shouldRetryStagnantSamplePartial(
+                request.partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED,
+                lastSamplePartialRawText,
+                lastSamplePartialProgressUnits,
+                partialTokens.rawText,
+                computePartialProgressUnits(partialTokens.rawText, partialTokens.tokens)
+        ) && request.preparedDecode != null) {
+            DecodedTokensResult strongerPartialTokens = inference.decodePreparedPartialWithStrongerPolicy(
+                    request.preparedDecode
+            );
+            if (strongerPartialTokens != null) {
+                if (strongerPartialTokens.hasFailure()) {
+                    logDecodeFailure("partial-strong-retry", strongerPartialTokens, false);
+                } else {
+                    partialTokens = strongerPartialTokens;
+                }
+            }
+        }
         DecodeResult partial = postProcessDecode(partialTokens, shouldPostProcessPartial());
         long partialTotalMs = SystemClock.elapsedRealtime() - partialStartedAtMs;
         String partialText = partial.text == null ? "" : partial.text.trim();
         if (!partialText.isEmpty()) {
+            if (shouldSuppressDuplicateSamplePartial(
+                    request.partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED,
+                    lastSamplePartialRawText,
+                    partialTokens.rawText
+            )) {
+                if (perfTracker != null) {
+                    perfTracker.recordDuplicatePartialSuppressed();
+                }
+                return;
+            }
+            rememberSamplePartial(partialTokens);
             noteSuccessfulTranscript();
             emit(new RecognitionEvent.PartialResult(partial.text, partial.tokens));
             if (perfTracker != null) {
@@ -584,6 +648,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             if (inference != null) {
                 inference.resetSegment();
             }
+            resetSamplePartialState();
             return null;
         }
         long finalStartedAtMs = SystemClock.elapsedRealtime();
@@ -597,11 +662,13 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
             noteSuccessfulTranscript();
             emit(new RecognitionEvent.FinalResult(result.text, result.tokens));
             segmentAssembler.clear();
+            resetSamplePartialState();
             return null;
         }
 
         if (decodedTokens == null) {
             segmentAssembler.clear();
+            resetSamplePartialState();
             return null;
         }
 
@@ -615,6 +682,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 ));
             }
             segmentAssembler.clear();
+            resetSamplePartialState();
             return null;
         }
 
@@ -629,6 +697,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         long runId = snapshotActiveRunId();
         long finalizationId = nextFinalizationId();
         segmentAssembler.clear();
+        resetSamplePartialState();
 
         return runPhase6PromotionAsync(
                 decodedTokens,
@@ -797,6 +866,17 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         return text == null ? "" : text.trim();
     }
 
+    private static int computePartialProgressUnits(String partialText, List<TokenTimestamp> tokens) {
+        if (tokens != null && !tokens.isEmpty()) {
+            return tokens.size();
+        }
+        String normalized = normalizeTextForComparison(partialText);
+        if (normalized.isEmpty()) {
+            return 0;
+        }
+        return normalized.split("\\s+").length;
+    }
+
     private long snapshotActiveRunId() {
         synchronized (promotionStateLock) {
             return activeRunId;
@@ -878,6 +958,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         queue = null;
         lastPartialEmitAt = 0L;
         perfTracker = null;
+        resetSamplePartialState();
         synchronized (partialDispatchLock) {
             partialDecodeInFlight = false;
             pendingPartialRequest = null;
@@ -904,6 +985,22 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         successfulTranscriptSeenInRun = true;
     }
 
+    private void rememberSamplePartial(DecodedTokensResult partialTokens) {
+        if (partialTokens == null) {
+            return;
+        }
+        lastSamplePartialRawText = normalizeTextForComparison(partialTokens.rawText);
+        lastSamplePartialProgressUnits = computePartialProgressUnits(
+                partialTokens.rawText,
+                partialTokens.tokens
+        );
+    }
+
+    private void resetSamplePartialState() {
+        lastSamplePartialRawText = "";
+        lastSamplePartialProgressUnits = 0;
+    }
+
     private void logDecodeFailure(String stage, DecodedTokensResult decodedTokens, boolean terminalSegment) {
         if (decodedTokens == null || !decodedTokens.hasFailure()) {
             return;
@@ -922,6 +1019,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         perfTracker = new StreamingPerfTracker(runLabel);
         perfTracker.markRunStarted(SystemClock.elapsedRealtime());
         successfulTranscriptSeenInRun = false;
+        resetSamplePartialState();
         synchronized (promotionStateLock) {
             activeRunId++;
             latestFinalizationId = 0L;

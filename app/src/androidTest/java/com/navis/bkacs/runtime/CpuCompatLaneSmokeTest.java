@@ -57,16 +57,16 @@ public class CpuCompatLaneSmokeTest {
             boolean hasPunctuationOverride = BenchmarkConfigOverrides.hasPostProcessOverrides(arguments);
             String expectedPunctuationDisplay = BenchmarkConfigOverrides.readDisplayName(
                     arguments,
-                    "VPCD (Quantized)"
+                    "VPCD (NPU)"
             );
 
             Assert.assertEquals(1, asrSpinner.getAdapter().getCount());
             Assert.assertEquals(2, punctuationSpinner.getAdapter().getCount());
             Assert.assertTrue("expected bundled samples", sampleSpinner.getAdapter().getCount() > 0);
-            Assert.assertEquals("Zipformer (CPU)", String.valueOf(asrSpinner.getSelectedItem()));
+            Assert.assertEquals("Zipformer (NPU)", String.valueOf(asrSpinner.getSelectedItem()));
             if (!hasPunctuationOverride) {
                 Assert.assertEquals(
-                        "VPCD (Quantized)",
+                        "VPCD (NPU)",
                         String.valueOf(punctuationSpinner.getSelectedItem())
                 );
             }

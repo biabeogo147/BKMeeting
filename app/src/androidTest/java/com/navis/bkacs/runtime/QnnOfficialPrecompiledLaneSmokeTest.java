@@ -52,7 +52,7 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
         boolean hasPunctuationOverride = BenchmarkConfigOverrides.hasPostProcessOverrides(arguments);
         String expectedPunctuationDisplay = BenchmarkConfigOverrides.readDisplayName(
                 arguments,
-                "VPCD (Quantized)"
+                "VPCD (NPU)"
         );
         scenario = ActivityScenario.launch(buildLaunchIntent(arguments));
         if (hasPunctuationOverride) {
@@ -77,10 +77,10 @@ public class QnnOfficialPrecompiledLaneSmokeTest {
             Assert.assertEquals(2, asrSpinner.getAdapter().getCount());
             Assert.assertEquals(2, punctuationSpinner.getAdapter().getCount());
             Assert.assertTrue("expected bundled samples", sampleSpinner.getAdapter().getCount() > 0);
-            Assert.assertEquals("Zipformer (NPU)", String.valueOf(asrSpinner.getSelectedItem()));
+            Assert.assertEquals("Zipformer (CPU)", String.valueOf(asrSpinner.getSelectedItem()));
             if (!hasPunctuationOverride) {
                 Assert.assertEquals(
-                        "VPCD (Quantized)",
+                        "VPCD (NPU)",
                         String.valueOf(punctuationSpinner.getSelectedItem())
                 );
             }

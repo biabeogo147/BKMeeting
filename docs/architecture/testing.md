@@ -46,6 +46,11 @@ Use a Snapdragon device for:
 
 The maintained device runbook lives in `docs/qnn/playbook.md`.
 
+Release packaging note:
+
+- validate `qnnOfficialArm64` release delivery with `:app:bundleQnnOfficialArm64Release`
+- do not treat `:app:assembleQnnOfficialArm64Release` as a supported acceptance path
+
 ## Recommended local baseline
 
 Keep this baseline green before using a cloud or physical device:

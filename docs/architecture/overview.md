@@ -114,8 +114,17 @@ Developer behavior:
 
 - debug APKs mirror `modelassets/src/main/assets` into the base APK for local runs
 - bundle flows keep the same namespaces while delivering through the asset-pack path
+- `qnnOfficialArm64` release delivery is bundle-based only:
+  - build `:app:bundleQnnOfficialArm64Release`
+  - treat `AAB -> split/APKS install` as the maintained offline delivery path
+  - do not expect a single tappable `.apk` under `app/build/outputs/apk/qnnOfficialArm64/release/`
 
 The runtime always resolves bundles through the same `models/...` namespace contract.
+
+Why the single-APK path is intentionally unsupported:
+
+- `modelassets/` is an install-time asset pack, not a base-APK payload
+- the unchanged offline `qnnOfficialArm64` model surface is too large for a normal monolithic APK workflow
 
 ## Verification posture
 
