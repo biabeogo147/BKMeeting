@@ -21,6 +21,17 @@ models/punctuation/vpcd/precompiled_qnn_onnx
 
 Namespace là storage compatibility, không phải backend truth. Đọc component metadata trong manifest.
 
+## Current staging status
+
+Hai precompiled namespaces hiện là legacy staging inputs, không phải clean-rebuild artifacts mới nhất:
+
+| Bundle | Staged target/checksum | Canonical upstream target/checksum | Trạng thái |
+|---|---|---|---|
+| Zipformer | `mmd24d33q` / `61cdf620…` | `mqep43d7m` / `8568fdc6…` | khác precision và bytes |
+| VPCD | `mnjd5v7xn` / `e3a317b5…` | `mqpyjggoq` / `c2886b67…` | khác compiled target và bytes |
+
+Không dùng staged precompiled directories để báo cáo performance cho current models. Exact upstream fields nằm trong [Bản ghi artifact model quantized hiện tại](../docs/evidence/2026-05-24-model-quantization-and-artifact-refresh.md). Đồng bộ production bytes là deployment change riêng, yêu cầu bảo toàn manifest/fixture và có fresh strict-device evidence.
+
 ## Bundle contract
 
 Mỗi bundle cần:
@@ -33,9 +44,9 @@ Mỗi bundle cần:
 - `io_contract.json` khi compiled I/O khác source;
 - `model.bin` nằm cạnh `EPContext` ONNX khi external data được khai báo.
 
-## Current provider boundaries
+## Target provider boundaries
 
-- Zipformer precompiled bundle: encoder QNN HTP; decoder, joiner và tokens CPU.
+- Zipformer canonical precompiled bundle: AIMET INT8/INT16 encoder MatMul chạy QNN HTP; decoder, joiner và tokens chạy CPU.
 - VPCD precompiled bundle: model QNN HTP; tokenizer, ID maps và autoregressive loop CPU.
 - FP32/QDQ control bundles: CPU.
 

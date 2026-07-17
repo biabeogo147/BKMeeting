@@ -10,7 +10,7 @@ BKMeeting là Android runtime cho Vietnamese streaming Automatic Speech Recognit
 4. [Architecture](docs/architecture.md) — toàn cảnh runtime và truth boundaries.
 5. [Source-code guide](docs/source-code-guide.md) — call chain và trình tự debug.
 
-Clean clone không tự có đầy đủ model binaries. Artifact export/quantization/compile đến từ sibling `quantized-viet-asr-model`; BKMeeting chỉ consume bundle có manifest/checksum hợp lệ.
+Clean clone không tự có đầy đủ model binaries. Artifact export/quantization/compile đến từ sibling `quantized-viet-asr-model`; BKMeeting chỉ consume bundle có manifest/checksum hợp lệ. Hai precompiled production namespaces hiện vẫn chứa bytes cũ và không được dùng làm performance evidence cho clean-rebuild artifacts; xem [current artifact record](docs/evidence/2026-05-24-model-quantization-and-artifact-refresh.md).
 
 ## Runtime surfaces
 

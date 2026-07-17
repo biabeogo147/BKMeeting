@@ -23,6 +23,8 @@ Từ `<QUANTIZED_MODEL_ROOT>`, mỗi deployable bundle cần:
 
 Không suy backend từ namespace. Không reuse target theo display label. Resolve provenance bằng checksum và compile record.
 
+Current sync blocker: production `modelassets` chưa khớp clean-rebuild artifacts. Zipformer đang stage encoder FP32 cũ không quantize (`mmd24d33q`) thay vì `mqep43d7m`; VPCD đang stage từ `mnjd5v7xn` thay vì `mqpyjggoq`. Không chạy current-model benchmark hoặc promotion từ các thư mục này. Dùng payload được resolve từ `<QUANTIZED_MODEL_ROOT>/docs/evidence/retained-artifacts.json` cho tới khi production synchronization được cho phép rõ ràng.
+
 ## Package flow
 
 ```mermaid
@@ -67,9 +69,9 @@ adb shell am instrument -w -r \
   com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-## Provider boundaries hiện tại
+## Target provider boundaries
 
-- Zipformer compiled: encoder QNN HTP; decoder/joiner FP32 CPU; tokenizer CPU.
+- Zipformer canonical compiled artifact: AIMET INT8/INT16 encoder MatMul chạy QNN HTP; decoder/joiner FP32 CPU; tokenizer CPU.
 - VPCD compiled: model session QNN HTP; tokenizer và autoregressive control CPU.
 - CPU control bundles: toàn bộ ONNX sessions dùng CPU.
 
@@ -87,4 +89,4 @@ Diagnostics phải mô tả theo component, không chỉ “app dùng NPU”. Mi
 
 ## Promotion rule
 
-Promote chỉ khi local provenance, package proof, strict HTP placement, quality gate và app smoke đều đạt. AI Hub compile success không tự động trở thành Android deployment success. Xem retained decisions tại [QNN runtime validation](evidence/2026-06-22-qnn-runtime-validation.md).
+Promote chỉ khi local provenance, package proof, exact canonical checksum, strict HTP placement, quality gate và app smoke đều đạt. AI Hub compile success không tự động trở thành Android deployment success. Xem [bản ghi artifact hiện tại](evidence/2026-05-24-model-quantization-and-artifact-refresh.md) và [QNN runtime validation](evidence/2026-06-22-qnn-runtime-validation.md).

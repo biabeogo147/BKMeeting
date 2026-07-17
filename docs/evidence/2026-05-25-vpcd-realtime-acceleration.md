@@ -1,42 +1,21 @@
-# VPCD Realtime Acceleration — 2026-05-25
+# Loại bỏ evidence hiệu năng Android VPCD legacy
 
-## Bài học về artifact
+Các số đo VPCD acceleration trước đây dùng artifact có trước clean rebuild và golden set hai mẫu. Canonical VPCD hiện tại có compiled bytes và target identity khác, vì vậy các số latency, package size và output đó không còn là current evidence.
 
-Fixed shape `source=1×384`, `decoder=1×64` với AIMET INT8-weight/INT16-activation encoder-MatMul quantization là artifact family duy nhất trong experiment này hoàn tất host golden, AI Hub compile/live và Android materialization. Một lần rebuild sai đã reuse shape control lớn hơn; checksum/manifest preflight sau đó được bắt buộc để ngăn ghép evidence sai nguồn.
+## Kết luận vẫn hữu ích
 
-Retained provenance:
+- Tokenizer và autoregressive orchestration vẫn chạy CPU ngay cả khi model session chạy QNN HTP.
+- `FULL_TRANSCRIPT` vẫn là shipped strategy an toàn về chất lượng.
+- Bounded-tail và overlap strategies phải qua output quality gate trước khi xem xét latency.
+- `FAST_PROMOTE_THEN_REFINE` chỉ là implementation strategy đáng đánh giá lại, không phải current performance winner.
+- Phải tách model-level invocation timing khỏi full punctuation loop và app final-output timing.
 
-- compile job `jp8w9nxop`;
-- target model `mnjd5v7xn`;
-- live inference job `j5wmvklmg`;
-- exact match `2/2`, normalized character error rate `0.0` trên pinned golden set nhỏ;
-- host `session_init_ms=33,563.035`, median process `55,615.38 ms`, p95 `81,271.183 ms`;
-- downloaded deployment ZIP `633,439,312` bytes, Android bundle `766,969,471` bytes, `model.bin` `755,929,088` bytes.
+## Evidence không hợp lệ cho model hiện tại
 
-Các số host không đại diện NPU performance và golden set hai mẫu không đại diện production quality.
+- host session/process latency cũ;
+- Android punctuation-promotion và final-total latency cũ;
+- deployment ZIP, bundle và external-data size cũ;
+- strict/cloud smoke cũ nếu dùng làm proof cho VPCD checksum hiện tại;
+- mọi winner/fallback label sinh từ experiment hai mẫu đã retired.
 
-## Bài học về runtime strategy
-
-Pure tail-window và overlap-chunk variants nhanh nhưng fail quality trên refreshed two-sample golden (`1/2`). `FAST_PROMOTE_THEN_REFINE` giữ final exact match `2/2`: phát candidate từ tail trước, rồi refine bằng full transcript trên cùng worker.
-
-Trong local app smoke, fast tail 14 tokens cho:
-
-- `punctuationPromotionMs=14,237` so với full-transcript fallback `86,969` ms, giảm khoảng 83.63%;
-- `finalTotalMs=102,561` ms vì refine vẫn phải hoàn thành trước trạng thái cuối.
-
-Trên cloud Snapdragon smoke cùng strategy:
-
-- strict Zipformer và VPCD tests đều pass;
-- `PUNCT_RUNTIME` ghi model QNN HTP, tokenizer CPU;
-- `ASR_RUNTIME` trong artifact test ghi các sessions được cấu hình QNN HTP;
-- `rawFinalVisibleMs=12,163`;
-- `punctuatedFinalVisibleMs=16,746`;
-- `punctuationPromotionMs=4,582`;
-- `finalTotalMs=41,762`.
-
-## Quyết định
-
-- Current shipped punctuation strategy vẫn là quality-safe `FULL_TRANSCRIPT` theo `asr_config.json`; experiment strategy không được ngầm coi là default chỉ vì nhanh hơn.
-- `FAST_PROMOTE_THEN_REFINE` là retained challenger đã qua fixture nhỏ và cloud smoke.
-- Mọi quality-shortcut strategy fail golden bị loại dù latency tốt.
-- Cần benchmark cùng device và dataset rộng hơn trước khi đổi deployment default.
+Current model quality và artifact provenance nằm trong [Bản ghi artifact model quantized hiện tại](2026-05-24-model-quantization-and-artifact-refresh.md). Chỉ ghi Android performance evidence mới sau khi QDC payload checksum khớp canonical upstream record và same-device CPU–NPU benchmark vượt qua quality/placement gates.

@@ -4,10 +4,10 @@ Thư mục này giữ các số đo, kết luận và quyết định còn hữu
 
 ## Reading order
 
-1. [Streaming ASR latency](2026-05-23-streaming-asr-latency.md): vì sao incremental decode và partial policy được giữ mặc định, còn coalescing tắt mặc định.
-2. [Realtime pipeline and final output](2026-05-24-realtime-pipeline-and-final-output.md): contract raw final → punctuated final và bottleneck VPCD.
-3. [Model quantization and artifact refresh](2026-05-24-model-quantization-and-artifact-refresh.md): artifact conclusions đã được canonical naming/checksum thay thế.
-4. [VPCD realtime acceleration](2026-05-25-vpcd-realtime-acceleration.md): quality/latency decisions cho punctuation strategy.
-5. [QNN runtime validation](2026-06-22-qnn-runtime-validation.md): Android HTP proof và release delivery truth.
+1. [Bản ghi artifact model quantized hiện tại](2026-05-24-model-quantization-and-artifact-refresh.md): canonical upstream IDs/checksums, VLSP100 quality và exact Android staging delta.
+2. [Các quyết định hành vi của Streaming ASR](2026-05-23-streaming-asr-latency.md): giữ behavior decisions và retire latency values cũ.
+3. [Contract Realtime Pipeline và Final Output](2026-05-24-realtime-pipeline-and-final-output.md): event/lifecycle contract không phụ thuộc model.
+4. [Loại bỏ evidence hiệu năng Android VPCD legacy](2026-05-25-vpcd-realtime-acceleration.md): giải thích vì sao không reuse performance của model cũ.
+5. [Xác minh QNN Runtime và Packaging](2026-06-22-qnn-runtime-validation.md): integration truth so với current-model device truth.
 
-Nếu evidence mâu thuẫn manifest hiện tại hoặc kết quả test mới, manifest checksum và fresh verification thắng. Evidence không tự động là deployment default.
+Model truth thuộc `<QUANTIZED_MODEL_ROOT>/docs/evidence/retained-artifacts.json` và current VLSP100 report. BKMeeting evidence sở hữu Android staging, runtime và device truth. Nếu hai nguồn không khớp, dừng tại checksum mismatch; tuyệt đối không ghép các số thành một kết quả.

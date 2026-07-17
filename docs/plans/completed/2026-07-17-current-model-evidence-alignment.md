@@ -33,10 +33,10 @@ Treat `quantized-viet-asr-model/docs/evidence/retained-artifacts.json` and its V
 
 ## Tasks
 
-- [ ] Replace stale model metrics and checksums with the canonical upstream record.
-- [ ] Document the exact BKMeeting staging delta and invalidate old performance claims.
-- [ ] Run documentation, naming, report-tree, and cross-repository evidence audits.
-- [ ] Close the plan and keep the QDC benchmark plan active.
+- [x] Replace stale model metrics and checksums with the canonical upstream record.
+- [x] Document the exact BKMeeting staging delta and invalidate old performance claims.
+- [x] Run documentation, naming, report-tree, and cross-repository evidence audits.
+- [x] Close the plan and keep the QDC benchmark plan active.
 
 ## Verification Gates
 
@@ -49,15 +49,32 @@ Treat `quantized-viet-asr-model/docs/evidence/retained-artifacts.json` and its V
 ## Progress Log
 
 - 2026-07-17: Read-only audit found that both staged Android compiled bundles differ from the current upstream artifacts. Selected checksum-keyed cross-repository ownership instead of retaining or duplicating stale model reports. Created this plan before other tracked changes.
+- 2026-07-17: Replaced the old artifact record with exact fields from upstream `retained-artifacts.json` and the VLSP100 report. Added the full clean-rebuild artifact IDs, input/package/ONNX checksums, compile/target/hosted job IDs, graph coverage, and current quality metrics.
+- 2026-07-17: Recorded the exact staging mismatch: Zipformer production bytes are an older non-quantized FP32 encoder; VPCD uses an older compiled target and checksum. Retired all old Android/model latency, package-size, two-sample winner, and current-model strict-proof claims instead of relabeling them.
+- 2026-07-17: Automated cross-repository audit matched every retained artifact field and the selected VLSP metrics; the staged-bundle mismatch audit, 24-file documentation integrity scan, stale-metric scan, whitespace check, and immutable report-tree check passed.
 
 ## Completion
 
 Fill this section only after every task and gate passes.
 
-**Completion Status:** Active
+**Completion Status:** Completed
 
-**Verification Evidence:** Pending.
+**Verification Evidence:**
 
-**Canonical Docs Updated:** Pending.
+- Cross-repository retained-artifact audit — all artifact IDs, checksums, compile/target/hosted job IDs, device/runtime, parity and selected VLSP metrics match upstream.
+- BKMeeting staging audit — both old targets/checksum prefixes match the actual staged manifests and are labeled stale.
+- `powershell.exe -File tools/docs/check-docs-integrity.test.ps1` — passed.
+- `powershell.exe -File tools/docs/check-docs-integrity.ps1` — 24 maintained Markdown files, zero warnings/failures.
+- Stale performance metric scan — no retired IDs, latency or package-size values remain outside `docs/report/**`.
+- `git diff --check` — passed.
+- `git rev-parse HEAD:docs/report` — unchanged tree `c0cce400a5d4321e447c694ac68012cf07c6b160`.
 
-**Repository Update Notes:** Pending.
+**Canonical Docs Updated:**
+
+- `docs/evidence/**` — current checksum-keyed model truth, staging delta and retired legacy performance.
+- `docs/architecture.md` — target component contract versus staged Android bytes.
+- `docs/qualcomm-npu-operations.md` — explicit synchronization blocker and current-model promotion gate.
+- `modelassets/README.md` — exact staged-versus-canonical status.
+- `README.md` and `docs/README.md` — route developers to the current artifact record.
+
+**Repository Update Notes:** No model bytes or runtime defaults changed. Production precompiled namespaces remain stale and must not be used for current-model performance claims. The QDC benchmark plan remains active and must use payloads resolved from the canonical upstream checksums.

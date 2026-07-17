@@ -1,38 +1,27 @@
-# QNN Runtime Validation — 2026-06-22
+# Xác minh QNN Runtime và Packaging
 
-## Android execution truth
+## Android integration truth còn hiệu lực
 
-Official Android lane đã được xác minh trên Snapdragon 8 Gen 2 với:
+Historical Snapdragon strict tests đã chứng minh BKMeeting có thể package ONNX Runtime QNN 1.24.3 cùng Qualcomm runtime 2.45.0, tạo strict HTP sessions và chạy app smoke path không CPU fallback. Kết quả này chứng minh Android integration architecture, không chứng minh current clean-rebuild model bytes.
 
-- `AiHubZipformerQnnHtpStrictDeviceTest`;
-- `AiHubVpcdQnnHtpStrictDeviceTest`;
-- `QnnOfficialPrecompiledLaneSmokeTest`.
+Model hiện tại cần strict run mới sau khi đúng checksum pair được stage:
 
-Kết luận: shipping proof nằm ở app-owned strict/session và smoke paths, không nằm ở standalone native probe hoặc emulator. `cpuCompat` là control path; `qnnOfficialArm64` là Snapdragon validation/deployment path.
-
-## User-flow truth
-
-CPU/emulator smoke chứng minh realtime output xuất trong trạng thái running, final còn trống; khi kết thúc, realtime được clear và punctuated final xuất hiện. Đây là shared UI contract, không phải NPU evidence.
+- Zipformer compiled ONNX `8568fdc6902679c5eda866c7ea5ce82a203a2d79a628c8d89d838e353539415d`;
+- VPCD compiled ONNX `c2886b67e06461ddb9d8ee311afa7ef7bf4c48dc17fc9b27b5f26102a2384cb4`.
 
 ## Release packaging truth
 
-Offline model payload vượt giới hạn thực tế của single-APK delivery:
-
-- release AAB khoảng `3.13 GB`;
-- extracted install-time asset split khoảng `3.53 GB`;
-- monolithic debug APK lịch sử khoảng `4.45 GB`.
-
-Direct single-APK install/parse đã fail. Vì vậy supported release contract là:
+Offline payload không phù hợp maintained single-release-APK path. Product delivery vẫn là:
 
 ```text
 AAB → install-time modelassets split → APKS/device install
 ```
 
-`:app:assembleQnnOfficialArm64Release` bị chặn có chủ đích. Muốn một APK duy nhất phải thay đổi packaging architecture, payload size hoặc distribution constraints; không thể chỉ đổi Gradle task.
+Historical package sizes đã được retire vì current model bytes chưa được đồng bộ vào production asset pack. Hãy đo lại AAB/split sizes sau synchronization thay vì mang forward số cũ.
 
-## Retained decision
+## Current validity boundary
 
-- ONNX Runtime QNN 1.24.3 + Qualcomm runtime 2.45.0 là maintained package contract.
-- Strict HTP placement và quality output là điều kiện promotion.
-- AI Hub `EPContext` + external context bytes phải được stage như một artifact pair theo checksum.
-- Automated model benchmark bổ sung performance truth nhưng không thay app-flow smoke.
+- CPU/emulator smoke chỉ chứng minh shared UI và lifecycle behavior.
+- Historical strict tests chỉ chứng minh runtime/package capability.
+- Current-model NPU proof cần exact checksum match, strict HTP placement, output gate và fresh device evidence.
+- QDC model benchmark bổ sung performance truth nhưng không thay production app smoke.

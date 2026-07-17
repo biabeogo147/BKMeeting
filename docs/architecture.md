@@ -67,7 +67,7 @@ sequenceDiagram
 
 ## Zipformer data flow
 
-Audio PCM được chuyển thành log-Mel features, encoder chạy trên fixed-shape input, sau đó decoder/joiner thực hiện transducer beam/greedy decode. CPU bundle chạy toàn bộ components bằng CPU. Compiled bundle hiện chỉ đưa encoder lên QNN HTP; decoder và joiner vẫn là FP32 support components trên CPU. Tokenizer và transcript assembly cũng chạy CPU.
+Audio PCM được chuyển thành log-Mel features, encoder chạy trên fixed-shape input, sau đó decoder/joiner thực hiện transducer beam/greedy decode. CPU bundle chạy toàn bộ components bằng CPU. Canonical clean-rebuild deployment quantize 278 encoder MatMul bằng AIMET INT8-weight/INT16-activation rồi đưa encoder lên QNN HTP; decoder và joiner vẫn là FP32 support components trên CPU. Tokenizer và transcript assembly cũng chạy CPU.
 
 `useEncoderOutputLength` chỉ quyết định decoder có tin output-length tensor từ encoder hay dùng fallback length. Incremental partial decode tái sử dụng checkpoint; partial-decode policy chọn beam/mode cho partial và final; coalescing quyết định chạy inline hay latest-only async.
 
@@ -88,6 +88,12 @@ Asynchronous final punctuation cho phép raw final xuất hiện trước, sau �
 
 `EPContext` ONNX chỉ là phần graph/context descriptor; external context bytes trong `model.bin` phải đi cùng đúng artifact. Decoder/joiner Zipformer và tokenizer/loop VPCD không biến mất sau compile.
 
+## Canonical artifact versus staged Android bytes
+
+`quantized-viet-asr-model` hiện sở hữu clean-rebuild artifacts: Zipformer target `mqep43d7m` với compiled ONNX checksum `8568fdc6902679c5eda866c7ea5ce82a203a2d79a628c8d89d838e353539415d`, và VPCD target `mqpyjggoq` với checksum `c2886b67e06461ddb9d8ee311afa7ef7bf4c48dc17fc9b27b5f26102a2384cb4`.
+
+BKMeeting production `modelassets` vẫn chứa compiled bytes cũ. Vì vậy architecture ở trên là target component contract; production bundle execution evidence hiện tại vẫn là legacy cho tới khi hoàn tất sync bảo toàn checksum và fresh strict-device validation. Xem [Bản ghi artifact model quantized hiện tại](evidence/2026-05-24-model-quantization-and-artifact-refresh.md).
+
 ## Truth boundaries
 
 | Truth | Chứng minh được | Không chứng minh được |
@@ -95,7 +101,7 @@ Asynchronous final punctuation cho phép raw final xuất hiện trước, sau �
 | Local/model truth | graph, checksum, fixed shape, golden parity | Android provider placement |
 | Emulator/CPU truth | shared UI, lifecycle, config, CPU inference | Qualcomm HTP |
 | AI Hub compile/profile truth | target compatibility, compiled representation, hosted profile | live BKMeeting behavior |
-| Android Snapdragon truth | package load, strict QNN HTP, user-flow smoke | chất lượng dataset rộng nếu fixture nhỏ |
+| Android Snapdragon truth | package load, strict QNN HTP, user-flow smoke cho đúng staged checksum | quality/provenance của upstream artifact khác |
 | QDC benchmark truth | model-level latency/memory cùng device | app end-to-end latency |
 
 Một claim “NPU hoạt động” cần strict session không CPU fallback và device evidence. Một claim “app tốt hơn” cần cả quality gate lẫn user-flow/performance evidence; profile một model invocation chưa đủ.

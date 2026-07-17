@@ -13,7 +13,7 @@
 7. [Testing](testing.md): chọn gate phù hợp với loại thay đổi.
 8. [Qualcomm NPU operations](qualcomm-npu-operations.md): đóng gói và chứng minh QNN HTP trên Snapdragon.
 9. [QDC Appium benchmark](qdc-appium-benchmark.md): benchmark CPU–NPU cùng thiết bị.
-10. [Evidence](evidence/README.md): các kết luận lịch sử còn hiệu lực.
+10. [Evidence](evidence/README.md): current upstream model record, Android staging delta và các kết luận runtime còn hiệu lực.
 
 ## Learning path theo vai trò
 
