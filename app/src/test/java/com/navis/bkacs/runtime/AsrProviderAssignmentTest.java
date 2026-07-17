@@ -7,6 +7,28 @@ import org.junit.Test;
 
 public class AsrProviderAssignmentTest {
     @Test
+    public void artifactManifestV2AssignsOnlyEncoderToQnn() {
+        ModelBundleManifest manifest = manifest("{"
+                + "\"schema_version\":2,"
+                + "\"artifact_id\":\"zipformer__q-none-fp32-fp32-none__s-enc1x2009x80-dec1x2-join1x512__c-aihub-qnn-htp-encoder\","
+                + "\"artifact\":{\"model\":\"zipformer\"},"
+                + "\"components\":["
+                + "{\"role\":\"encoder\",\"file\":\"encoder.onnx\",\"execution_target\":\"qnn-htp\"},"
+                + "{\"role\":\"decoder\",\"file\":\"decoder.onnx\",\"execution_target\":\"cpu\"},"
+                + "{\"role\":\"joiner\",\"file\":\"joiner.onnx\",\"execution_target\":\"cpu\"}]"
+                + "}");
+        AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
+                manifest.modelName,
+                manifest,
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.QNN_HTP, assignment.encoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.decoderProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.joinerProvider);
+    }
+
+    @Test
     public void cpuOnlyAssignsAllAsrComponentsToCpu() {
         AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
                 "zipformer/precompiled_qnn_onnx",

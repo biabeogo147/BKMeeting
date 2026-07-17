@@ -29,9 +29,15 @@ public class MainActivityTest {
         Assert.assertFalse(layout.contains("Switch lanes, choose a bundled sample, and inspect raw versus punctuated output in one place."));
         Assert.assertTrue(layout.contains("@+id/layout_live_controls"));
         Assert.assertTrue(layout.contains("@+id/btn_test_sample"));
+        Assert.assertTrue(layout.contains("@+id/btn_clear_output"));
+        Assert.assertTrue(layout.contains("Clear output"));
         Assert.assertTrue(
                 "Raw output should appear before Punctuation output",
                 layout.indexOf("Raw output") < layout.indexOf("Punctuation output")
+        );
+        Assert.assertTrue(
+                "Clear output should appear after Test Sample",
+                layout.indexOf("@+id/btn_test_sample") < layout.indexOf("@+id/btn_clear_output")
         );
     }
 }

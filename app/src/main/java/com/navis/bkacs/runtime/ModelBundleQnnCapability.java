@@ -56,6 +56,11 @@ final class ModelBundleQnnCapability {
     }
 
     private static boolean isAiHubComponentTargetRuntime(ModelBundleManifest manifest, String componentKey) {
+        JsonObject componentTruth = manifest == null ? null : manifest.metadataObject("components");
+        JsonObject directComponent = objectValue(componentTruth, componentKey);
+        if (directComponent != null) {
+            return "qnn-htp".equalsIgnoreCase(stringValue(directComponent, "execution_target", ""));
+        }
         JsonObject aiHub = manifest == null ? null : manifest.metadataObject("aihub");
         if (aiHub == null) {
             return false;

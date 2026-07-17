@@ -26,6 +26,7 @@ import com.navis.bkacs.runtime.RuntimeLaneDecision;
 import com.navis.bkacs.runtime.RuntimeTargetProfile;
 import com.navis.bkacs.runtime.RuntimeEnvironmentDetector;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -102,6 +103,9 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     public void selectAsrModel(int position) {
+        if (isInteractionLocked(snapshotState())) {
+            return;
+        }
         if (position < 0 || position >= asrModelOptions.size()) {
             return;
         }
@@ -113,11 +117,13 @@ public class AsrViewModel extends AndroidViewModel {
         selectedAsrModel = next;
         sampleOptions = loadSampleOptions();
         selectedSample = resolveSelectedSample(previousSampleId);
-        publishSelectionState(false, true, false, null);
         initializeEngine(true);
     }
 
     public void selectPunctuationModel(int position) {
+        if (isInteractionLocked(snapshotState())) {
+            return;
+        }
         if (position < 0 || position >= punctuationModelOptions.size()) {
             return;
         }
@@ -127,12 +133,16 @@ public class AsrViewModel extends AndroidViewModel {
         }
         clearBenchmarkOverrides();
         selectedPunctuationModel = next;
-        publishSelectionState(false, false, false, null);
+        advanceEventGeneration();
+        updateState(current -> clearedOutputState(current, false, false, false, current.lastError));
         emitEffect("Switched punctuation model: " + next.displayName);
         engineExecutor.execute(() -> engine.updatePostProcessModel(next.config));
     }
 
     public void selectSample(int position) {
+        if (isInteractionLocked(snapshotState())) {
+            return;
+        }
         if (position < 0 || sampleOptions == null || position >= sampleOptions.size()) {
             return;
         }
@@ -170,27 +180,22 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     public void runSampleTest() {
+        AsrUiState current = snapshotState();
+        if (isInteractionLocked(current)) {
+            return;
+        }
         advanceEventGeneration();
-        updateState(current -> new AsrUiState(
-                current.state,
-                "",
-                "",
-                "",
-                current.tokens,
-                current.selectedAsrModelName,
-                current.selectedPunctuationModelName,
-                getSelectedSampleId(),
-                getSelectedSampleLabel(),
-                current.isInitializing,
-                current.isSwitchingModel,
-                true,
-                areLiveControlsEnabled(),
-                current.runtimeTargetProfile,
-                current.runtimeLaneSummary,
-                null,
-                false
-        ));
+        postUiState(clearedOutputState(current, false, false, true, null));
         engineExecutor.execute(() -> engine.runSample(getSelectedSampleAssetPath()));
+    }
+
+    public void clearOutputs() {
+        AsrUiState current = snapshotState();
+        if (isInteractionLocked(current)) {
+            return;
+        }
+        advanceEventGeneration();
+        postUiState(clearedOutputState(current, current.isInitializing, current.isSwitchingModel, false, current.lastError));
     }
 
     public void consumeUiEffect() {
@@ -209,22 +214,22 @@ public class AsrViewModel extends AndroidViewModel {
         advanceEventGeneration();
         updateState(current -> new AsrUiState(
                 current.state,
-                current.realtimeText,
-                current.finalText,
-                current.rawFinalText,
-                current.tokens,
+                isSwitchingModel ? "" : current.realtimeText,
+                isSwitchingModel ? "" : current.finalText,
+                isSwitchingModel ? "" : current.rawFinalText,
+                isSwitchingModel ? Collections.emptyList() : current.tokens,
                 getSelectedAsrModelName(),
                 getSelectedPunctuationModelName(),
                 getSelectedSampleId(),
                 getSelectedSampleLabel(),
                 true,
                 isSwitchingModel,
-                current.isRunningSampleTest,
+                false,
                 areLiveControlsEnabled(),
                 current.runtimeTargetProfile,
                 buildLaneSummary(),
-                null,
-                current.isFinalPromotionPending
+                current.lastError,
+                isSwitchingModel ? false : current.isFinalPromotionPending
         ));
         RecognitionSessionConfig sessionConfig = buildSessionConfig();
         Log.i(
@@ -442,6 +447,35 @@ public class AsrViewModel extends AndroidViewModel {
         uiState.postValue(currentState);
     }
 
+    private AsrUiState clearedOutputState(
+            AsrUiState current,
+            boolean isInitializing,
+            boolean isSwitchingModel,
+            boolean isRunningSampleTest,
+            String lastError
+    ) {
+        AsrUiState base = current == null ? new AsrUiState() : current;
+        return new AsrUiState(
+                base.state,
+                "",
+                "",
+                "",
+                Collections.emptyList(),
+                getSelectedAsrModelName(),
+                getSelectedPunctuationModelName(),
+                getSelectedSampleId(),
+                getSelectedSampleLabel(),
+                isInitializing,
+                isSwitchingModel,
+                isRunningSampleTest,
+                areLiveControlsEnabled(),
+                base.runtimeTargetProfile,
+                buildLaneSummary(),
+                lastError,
+                false
+        );
+    }
+
     private String getSelectedAsrModelName() {
         return selectedAsrModel == null ? "" : selectedAsrModel.name;
     }
@@ -467,6 +501,10 @@ public class AsrViewModel extends AndroidViewModel {
 
     private boolean areLiveControlsEnabled() {
         return baseConfig != null && baseConfig.ui != null && baseConfig.ui.liveControlsEnabled;
+    }
+
+    private boolean isInteractionLocked(AsrUiState state) {
+        return state != null && (state.isInitializing || state.isSwitchingModel || state.isRunningSampleTest);
     }
 
     private int advanceEventGeneration() {

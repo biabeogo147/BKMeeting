@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "artifact_id": "zipformer__q-none-fp32-fp32-none__s-enc1x2009x80-dec1x2-join1x512__c-aihub-qnn-htp-encoder",
+  "artifact": {
+    "model": "zipformer",
+    "quantization": {"engine": "none", "weight": "fp32", "activation": "fp32", "scope": "none"},
+    "shape": "enc1x2009x80-dec1x2-join1x512",
+    "compilation": {"compiler": "aihub", "target": "qnn-htp", "scope": "encoder"}
+  },
+  "stage": "package",
+  "components": [
+    {"role": "encoder", "file": "encoder.onnx", "format": "onnx-epcontext", "precision": "fp32", "input_shapes": {"x": [1, 2009, 80], "x_lens": [1]}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "qnn-htp", "checksum": "61cdf62007cfab5033a27af2b60520df95de4a84a5a835b3392a53e25d422b4a"},
+    {"role": "encoder_external_data", "file": "model.bin", "format": "onnx-external-data", "precision": "fp32", "input_shapes": {}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "qnn-htp", "checksum": "bef1038e85eea1a16e7c75918e90b4c02ed333535c02d1086a155959660bdbf1"},
+    {"role": "decoder", "file": "decoder.onnx", "format": "onnx", "precision": "fp32", "input_shapes": {"y": [1, 2]}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "cpu", "checksum": "511fa13d573d320513ede233f4c7ec37ffc7df5d0b3a73cb2fb136f553093846"},
+    {"role": "joiner", "file": "joiner.onnx", "format": "onnx", "precision": "fp32", "input_shapes": {"encoder_out": [1, 512], "decoder_out": [1, 512]}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "cpu", "checksum": "11b3d8358551f4e13eaa95499e9ebb341319acf8918baaf6af18d7998a1397e4"},
+    {"role": "tokens", "file": "tokens.txt", "format": "text", "precision": "not-applicable", "input_shapes": {}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "cpu", "checksum": "130879ce6a5814acd33eb06afb4add7551a1e695ad56a81751770dd9ed3b0ac9"}
+  ],
+  "provenance": {
+    "source_checksums": {
+      "encoder": "b0daa9842a1f39d146e57d6e951edc8910ddd234cbb00e9b5015a5280a5ba221",
+      "decoder": "cf2aa385b82c9d5d40cd29c3188af52d0249b3b78f0d4b7eb84ad502d50c7e7f",
+      "joiner": "d861afe55f7ff43c90069cad0a5d07261a408be5c7fd2aac8c84b1f3225da021"
+    },
+    "recipe_digest": "f8f2bd23f0cbc8b7e94a2876302566a062cae9f472d6eaf4ed0eb6fa9b9a3d53",
+    "tool_versions": {"qairt": "2.45"}
+  },
+  "validation": {"status": "passed", "checks": {"encoder_matmul": 278, "decoder_matmul": 0, "joiner_matmul": 0, "strict_htp": true}},
+  "runtime_metadata": {
+    "model_family": "zipformer-rnnt",
+    "model_name": "zipformer/precompiled_qnn_onnx",
+    "model_variant": "precompiled_qnn_onnx",
+    "asset_namespace": "models/asr/zipformer/precompiled_qnn_onnx",
+    "runtime_kind": "onnx",
+    "sample_rate": 16000,
+    "feature_dim": 80,
+    "blank_id": 0,
+    "context_size": 2,
+    "fixed_encoder_frames": 2009,
+    "fixed_input_shapes": {"encoder": {"x": [1, 2009, 80], "x_lens": [1]}, "decoder": {"y": [1, 2]}, "joiner": {"encoder_out": [1, 512], "decoder_out": [1, 512]}}
+  },
+  "fixtures": {"sample_manifest": "sample_manifest.jsonl", "expected_outputs": "expected_outputs.jsonl"}
+}

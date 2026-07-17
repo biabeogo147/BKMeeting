@@ -16,18 +16,21 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(3, options.size());
         assertOption(
                 options.get(0),
-                "VPCD (NPU)",
-                "models/punctuation/vpcd/vpcd_balanced"
+                "VPCD W8A16 QDQ (CPU)",
+                "models/punctuation/vpcd/vpcd_balanced",
+                "bundle_manifest.json"
         );
         assertOption(
                 options.get(1),
-                "VPCD (CPU)",
-                "models/punctuation/vpcd/fp32"
+                "VPCD FP32 (CPU)",
+                "models/punctuation/vpcd/fp32",
+                "bundle_manifest.json"
         );
         assertOption(
                 options.get(2),
-                "VPCD (NPU)",
-                "models/punctuation/vpcd/precompiled_qnn_onnx"
+                "VPCD A4 W8A16 (NPU model + CPU tokenizer/loop)",
+                "models/punctuation/vpcd/precompiled_qnn_onnx",
+                "artifact-manifest.json"
         );
     }
 
@@ -38,41 +41,51 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(2, options.size());
         assertOption(
                 options.get(0),
-                "VPCD (NPU)",
-                "models/punctuation/vpcd/vpcd_balanced"
+                "VPCD W8A16 QDQ (CPU)",
+                "models/punctuation/vpcd/vpcd_balanced",
+                "bundle_manifest.json"
         );
         assertOption(
                 options.get(1),
-                "VPCD (CPU)",
-                "models/punctuation/vpcd/fp32"
+                "VPCD FP32 (CPU)",
+                "models/punctuation/vpcd/fp32",
+                "bundle_manifest.json"
         );
     }
 
     @Test
-    public void forTarget_hidesPrecompiledLaneOnPackagedQnnSurface() {
+    public void forTarget_exposesPrecompiledArtifactOnPackagedQnnSurface() {
         List<PunctuationModelCatalog.ModelOption> options = PunctuationModelCatalog.forTarget(RuntimeTargetProfile.ARM64_QNN_PACKAGED);
 
-        Assert.assertEquals(2, options.size());
+        Assert.assertEquals(3, options.size());
         assertOption(
                 options.get(0),
-                "VPCD (NPU)",
-                "models/punctuation/vpcd/vpcd_balanced"
+                "VPCD W8A16 QDQ (CPU)",
+                "models/punctuation/vpcd/vpcd_balanced",
+                "bundle_manifest.json"
         );
         assertOption(
                 options.get(1),
-                "VPCD (CPU)",
-                "models/punctuation/vpcd/fp32"
+                "VPCD FP32 (CPU)",
+                "models/punctuation/vpcd/fp32",
+                "bundle_manifest.json"
+        );
+        assertOption(
+                options.get(2),
+                "VPCD A4 W8A16 (NPU model + CPU tokenizer/loop)",
+                "models/punctuation/vpcd/precompiled_qnn_onnx",
+                "artifact-manifest.json"
         );
     }
 
     @Test
     public void requireNamespace_returnsNamedOption() {
         Assert.assertEquals(
-                "VPCD (NPU)",
+                "VPCD A4 W8A16 (NPU model + CPU tokenizer/loop)",
                 PunctuationModelCatalog.requireNamespace("models/punctuation/vpcd/precompiled_qnn_onnx").displayName
         );
         Assert.assertEquals(
-                "VPCD (CPU)",
+                "VPCD FP32 (CPU)",
                 PunctuationModelCatalog.requireNamespace("models/punctuation/vpcd/fp32").displayName
         );
     }
@@ -80,14 +93,15 @@ public class PunctuationModelCatalogTest {
     private static void assertOption(
             PunctuationModelCatalog.ModelOption option,
             String displayName,
-            String bundleDir
+            String bundleDir,
+            String manifestName
     ) {
         PostProcessConfig.ModelConfig config = option.config;
 
         Assert.assertEquals(displayName, option.displayName);
         Assert.assertEquals("tourmii/vietnamese-punc-cap-denorm-v1", config.modelName);
         Assert.assertEquals(bundleDir, config.assetsBundleDir);
-        Assert.assertEquals("bundle_manifest.json", config.bundleManifestFileName);
+        Assert.assertEquals(manifestName, config.bundleManifestFileName);
         Assert.assertEquals(bundleDir, config.localModelSubdir);
     }
 }

@@ -1,6 +1,7 @@
 package com.navis.bkacs.modelbundle;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import java.util.Collections;
@@ -44,7 +45,18 @@ public final class ModelBundleManifest {
     }
 
     public static ModelBundleManifest fromJson(String json) throws Exception {
-        JsonObject payload = ModelBundleJson.readObject(json);
+        return fromPayload(ModelBundleJson.readObject(json));
+    }
+
+    private static ModelBundleManifest fromPayload(JsonObject payload) {
+        JsonElement schemaVersion = payload.get("schema_version");
+        if (schemaVersion != null && schemaVersion.isJsonPrimitive() && schemaVersion.getAsInt() == 2) {
+            return fromArtifactManifestV2(payload);
+        }
+        return fromBundleManifestV1(payload);
+    }
+
+    private static ModelBundleManifest fromBundleManifestV1(JsonObject payload) {
         return new ModelBundleManifest(
                 ModelBundleJson.requireInt(payload, "bundle_version"),
                 ModelBundleJson.requireString(payload, "project"),
@@ -60,19 +72,59 @@ public final class ModelBundleManifest {
     }
 
     public static ModelBundleManifest fromPath(String manifestPath) throws Exception {
-        JsonObject payload = ModelBundleJson.readObjectFromPath(manifestPath);
+        return fromPayload(ModelBundleJson.readObjectFromPath(manifestPath));
+    }
+
+    private static ModelBundleManifest fromArtifactManifestV2(JsonObject payload) {
+        String artifactId = ModelBundleJson.requireString(payload, "artifact_id");
+        JsonObject artifact = ModelBundleJson.readOptionalObject(payload, "artifact");
+        if (artifact == null) {
+            throw new IllegalArgumentException("Missing required object: artifact");
+        }
+        String model = ModelBundleJson.requireString(artifact, "model");
+        JsonArray componentRows = payload.getAsJsonArray("components");
+        if (componentRows == null || componentRows.size() == 0) {
+            throw new IllegalArgumentException("Missing required array: components");
+        }
+        Map<String, String> artifacts = new LinkedHashMap<>();
+        JsonObject componentMetadata = new JsonObject();
+        for (JsonElement element : componentRows) {
+            if (!element.isJsonObject()) {
+                throw new IllegalArgumentException("Artifact manifest components must be objects");
+            }
+            JsonObject component = element.getAsJsonObject();
+            String role = ModelBundleJson.requireString(component, "role");
+            artifacts.put(role, ModelBundleJson.requireString(component, "file"));
+            componentMetadata.add(role, component.deepCopy());
+        }
+        JsonObject metadata = ModelBundleJson.readOptionalObject(payload, "runtime_metadata");
+        if (metadata == null) {
+            metadata = new JsonObject();
+        }
+        metadata.addProperty("artifact_id", artifactId);
+        metadata.add("components", componentMetadata);
+        String modelFamily = optionalString(metadata, "model_family", model);
+        String modelName = optionalString(metadata, "model_name", artifactId);
+        String modelVariant = optionalString(metadata, "model_variant", artifactId);
+        String assetNamespace = optionalString(metadata, "asset_namespace", "");
+        String runtimeKind = optionalString(metadata, "runtime_kind", "onnx");
         return new ModelBundleManifest(
-                ModelBundleJson.requireInt(payload, "bundle_version"),
-                ModelBundleJson.requireString(payload, "project"),
-                ModelBundleJson.requireString(payload, "model_family"),
-                ModelBundleJson.requireString(payload, "model_name"),
-                ModelBundleJson.requireString(payload, "model_variant"),
-                ModelBundleJson.requireString(payload, "asset_namespace"),
-                ModelBundleJson.requireString(payload, "runtime_kind"),
-                ModelBundleJson.readStringMap(payload, "artifacts"),
+                2,
+                model,
+                modelFamily,
+                modelName,
+                modelVariant,
+                assetNamespace,
+                runtimeKind,
+                artifacts,
                 ModelBundleJson.readOptionalStringMap(payload, "fixtures"),
-                ModelBundleJson.readOptionalObject(payload, "metadata")
+                metadata
         );
+    }
+
+    private static String optionalString(JsonObject object, String key, String defaultValue) {
+        JsonElement value = object.get(key);
+        return value == null || !value.isJsonPrimitive() ? defaultValue : value.getAsString();
     }
 
     public String findArtifact(String key) {

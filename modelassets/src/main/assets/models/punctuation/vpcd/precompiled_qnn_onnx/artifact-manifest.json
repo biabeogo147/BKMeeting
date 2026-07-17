@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "artifact_id": "vpcd__q-aimet-int8-int16-encoder-matmul__s-src1x384-dec1x64__c-aihub-qnn-htp-model",
+  "artifact": {
+    "model": "vpcd",
+    "quantization": {"engine": "aimet", "weight": "int8", "activation": "int16", "scope": "encoder-matmul"},
+    "shape": "src1x384-dec1x64",
+    "compilation": {"compiler": "aihub", "target": "qnn-htp", "scope": "model"}
+  },
+  "stage": "package",
+  "components": [
+    {"role": "model", "file": "model.onnx", "format": "onnx-epcontext", "precision": "int8/int16", "input_shapes": {"input_ids": [1, 384], "attention_mask": [1, 384], "decoder_input_ids": [1, 64], "decoder_attention_mask": [1, 64]}, "quantization_engine": "aimet", "quantization_scope": "encoder-matmul", "execution_target": "qnn-htp", "checksum": "e3a317b50ed64894a3ad2ff7b76835557a883def7cae5b4abe87275d68e496aa"},
+    {"role": "model_external_data", "file": "model.bin", "format": "onnx-external-data", "precision": "int8/int16", "input_shapes": {}, "quantization_engine": "aimet", "quantization_scope": "encoder-matmul", "execution_target": "qnn-htp", "checksum": "a5937f57ae326df8ed9144f607a33062725fdc1b2481cae903bd6ca39fc8a862"},
+    {"role": "tokenizer_encode", "file": "tokenizer.encode.onnx", "format": "onnx", "precision": "not-applicable", "input_shapes": {}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "cpu", "checksum": "59d08e04611960740b545bcd142f85bef5148a031f838504ebaadb5c0e25a6c9"},
+    {"role": "tokenizer_decode", "file": "tokenizer.decode.onnx", "format": "onnx", "precision": "not-applicable", "input_shapes": {}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "cpu", "checksum": "ffdf9144a9f2dd6e76a660daf7a3294695597bac0dbeaa272f72ec50f669e51e"},
+    {"role": "tokenizer_to_model_id_map", "file": "tokenizer.to_model_id_map.json", "format": "json", "precision": "int64", "input_shapes": {}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "cpu", "checksum": "75dde2a47a126ac471f467953f6a39950de2bc9ff2bc3150614fb0b9d542fc25"},
+    {"role": "model_to_tokenizer_id_map", "file": "tokenizer.from_model_id_map.json", "format": "json", "precision": "int64", "input_shapes": {}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "cpu", "checksum": "bf1eccdcababfc702e54d185d521dbaf4a29825b79961bcbb21d2cd859445a25"},
+    {"role": "autoregressive_loop", "file": "autoregressive-loop.json", "format": "host-runtime-contract", "precision": "not-applicable", "input_shapes": {}, "quantization_engine": "none", "quantization_scope": "none", "execution_target": "cpu", "checksum": "bd710a14d7f9ba6d59251ec3a7798567c8b957e259128c843ee36f5e3b7d05c0"}
+  ],
+  "provenance": {
+    "source_checksums": {"model": "e9b517c185501d56d0b32c9a2a35e6e736de82e12f4457e586a75e0a7adbb8b4", "fixed_model": "28a4def4cd8a83a6a786427a4d0e24d39a8cee150c3c2b539ba4a2334eba2dcf"},
+    "recipe_digest": "438e239e8dfafb2892f12264fc5e90eba54ee5a2e42d663f95fb15d53966aa21",
+    "tool_versions": {"qairt": "2.45"}
+  },
+  "validation": {"status": "passed", "checks": {"encoder_matmul": 96, "decoder_matmul": 168, "lm_head_matmul": 1, "strict_htp": true}},
+  "runtime_metadata": {
+    "model_family": "bartpho-seq2seq",
+    "model_name": "tourmii/vietnamese-punc-cap-denorm-v1",
+    "model_variant": "precompiled_qnn_onnx",
+    "asset_namespace": "models/punctuation/vpcd/precompiled_qnn_onnx",
+    "runtime_kind": "onnx",
+    "pad_token_id": 1,
+    "eos_token_id": 2,
+    "decoder_start_token_id": 2,
+    "max_source_length": 384,
+    "max_decode_length": 64,
+    "input_text_case": "lower",
+    "fixed_input_shapes": {"model": {"input_ids": [1, 384], "attention_mask": [1, 384], "decoder_input_ids": [1, 64], "decoder_attention_mask": [1, 64]}}
+  },
+  "fixtures": {"golden_samples": "golden_samples.jsonl"}
+}

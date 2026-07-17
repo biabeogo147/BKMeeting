@@ -43,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnStart;
     private Button btnStop;
     private Button btnTestSample;
+    private Button btnClearOutput;
     private Spinner spinnerModel;
     private Spinner spinnerPunctuationModel;
     private Spinner spinnerSample;
@@ -78,6 +79,7 @@ public class MainActivity extends AppCompatActivity {
         btnStart = findViewById(R.id.btn_start);
         btnStop = findViewById(R.id.btn_stop);
         btnTestSample = findViewById(R.id.btn_test_sample);
+        btnClearOutput = findViewById(R.id.btn_clear_output);
         spinnerModel = findViewById(R.id.spinner_model);
         spinnerPunctuationModel = findViewById(R.id.spinner_punctuation_model);
         spinnerSample = findViewById(R.id.spinner_sample);
@@ -154,6 +156,7 @@ public class MainActivity extends AppCompatActivity {
         btnStart.setOnClickListener(v -> checkPermissionAndStart());
         btnStop.setOnClickListener(v -> viewModel.stopRecognition());
         btnTestSample.setOnClickListener(v -> viewModel.runSampleTest());
+        btnClearOutput.setOnClickListener(v -> viewModel.clearOutputs());
     }
 
     private void observeUiState() {
@@ -181,9 +184,14 @@ public class MainActivity extends AppCompatActivity {
         if (layoutLiveControls != null) {
             layoutLiveControls.setVisibility(state.liveControlsEnabled ? View.VISIBLE : View.GONE);
         }
-        btnStart.setEnabled(state.liveControlsEnabled && !state.isInitializing && !state.isSwitchingModel);
-        btnStop.setEnabled(state.liveControlsEnabled);
-        btnTestSample.setEnabled(!state.isInitializing && !state.isSwitchingModel);
+        boolean interactionLocked = state.isInitializing || state.isSwitchingModel || state.isRunningSampleTest;
+        btnStart.setEnabled(state.liveControlsEnabled && !interactionLocked);
+        btnStop.setEnabled(state.liveControlsEnabled && state.state == com.navis.bkacs.asr.api.RecognizerState.RUNNING);
+        btnTestSample.setEnabled(!interactionLocked);
+        btnClearOutput.setEnabled(!interactionLocked);
+        spinnerModel.setEnabled(!interactionLocked);
+        spinnerPunctuationModel.setEnabled(!interactionLocked);
+        spinnerSample.setEnabled(!interactionLocked);
     }
 
     private void handleUiEffect(AsrUiEffect effect) {

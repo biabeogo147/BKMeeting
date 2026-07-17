@@ -18,7 +18,13 @@ public final class PunctuationModelCatalog {
     }
 
     public static List<ModelOption> forTarget(RuntimeTargetProfile targetProfile) {
-        return Collections.unmodifiableList(Arrays.asList(quantizedCpuOption(), fp32CpuOption()));
+        java.util.ArrayList<ModelOption> filtered = new java.util.ArrayList<>();
+        for (ModelOption option : all()) {
+            if (option.supports(targetProfile)) {
+                filtered.add(option);
+            }
+        }
+        return Collections.unmodifiableList(filtered);
     }
 
     public static ModelOption requireNamespace(String assetsBundleDir) {
@@ -41,7 +47,7 @@ public final class PunctuationModelCatalog {
 
     private static ModelOption quantizedCpuOption() {
         return new ModelOption(
-                "VPCD (NPU)",
+                "VPCD W8A16 QDQ (CPU)",
                 new PostProcessConfig.ModelConfig(
                         "tourmii/vietnamese-punc-cap-denorm-v1",
                         "models/punctuation/vpcd/vpcd_balanced",
@@ -54,7 +60,7 @@ public final class PunctuationModelCatalog {
 
     private static ModelOption fp32CpuOption() {
         return new ModelOption(
-                "VPCD (CPU)",
+                "VPCD FP32 (CPU)",
                 new PostProcessConfig.ModelConfig(
                         "tourmii/vietnamese-punc-cap-denorm-v1",
                         "models/punctuation/vpcd/fp32",
@@ -67,11 +73,11 @@ public final class PunctuationModelCatalog {
 
     private static ModelOption retainedPrecompiledOption() {
         return new ModelOption(
-                "VPCD (NPU)",
+                "VPCD A4 W8A16 (NPU model + CPU tokenizer/loop)",
                 new PostProcessConfig.ModelConfig(
                         "tourmii/vietnamese-punc-cap-denorm-v1",
                         "models/punctuation/vpcd/precompiled_qnn_onnx",
-                        "bundle_manifest.json",
+                        "artifact-manifest.json",
                         "models/punctuation/vpcd/precompiled_qnn_onnx"
                 ),
                 EnumSet.of(RuntimeTargetProfile.ARM64_QNN_PACKAGED)

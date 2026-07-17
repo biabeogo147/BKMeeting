@@ -7,7 +7,7 @@
   "asset_namespace": "models/punctuation/vpcd/precompiled_qnn_onnx",
   "runtime_kind": "onnx",
   "artifacts": {
-    "model": "model.option1.qdq.onnx",
+    "model": "model.onnx",
     "tokenizer_encode": "tokenizer.encode.onnx",
     "tokenizer_decode": "tokenizer.decode.onnx",
     "tokenizer_to_model_id_map": "tokenizer.to_model_id_map.json",
@@ -15,95 +15,30 @@
     "model_external_data": "model.bin",
     "io_contract": "io_contract.json"
   },
-  "fixtures": {
-    "golden_samples": "golden_samples.jsonl"
-  },
+  "fixtures": {"golden_samples": "golden_samples.jsonl"},
   "metadata": {
+    "artifact_id": "vpcd__q-aimet-int8-int16-encoder-matmul__s-src1x384-dec1x64__c-aihub-qnn-htp-model",
     "pad_token_id": 1,
     "eos_token_id": 2,
     "decoder_start_token_id": 2,
     "max_source_length": 384,
     "max_decode_length": 64,
     "input_text_case": "lower",
-    "quantization": {
-      "format": "QDQ",
-      "activation_type": "quint16",
-      "weight_type": "quint8",
-      "preset": "sd8g2_balanced",
-      "fixed_shapes": true,
-      "phase7_lane": "VPCD-A4-384x64-L1",
-      "phase8_lane": "VPCD-A4-384x64-L1"
-    },
-    "qnn_readiness": {
-      "target_backend": "qnn_htp",
-      "model_session_candidate": true,
-      "tokenizer_policy": "cpu_only_first_slice",
-      "requires_fixed_shapes": true,
-      "fixed_shapes_ready": true
-    },
-    "fixed_input_shapes": {
-      "model": {
-        "input_ids": [
-          1,
-          384
-        ],
-        "attention_mask": [
-          1,
-          384
-        ],
-        "decoder_input_ids": [
-          1,
-          64
-        ],
-        "decoder_attention_mask": [
-          1,
-          64
-        ]
-      }
-    },
-    "phase7_candidate": {
-      "candidate_label": "VPCD-A4-384x64-L1",
-      "source_strategy": "local_aimet_compile_candidate",
-      "variant_name": "wint8_aint16_min_max_local_quality_parity",
-      "qdq_reference_model_path": "D:/DS-AI/BKMeeting-Research/python-model-test/build/phase8/quantize-a4-correct/wint8_aint16_min_max_local_quality_parity/model.option1.qdq.onnx",
-      "packaging_path": "D:\\DS-AI\\BKMeeting-Research\\python-model-test\\build\\phase8\\quantize-a4-correct\\wint8_aint16_min_max_local_quality_parity\\model.option1.aimet",
-      "packaging_kind": "aimet_dir",
-      "source_kind": "local_aimet",
-      "transformation_kind": "aimet_service_export",
-      "aimet": {
-        "policy_mode": "local_quality_parity"
-      }
-    },
-    "phase8_candidate": {
-      "candidate_label": "VPCD-A4-384x64-L1",
-      "encoder_sequence": 384,
-      "decoder_sequence": 64,
-      "policy_mode": "local_quality_parity",
-      "control_manifest_path": "D:/DS-AI/BKMeeting-Research/python-model-test/build/model_bundle/vpcd/precompiled_qnn_onnx/bundle_manifest.json"
+    "fixed_input_shapes": {"model": {"input_ids": [1, 384], "attention_mask": [1, 384], "decoder_input_ids": [1, 64], "decoder_attention_mask": [1, 64]}},
+    "quantization": {"engine": "aimet", "weight": "int8", "activation": "int16", "scope": "encoder-matmul", "scheme": "min-max", "per_channel": false},
+    "components": {
+      "model": {"execution_target": "qnn-htp", "format": "onnx-epcontext"},
+      "tokenizer_encode": {"execution_target": "cpu", "format": "onnx"},
+      "tokenizer_decode": {"execution_target": "cpu", "format": "onnx"},
+      "autoregressive_loop": {"execution_target": "cpu", "format": "host-runtime"}
     },
     "aihub": {
-      "run_label": "phase8-a4-384x64-l1",
       "target_runtime": "precompiled_qnn_onnx",
       "device_name": "Samsung Galaxy S23 (Family)",
       "qairt_version": "2.45",
       "target_model_id": "mnjd5v7xn",
-      "io_contract_artifact": "io_contract",
-      "compiled_artifact_key": "model",
-      "external_data_artifact_key": "model_external_data",
-      "special_handling": [
-        "truncate_64bit_io required"
-      ],
-      "components": {
-        "model": {
-          "target_runtime": "precompiled_qnn_onnx"
-        },
-        "tokenizer_encode": {
-          "target_runtime": "cpu_onnx"
-        },
-        "tokenizer_decode": {
-          "target_runtime": "cpu_onnx"
-        }
-      }
+      "truncate_64bit_io": true,
+      "components": {"model": {"target_runtime": "precompiled_qnn_onnx"}, "tokenizer_encode": {"target_runtime": "cpu_onnx"}, "tokenizer_decode": {"target_runtime": "cpu_onnx"}}
     }
   }
 }

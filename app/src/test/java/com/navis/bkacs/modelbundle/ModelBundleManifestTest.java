@@ -7,6 +7,29 @@ import org.junit.Test;
 
 public class ModelBundleManifestTest {
     @Test
+    public void fromJson_parsesArtifactManifestV2AndComponentExecutionTruth() throws Exception {
+        String json = "{"
+                + "\"schema_version\":2,"
+                + "\"artifact_id\":\"vpcd__q-aimet-int8-int16-encoder-matmul__s-src1x384-dec1x64__c-aihub-qnn-htp-model\","
+                + "\"artifact\":{\"model\":\"vpcd\"},"
+                + "\"components\":["
+                + "{\"role\":\"model\",\"file\":\"model.onnx\",\"execution_target\":\"qnn-htp\"},"
+                + "{\"role\":\"tokenizer_encode\",\"file\":\"tokenizer.encode.onnx\",\"execution_target\":\"cpu\"}],"
+                + "\"runtime_metadata\":{\"pad_token_id\":1,\"max_source_length\":384},"
+                + "\"fixtures\":{\"golden_samples\":\"golden_samples.jsonl\"}"
+                + "}";
+
+        ModelBundleManifest manifest = ModelBundleManifest.fromJson(json);
+
+        Assert.assertEquals(2, manifest.bundleVersion);
+        Assert.assertEquals("vpcd", manifest.project);
+        Assert.assertEquals("model.onnx", manifest.requireArtifact("model"));
+        Assert.assertEquals(1, manifest.metadataInt("pad_token_id", -1));
+        Assert.assertEquals(384, manifest.metadataInt("max_source_length", -1));
+        Assert.assertEquals("qnn-htp", manifest.metadataObject("components").getAsJsonObject("model").get("execution_target").getAsString());
+    }
+
+    @Test
     public void fromJson_parsesGenericBundleManifest() throws Exception {
         String json = "{"
                 + "\"bundle_version\":1,"

@@ -7,6 +7,26 @@ import org.junit.Test;
 
 public class PunctuationProviderAssignmentTest {
     @Test
+    public void artifactManifestV2AssignsModelToQnnAndHostOperationsToCpu() {
+        ModelBundleManifest manifest = manifest("{"
+                + "\"schema_version\":2,"
+                + "\"artifact_id\":\"vpcd__q-aimet-int8-int16-encoder-matmul__s-src1x384-dec1x64__c-aihub-qnn-htp-model\","
+                + "\"artifact\":{\"model\":\"vpcd\"},"
+                + "\"components\":["
+                + "{\"role\":\"model\",\"file\":\"model.onnx\",\"execution_target\":\"qnn-htp\"},"
+                + "{\"role\":\"tokenizer_encode\",\"file\":\"tokenizer.encode.onnx\",\"execution_target\":\"cpu\"}]"
+                + "}");
+        PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
+                manifest.modelName,
+                manifest,
+                new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false)
+        );
+
+        Assert.assertEquals(RuntimeProvider.QNN_HTP, assignment.modelProvider);
+        Assert.assertEquals(RuntimeProvider.CPU, assignment.tokenizerProvider);
+    }
+
+    @Test
     public void autoAssignsPrecompiledVpcdModelToQnnAndKeepsTokenizersOnCpu() {
         PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
                 "tourmii/vietnamese-punc-cap-denorm-v1",

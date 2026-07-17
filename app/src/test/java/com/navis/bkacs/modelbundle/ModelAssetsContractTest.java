@@ -84,7 +84,10 @@ public class ModelAssetsContractTest {
             String modelVariant
     ) throws Exception {
         File bundleDir = new File(assetsRoot, namespace);
-        File manifestFile = new File(bundleDir, "bundle_manifest.json");
+        File artifactManifest = new File(bundleDir, "artifact-manifest.json");
+        File manifestFile = artifactManifest.isFile()
+                ? artifactManifest
+                : new File(bundleDir, "bundle_manifest.json");
         Assert.assertTrue("Missing manifest: " + manifestFile, manifestFile.isFile());
 
         ModelBundleManifest manifest = ModelBundleManifest.fromPath(manifestFile.getAbsolutePath());

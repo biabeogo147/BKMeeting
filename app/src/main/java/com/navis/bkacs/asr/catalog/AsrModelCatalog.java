@@ -16,7 +16,7 @@ public final class AsrModelCatalog {
     public static List<ModelOption> all() {
         return Collections.unmodifiableList(Arrays.asList(
                 new ModelOption(
-                        "Zipformer (NPU)",
+                        "Zipformer (CPU)",
                         "zipformer/fp32",
                         new AsrConfig.ModelConfig(
                                 "zipformer/fp32",
@@ -27,12 +27,12 @@ public final class AsrModelCatalog {
                         everyTarget()
                 ),
                 new ModelOption(
-                        "Zipformer (CPU)",
+                        "Zipformer (NPU encoder + CPU decoder/joiner)",
                         "zipformer/precompiled_qnn_onnx",
                         new AsrConfig.ModelConfig(
                                 "zipformer/precompiled_qnn_onnx",
                                 "models/asr/zipformer/precompiled_qnn_onnx",
-                                "bundle_manifest.json",
+                                "artifact-manifest.json",
                                 "models/asr/zipformer/precompiled_qnn_onnx"
                         ),
                         EnumSet.of(RuntimeTargetProfile.ARM64_QNN_PACKAGED)

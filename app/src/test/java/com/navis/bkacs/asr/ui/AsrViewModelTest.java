@@ -10,13 +10,17 @@ import com.navis.bkacs.asr.api.RecognitionEvent;
 import com.navis.bkacs.asr.api.RecognitionSessionConfig;
 import com.navis.bkacs.asr.api.RecognizerState;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
+import com.navis.bkacs.asr.api.TokenTimestamp;
 import com.navis.bkacs.asr.catalog.AsrSampleCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
+import com.navis.bkacs.runtime.RuntimeEnvironmentDetector;
+import com.navis.bkacs.runtime.RuntimeTargetProfile;
 
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.robolectric.RobolectricTestRunner;
@@ -30,6 +34,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @RunWith(RobolectricTestRunner.class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -114,12 +119,12 @@ public class AsrViewModelTest {
             Assert.assertEquals("xin chao", stateAfterRawFinal.rawFinalText);
             Assert.assertTrue(stateAfterRawFinal.isFinalPromotionPending);
 
-            reduce.invoke(viewModel, new RecognitionEvent.FinalResult("Xin chÃ o.", Collections.emptyList()));
+            reduce.invoke(viewModel, new RecognitionEvent.FinalResult("Xin chao.", Collections.emptyList()));
             Shadows.shadowOf(Looper.getMainLooper()).idle();
 
             AsrUiState stateAfterPromotion = viewModel.getUiState().getValue();
             Assert.assertNotNull(stateAfterPromotion);
-            Assert.assertEquals("Xin chÃ o.", stateAfterPromotion.finalText);
+            Assert.assertEquals("Xin chao.", stateAfterPromotion.finalText);
             Assert.assertEquals("xin chao", stateAfterPromotion.rawFinalText);
             Assert.assertFalse(stateAfterPromotion.isFinalPromotionPending);
         }
@@ -182,7 +187,7 @@ public class AsrViewModelTest {
                             && config.postProcess.model != null
                             && "models/punctuation/vpcd/precompiled_qnn_onnx".equals(config.postProcess.model.assetsBundleDir)
                             && config.postProcess.strategy != null
-                            && config.postProcess.strategy.mode == com.navis.bkacs.postprocess.api.PostProcessConfig.StrategyConfig.Mode.TAIL_WINDOW
+                            && config.postProcess.strategy.mode == PostProcessConfig.StrategyConfig.Mode.TAIL_WINDOW
                             && config.postProcess.strategy.tailWindowTokenCount == 12
             ));
 
@@ -251,7 +256,7 @@ public class AsrViewModelTest {
     }
 
     @Test
-    public void runSampleTest_usesSelectedSampleAssetPathAndPublishesSelectedSampleLabel() {
+    public void runSampleTest_usesSelectedSampleAssetPathAndPublishesSelectedSampleLabel() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
 
@@ -261,6 +266,7 @@ public class AsrViewModelTest {
             mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
 
             AsrViewModel viewModel = new AsrViewModel(application);
+            markInitialized(viewModel);
             viewModel.selectSample(1);
             viewModel.runSampleTest();
 
@@ -270,7 +276,338 @@ public class AsrViewModelTest {
             AsrUiState state = viewModel.getUiState().getValue();
             Assert.assertNotNull(state);
             Assert.assertEquals("sample-2", state.selectedSampleId);
-            Assert.assertEquals("S02 - THEO BÀ ĐÂY LÀ MỘT...", state.selectedSampleLabel);
+            Assert.assertEquals("S02 - THEO BA DAY LA MOT...", state.selectedSampleLabel);
+        }
+    }
+
+    @Test
+    public void clearOutputs_clearsTranscriptTokensAndPendingButKeepsSelectionsAndLastError() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            markInitialized(viewModel);
+            viewModel.selectSample(1);
+            viewModel.selectPunctuationModel(1);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            AsrUiState baseState = viewModel.getUiState().getValue();
+            Assert.assertNotNull(baseState);
+
+            pushState(viewModel, new AsrUiState(
+                    RecognizerState.STOPPED,
+                    "xin",
+                    "Xin chao.",
+                    "xin chao",
+                    List.of(token("xin", 0L, 120L)),
+                    "zipformer/fp32",
+                    "VPCD (CPU)",
+                    baseState.selectedSampleId,
+                    baseState.selectedSampleLabel,
+                    false,
+                    false,
+                    false,
+                    readLiveControlsEnabled(baseState),
+                    baseState.runtimeTargetProfile,
+                    baseState.runtimeLaneSummary,
+                    "SAMPLE_DECODE_FAILED: boom",
+                    true
+            ));
+
+            invokeClearOutputs(viewModel);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals(RecognizerState.STOPPED, state.state);
+            Assert.assertEquals("", state.realtimeText);
+            Assert.assertEquals("", state.finalText);
+            Assert.assertEquals("", state.rawFinalText);
+            Assert.assertTrue(state.tokens.isEmpty());
+            Assert.assertFalse(state.isFinalPromotionPending);
+            Assert.assertEquals("SAMPLE_DECODE_FAILED: boom", state.lastError);
+            Assert.assertEquals("zipformer/fp32", state.selectedAsrModelName);
+            Assert.assertEquals("VPCD FP32 (CPU)", state.selectedPunctuationModelName);
+            Assert.assertEquals(baseState.selectedSampleId, state.selectedSampleId);
+            Assert.assertEquals(baseState.selectedSampleLabel, state.selectedSampleLabel);
+        }
+    }
+
+    @Test
+    public void clearOutputs_whileSampleRunning_isIgnored() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            AsrUiState baseState = viewModel.getUiState().getValue();
+            Assert.assertNotNull(baseState);
+
+            pushState(viewModel, new AsrUiState(
+                    RecognizerState.RUNNING,
+                    "xin",
+                    "",
+                    "",
+                    List.of(token("xin", 0L, 120L)),
+                    baseState.selectedAsrModelName,
+                    baseState.selectedPunctuationModelName,
+                    baseState.selectedSampleId,
+                    baseState.selectedSampleLabel,
+                    false,
+                    false,
+                    true,
+                    readLiveControlsEnabled(baseState),
+                    baseState.runtimeTargetProfile,
+                    baseState.runtimeLaneSummary,
+                    null,
+                    false
+            ));
+
+            invokeClearOutputs(viewModel);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals(RecognizerState.RUNNING, state.state);
+            Assert.assertEquals("xin", state.realtimeText);
+            Assert.assertEquals("", state.finalText);
+            Assert.assertEquals("", state.rawFinalText);
+            Assert.assertEquals(1, state.tokens.size());
+            Assert.assertTrue(state.isRunningSampleTest);
+        }
+    }
+
+    @Test
+    public void runSampleTest_clearsTokensAndIgnoresDuplicateRequests() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            markInitialized(viewModel);
+            viewModel.selectSample(1);
+            AsrUiState baseState = viewModel.getUiState().getValue();
+            Assert.assertNotNull(baseState);
+
+            pushState(viewModel, new AsrUiState(
+                    RecognizerState.STOPPED,
+                    "partial",
+                    "Final",
+                    "raw",
+                    List.of(token("stale", 0L, 50L)),
+                    baseState.selectedAsrModelName,
+                    baseState.selectedPunctuationModelName,
+                    "sample-2",
+                    "S02 - THEO BA DAY LA MOT...",
+                    false,
+                    false,
+                    false,
+                    readLiveControlsEnabled(baseState),
+                    baseState.runtimeTargetProfile,
+                    baseState.runtimeLaneSummary,
+                    null,
+                    true
+            ));
+
+            viewModel.runSampleTest();
+            viewModel.runSampleTest();
+
+            Mockito.verify(engine, Mockito.timeout(1000L).times(1)).runSample("speech/sample-2.wav");
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals("", state.realtimeText);
+            Assert.assertEquals("", state.finalText);
+            Assert.assertEquals("", state.rawFinalText);
+            Assert.assertTrue(state.tokens.isEmpty());
+            Assert.assertFalse(state.isFinalPromotionPending);
+            Assert.assertTrue(state.isRunningSampleTest);
+        }
+    }
+
+    @Test
+    public void clearOutputs_advancesGenerationSoLateEventsDoNotRestoreTranscript() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            markInitialized(viewModel);
+            AsrUiState baseState = viewModel.getUiState().getValue();
+            Assert.assertNotNull(baseState);
+            pushState(viewModel, new AsrUiState(
+                    RecognizerState.STOPPED,
+                    "partial",
+                    "Final",
+                    "raw",
+                    List.of(token("stale", 0L, 50L)),
+                    baseState.selectedAsrModelName,
+                    baseState.selectedPunctuationModelName,
+                    baseState.selectedSampleId,
+                    baseState.selectedSampleLabel,
+                    false,
+                    false,
+                    false,
+                    readLiveControlsEnabled(baseState),
+                    baseState.runtimeTargetProfile,
+                    baseState.runtimeLaneSummary,
+                    null,
+                    true
+            ));
+            int staleGeneration = readEventGeneration(viewModel);
+
+            invokeClearOutputs(viewModel);
+            invokeReduceForGeneration(
+                    viewModel,
+                    new RecognitionEvent.PartialResult("stale partial", List.of(token("stale", 0L, 50L))),
+                    staleGeneration
+            );
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals("", state.realtimeText);
+            Assert.assertEquals("", state.finalText);
+            Assert.assertEquals("", state.rawFinalText);
+            Assert.assertTrue(state.tokens.isEmpty());
+        }
+    }
+
+    @Test
+    public void selectPunctuationModel_whileIdle_clearsOutputsAndDropsLateEvents() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class)) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            AsrUiState baseState = viewModel.getUiState().getValue();
+            Assert.assertNotNull(baseState);
+
+            pushState(viewModel, new AsrUiState(
+                    RecognizerState.STOPPED,
+                    "partial",
+                    "Final",
+                    "raw",
+                    List.of(token("stale", 0L, 50L)),
+                    baseState.selectedAsrModelName,
+                    baseState.selectedPunctuationModelName,
+                    baseState.selectedSampleId,
+                    baseState.selectedSampleLabel,
+                    false,
+                    false,
+                    false,
+                    readLiveControlsEnabled(baseState),
+                    baseState.runtimeTargetProfile,
+                    baseState.runtimeLaneSummary,
+                    null,
+                    true
+            ));
+            int staleGeneration = readEventGeneration(viewModel);
+
+            viewModel.selectPunctuationModel(1);
+            invokeReduceForGeneration(
+                    viewModel,
+                    new RecognitionEvent.RawFinalResult("stale raw", List.of(token("stale", 0L, 50L))),
+                    staleGeneration
+            );
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            Mockito.verify(engine, Mockito.timeout(1000L)).updatePostProcessModel(Mockito.argThat(config ->
+                    config != null && "models/punctuation/vpcd/fp32".equals(config.assetsBundleDir)
+            ));
+            Mockito.verify(engine, Mockito.never()).runSample(Mockito.anyString());
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals("", state.realtimeText);
+            Assert.assertEquals("", state.finalText);
+            Assert.assertEquals("", state.rawFinalText);
+            Assert.assertTrue(state.tokens.isEmpty());
+            Assert.assertFalse(state.isRunningSampleTest);
+            Assert.assertFalse(state.isFinalPromotionPending);
+            Assert.assertEquals("VPCD FP32 (CPU)", state.selectedPunctuationModelName);
+        }
+    }
+
+    @Test
+    public void selectAsrModel_onPackagedSurface_clearsOutputsAndDoesNotRunSample() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        SpeechRecognizerEngine engine = Mockito.mock(SpeechRecognizerEngine.class);
+
+        try (MockedStatic<AsrEngineFactory> engineFactory = Mockito.mockStatic(AsrEngineFactory.class);
+             MockedStatic<AsrConfigLoader> configLoader = Mockito.mockStatic(AsrConfigLoader.class);
+             MockedStatic<AsrSampleCatalog> sampleCatalog = Mockito.mockStatic(AsrSampleCatalog.class);
+             MockedConstruction<RuntimeEnvironmentDetector> detectorConstruction = Mockito.mockConstruction(
+                     RuntimeEnvironmentDetector.class,
+                     (mock, context) -> Mockito.when(mock.detect()).thenReturn(RuntimeTargetProfile.ARM64_QNN_PACKAGED)
+             )) {
+            mockViewModelDependencies(application, engine, engineFactory, configLoader, sampleCatalog);
+
+            AsrViewModel viewModel = new AsrViewModel(application);
+            Mockito.clearInvocations(engine);
+
+            AsrUiState baseState = viewModel.getUiState().getValue();
+            Assert.assertNotNull(baseState);
+
+            pushState(viewModel, new AsrUiState(
+                    RecognizerState.STOPPED,
+                    "partial",
+                    "Final",
+                    "raw",
+                    List.of(token("stale", 0L, 50L)),
+                    baseState.selectedAsrModelName,
+                    baseState.selectedPunctuationModelName,
+                    baseState.selectedSampleId,
+                    baseState.selectedSampleLabel,
+                    false,
+                    false,
+                    false,
+                    readLiveControlsEnabled(baseState),
+                    baseState.runtimeTargetProfile,
+                    baseState.runtimeLaneSummary,
+                    null,
+                    true
+            ));
+
+            viewModel.selectAsrModel(0);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            Mockito.verify(engine, Mockito.timeout(1000L)).reconfigure(Mockito.argThat(config ->
+                    config != null
+                            && config.asr != null
+                            && config.asr.model != null
+                            && "models/asr/zipformer/fp32".equals(config.asr.model.assetsBundleDir)
+            ));
+            Mockito.verify(engine, Mockito.never()).runSample(Mockito.anyString());
+
+            AsrUiState state = viewModel.getUiState().getValue();
+            Assert.assertNotNull(state);
+            Assert.assertEquals("", state.realtimeText);
+            Assert.assertEquals("", state.finalText);
+            Assert.assertEquals("", state.rawFinalText);
+            Assert.assertTrue(state.tokens.isEmpty());
+            Assert.assertEquals("zipformer/fp32", state.selectedAsrModelName);
         }
     }
 
@@ -290,16 +627,20 @@ public class AsrViewModelTest {
         sampleCatalog.when(() -> AsrSampleCatalog.load(
                 Mockito.eq(application),
                 Mockito.any(com.navis.bkacs.asr.api.AsrConfig.ModelConfig.class)
-        ))
-                .thenReturn(defaultSamples());
+        )).thenReturn(defaultSamples());
     }
 
     private static List<AsrSampleCatalog.SampleOption> defaultSamples() {
         return List.of(
-                new AsrSampleCatalog.SampleOption("sample-1", "speech/sample-1.mp3", "S01 - CHÀO CÁC BẠN HÔM NAY..."),
-                new AsrSampleCatalog.SampleOption("sample-2", "speech/sample-2.wav", "S02 - THEO BÀ ĐÂY LÀ MỘT...")
+                new AsrSampleCatalog.SampleOption("sample-1", "speech/sample-1.mp3", "S01 - CHAO CAC BAN HOM NAY..."),
+                new AsrSampleCatalog.SampleOption("sample-2", "speech/sample-2.wav", "S02 - THEO BA DAY LA MOT...")
         );
     }
+
+    private static TokenTimestamp token(String token, long startMs, long endMs) {
+        return new TokenTimestamp(token, startMs, endMs);
+    }
+
     private static boolean readLiveControlsEnabled(AsrUiState state) {
         try {
             Field field = AsrUiState.class.getField("liveControlsEnabled");
@@ -307,6 +648,29 @@ public class AsrViewModelTest {
         } catch (Exception exception) {
             throw new AssertionError("AsrUiState should expose liveControlsEnabled", exception);
         }
+    }
+
+    private static int readEventGeneration(AsrViewModel viewModel) {
+        try {
+            Field field = AsrViewModel.class.getDeclaredField("activeEventGeneration");
+            field.setAccessible(true);
+            AtomicInteger generation = (AtomicInteger) field.get(viewModel);
+            return generation.get();
+        } catch (Exception exception) {
+            throw new AssertionError("AsrViewModel should track activeEventGeneration", exception);
+        }
+    }
+
+    private static void invokeClearOutputs(AsrViewModel viewModel) throws Exception {
+        Method clearOutputs = AsrViewModel.class.getDeclaredMethod("clearOutputs");
+        clearOutputs.setAccessible(true);
+        clearOutputs.invoke(viewModel);
+    }
+
+    private static void pushState(AsrViewModel viewModel, AsrUiState state) throws Exception {
+        Method postUiState = AsrViewModel.class.getDeclaredMethod("postUiState", AsrUiState.class);
+        postUiState.setAccessible(true);
+        postUiState.invoke(viewModel, state);
     }
 
     private static RecognitionSessionConfig recognitionSessionConfigWithUiEnabled(boolean enabled) {
@@ -330,5 +694,12 @@ public class AsrViewModelTest {
         Method reduce = AsrViewModel.class.getDeclaredMethod("reduce", RecognitionEvent.class, int.class);
         reduce.setAccessible(true);
         reduce.invoke(viewModel, event, generation);
+    }
+
+    private static void markInitialized(AsrViewModel viewModel) throws Exception {
+        Method reduce = AsrViewModel.class.getDeclaredMethod("reduce", RecognitionEvent.class);
+        reduce.setAccessible(true);
+        reduce.invoke(viewModel, new RecognitionEvent.StateChanged(RecognizerState.INITIALIZED));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
 }
