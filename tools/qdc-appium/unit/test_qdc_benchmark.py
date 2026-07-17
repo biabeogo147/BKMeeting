@@ -163,12 +163,20 @@ def _fake_result(configuration: str, run_index: int) -> dict[str, object]:
     """
     uses_npu = configuration.endswith("aihub-qnn-htp")
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "model": "zipformer",
         "configuration": configuration,
         "run_index": run_index,
         "execution_provider": "qnn-htp" if uses_npu else "onnxruntime-cpu",
+        "requested_provider": "qnn-htp" if uses_npu else "onnxruntime-cpu",
+        "qnn_backend": "libQnnHtp.so" if uses_npu else "",
+        "cpu_fallback_disabled": uses_npu,
+        "htp_execution_observed": uses_npu,
+        "profiling_artifact": "results/profiles/profile.json" if uses_npu else "",
+        "profiling_artifact_checksum": "b" * 64 if uses_npu else "",
         "strict_npu": uses_npu,
+        "quality_passed": True,
+        "quality_contract": "zipformer-transcript-parity-5-of-5",
         "latency_ms": [1.0] * 100,
         "device_fingerprint": "device",
         "artifact_id": "artifact",

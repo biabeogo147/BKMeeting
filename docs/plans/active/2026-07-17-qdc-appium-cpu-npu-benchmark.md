@@ -63,6 +63,10 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 - 2026-07-17: All four Gradle gates and four fake-adb/Appium package tests pass. Canonical documentation integrity passes; the built APK contains zero model entries and 18 QNN/ONNX Runtime package entries.
 - 2026-07-17: Real Zipformer/VPCD ZIPs and emulator/device smoke remain blocked on upstream payloads. Android finite-output smoke is not treated as transcript/top-1 quality evidence; final aggregation will remain invalid until the upstream model-specific quality contract is attached.
 - 2026-07-17: Committed the verified Android/Appium source checkpoint as `ee96d7b`. Python caches were removed from the commit and repository ignore rules now prevent them from entering later QDC package work.
+- 2026-07-17: QDC portal capability was verified without creating a job: Android APK and Appium Python ZIP are separate uploads, saved assets are supported, and the available selected target is Snapdragon 8 Gen 2 HDK8550 on Android 16 with a 120-minute per-device limit. No device time was consumed.
+- 2026-07-17: Pre-device contract review found two blockers in the current harness: `quality_contract` is emitted as `finite-model-output` instead of model-specific parity, and `strict_npu` is inferred from the request rather than backed by validation profiling. These must be fixed under focused tests before rebuilding the APK and packages.
+- 2026-07-17: Upgraded result schema to record model-specific quality details, requested provider, HTP backend, disabled CPU fallback, profiler artifact/checksum, and observed QNN Execution Provider placement. Zipformer validates five retained emitted-token/transcript outputs; VPCD validates 25 teacher-forced top-1 decisions without claiming a full autoregressive result.
+- 2026-07-17: Full CPU and benchmark JVM gates, QNN runtime package verification, APK assembly, and Appium unit tests pass. The APK contains no production modelassets. Generated package checksums are APK `f537cd89...7078`, Zipformer ZIP `36d0aa69...d282`, and VPCD ZIP `95bf4e3b...380f`; all archives pass integrity checks.
 
 ## Completion
 

@@ -83,6 +83,8 @@ public final class BenchmarkActivity extends AppCompatActivity {
                             request.measurementIterations
                     );
                     int pssAfterRun = currentPssKib();
+                    BenchmarkQualityValidator.Evidence qualityEvidence = session.validateQuality();
+                    BenchmarkPlacementEvidence placementEvidence = session.validatePlacement();
                     BenchmarkResult result = new BenchmarkResult(
                             request,
                             session.artifactId(),
@@ -91,7 +93,9 @@ public final class BenchmarkActivity extends AppCompatActivity {
                             session.sessionCreationMs(),
                             pssAfterLoad,
                             pssAfterRun,
-                            session.isRuntimeOutputValid()
+                            session.isRuntimeOutputValid(),
+                            qualityEvidence,
+                            placementEvidence
                     );
                     File output = new File(
                             new File(payloadRoot, "results"),

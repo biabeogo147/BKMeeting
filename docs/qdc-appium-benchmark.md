@@ -52,8 +52,8 @@ Mỗi model có 9 fresh-process launches và 900 measured inferences. Zipformer 
 ## Quality gate
 
 - Zipformer: transcript parity `5/5` giữa ba configurations sau decoder/joiner chung.
-- VPCD: first-five-step top-1 `25/25`, restored-output parity `5/5`, không early end/collapse.
-- NPU: strict QNN HTP, không CPU/GPU fallback.
+- VPCD: teacher-forced first-five top-1 `25/25`. APK không tuyên bố full restored-output parity vì timing chỉ bao phủ một model invocation, không chạy autoregressive loop.
+- NPU: `libQnnHtp.so`, CPU fallback bị tắt và ONNX Runtime profile phải ghi nhận QNN Execution Provider.
 - Mỗi configuration: đủ 3 repetitions × 100 observations, cùng device và đúng checksum.
 
 Comparison chỉ valid khi tất cả điều kiện đạt. System profiling của QDC là context bổ sung, không thay in-app latency.

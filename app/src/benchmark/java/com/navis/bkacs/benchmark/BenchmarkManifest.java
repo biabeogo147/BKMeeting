@@ -60,6 +60,21 @@ public final class BenchmarkManifest {
         }
     }
 
+    /** Resolve one declared component role below the verified payload root. */
+    public File componentFile(File payloadRoot, String role) throws IOException {
+        File root = payloadRoot.getCanonicalFile();
+        for (Component component : components) {
+            if (role.equals(component.role)) {
+                File file = new File(root, component.file).getCanonicalFile();
+                if (!file.toPath().startsWith(root.toPath()) || !file.isFile()) {
+                    throw new IllegalArgumentException("Component is missing or escapes payload: " + role);
+                }
+                return file;
+            }
+        }
+        throw new IllegalArgumentException("Benchmark component role is unavailable: " + role);
+    }
+
     private static void verifyFile(
             File payloadRoot,
             String relativePath,

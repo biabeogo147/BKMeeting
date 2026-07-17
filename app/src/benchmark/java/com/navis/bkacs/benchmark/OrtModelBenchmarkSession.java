@@ -21,6 +21,8 @@ import com.navis.bkacs.runtime.RuntimeProvider;
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +33,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
     private final OrtSession session;
     private final File payloadRoot;
     private final BenchmarkManifest manifest;
+    private final BenchmarkRequest request;
     private final String payloadManifestChecksum;
     private final double sessionCreationMs;
     private final List<OnnxTensor> preparedTensors = new ArrayList<>();
@@ -45,6 +48,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
             BenchmarkRequest request
     ) throws Exception {
         this.payloadRoot = payloadRoot.getCanonicalFile();
+        this.request = request;
         File manifestFile = resolveInsidePayload(request.fixtureManifest);
         this.payloadManifestChecksum = PayloadDigest.sha256(manifestFile);
         this.manifest = BenchmarkManifest.fromFile(manifestFile);
@@ -85,6 +89,16 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
         closePreparedTensors();
         BenchmarkManifest.Fixture fixture = manifest.fixtures.get(fixtureCursor % manifest.fixtures.size());
         fixtureCursor += 1;
+        preparedInputs.putAll(createInputs(session, fixture, preparedTensors));
+    }
+
+    /** Create typed ONNX inputs for one manifest fixture and target session. */
+    private Map<String, OnnxTensor> createInputs(
+            OrtSession targetSession,
+            BenchmarkManifest.Fixture fixture,
+            List<OnnxTensor> tensors
+    ) throws Exception {
+        Map<String, OnnxTensor> inputs = new LinkedHashMap<>();
         for (Map.Entry<String, BenchmarkManifest.Tensor> entry : fixture.inputs.entrySet()) {
             String name = entry.getKey();
             BenchmarkManifest.Tensor tensor = entry.getValue();
@@ -92,7 +106,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
                     payloadRoot,
                     new RawTensorFixtureReader.TensorRecord(tensor.file, tensor.dtype, tensor.shape)
             );
-            NodeInfo nodeInfo = session.getInputInfo().get(name);
+            NodeInfo nodeInfo = targetSession.getInputInfo().get(name);
             if (nodeInfo == null || !(nodeInfo.getInfo() instanceof TensorInfo)) {
                 throw new IllegalArgumentException("Fixture input is not present in model I/O: " + name);
             }
@@ -104,9 +118,10 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
                     data.shape,
                     expectedType
             );
-            preparedInputs.put(name, input);
-            preparedTensors.add(input);
+            inputs.put(name, input);
+            tensors.add(input);
         }
+        return inputs;
     }
 
     @Override
@@ -134,6 +149,94 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
 
     public boolean isRuntimeOutputValid() {
         return runtimeOutputValid;
+    }
+
+    /** Run all five semantic fixtures outside the measured timing window. */
+    public BenchmarkQualityValidator.Evidence validateQuality() throws Exception {
+        fixtureCursor = 0;
+        try (BenchmarkQualityValidator validator = new BenchmarkQualityValidator(
+                environment,
+                payloadRoot,
+                manifest
+        )) {
+            for (BenchmarkManifest.Fixture fixture : manifest.fixtures) {
+                prepare();
+                run();
+                validator.observe(fixture, pendingResult);
+                finish();
+            }
+            return validator.evidence();
+        }
+    }
+
+    /** Run one strict profiled NPU invocation outside the measured session. */
+    public BenchmarkPlacementEvidence validatePlacement() throws Exception {
+        if (!"qnn-htp".equals(request.provider)) {
+            return BenchmarkPlacementEvidence.cpu();
+        }
+        File profileDirectory = new File(payloadRoot, "results/profiles").getCanonicalFile();
+        if (!profileDirectory.isDirectory() && !profileDirectory.mkdirs()) {
+            throw new IllegalStateException("Could not create benchmark profile directory");
+        }
+        String prefix = new File(
+                profileDirectory,
+                "ort-qnn-" + request.configuration + "-" + request.runIndex
+        ).getAbsolutePath();
+        RuntimeConfig defaults = new RuntimeConfig();
+        RuntimeConfig profiledRuntime = new RuntimeConfig(
+                ExecutionMode.QNN_HTP_STRICT,
+                defaults.qnnBackendType,
+                defaults.htpPerformanceMode,
+                true
+        );
+        String profilePath;
+        try (OrtSession.SessionOptions options = new OrtSessionOptionsFactory().createRaw(
+                     RuntimeProvider.QNN_HTP,
+                     true,
+                     profiledRuntime,
+                     new AsrConfig.InferenceConfig()
+             )) {
+            options.enableProfiling(prefix);
+            File modelPath = resolveInsidePayload(request.artifactDirectory + "/model.onnx");
+            try (OrtSession profiledSession = environment.createSession(
+                         modelPath.getAbsolutePath(),
+                         options
+                 )) {
+                List<OnnxTensor> tensors = new ArrayList<>();
+                try {
+                    Map<String, OnnxTensor> inputs = createInputs(
+                            profiledSession,
+                            manifest.fixtures.get(0),
+                            tensors
+                    );
+                    try (OrtSession.Result result = profiledSession.run(inputs)) {
+                        for (Map.Entry<String, OnnxValue> output : result) {
+                            if (!isFiniteTensor(output.getValue())) {
+                                throw new IllegalStateException("Profiled QNN output is not finite");
+                            }
+                        }
+                    }
+                } finally {
+                    for (OnnxTensor tensor : tensors) {
+                        tensor.close();
+                    }
+                }
+                profilePath = profiledSession.endProfiling();
+            }
+        }
+        File profile = new File(profilePath).getCanonicalFile();
+        if (!profile.toPath().startsWith(payloadRoot.toPath()) || !profile.isFile()) {
+            throw new IllegalStateException("ONNX Runtime profile is unavailable inside payload results");
+        }
+        String profileJson = new String(Files.readAllBytes(profile.toPath()), StandardCharsets.UTF_8);
+        return new BenchmarkPlacementEvidence(
+                request.provider,
+                "libQnnHtp.so",
+                true,
+                BenchmarkPlacementEvidence.observesHtpExecution(profileJson),
+                payloadRoot.toPath().relativize(profile.toPath()).toString().replace('\\', '/'),
+                PayloadDigest.sha256(profile)
+        );
     }
 
     public String artifactId() {
