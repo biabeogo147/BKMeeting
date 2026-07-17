@@ -42,7 +42,7 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 - [x] Add failing tests and implement Appium scheduling, device orchestration, validation, and ZIP64 packaging.
 - [ ] Build and locally verify the APK and both model-specific packages.
 - [x] Update canonical Android/QNN documentation.
-- [ ] Run all local gates and commit the source checkpoint.
+- [x] Run all local gates and commit the source checkpoint.
 - [ ] Run Interactive Session smoke and both QDC Automated Jobs when access is provided.
 - [ ] Archive this plan only after device evidence is canonicalized.
 
@@ -62,6 +62,7 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 - 2026-07-17: Added payload/file checksum verification before ONNX Runtime session creation, separated session creation timing from checksum work, locked configuration-to-representation/provider/directory mapping, and added same-device/same-payload Appium result validation.
 - 2026-07-17: All four Gradle gates and four fake-adb/Appium package tests pass. Canonical documentation integrity passes; the built APK contains zero model entries and 18 QNN/ONNX Runtime package entries.
 - 2026-07-17: Real Zipformer/VPCD ZIPs and emulator/device smoke remain blocked on upstream payloads. Android finite-output smoke is not treated as transcript/top-1 quality evidence; final aggregation will remain invalid until the upstream model-specific quality contract is attached.
+- 2026-07-17: Committed the verified Android/Appium source checkpoint as `ee96d7b`. Python caches were removed from the commit and repository ignore rules now prevent them from entering later QDC package work.
 
 ## Completion
 
