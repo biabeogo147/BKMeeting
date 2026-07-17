@@ -41,9 +41,9 @@ Use behavior-based identifiers in the runtime contract with no legacy aliases. R
 ## Tasks
 
 - [x] Add contract tests, perform the runtime rename, and verify unchanged behavior.
-- [ ] Build the canonical developer documentation and role-based learning path.
-- [ ] Consolidate durable historical findings into five evidence records.
-- [ ] Migrate plan lifecycle and documentation integrity tooling; remove obsolete documentation topology.
+- [x] Build the canonical developer documentation and role-based learning path.
+- [x] Consolidate durable historical findings into five evidence records.
+- [x] Migrate plan lifecycle and documentation integrity tooling; remove obsolete documentation topology.
 - [ ] Update the counterpart repository's canonical BKMeeting links.
 - [ ] Run all repository gates, verify the report tree is unchanged, and close this plan.
 
@@ -64,6 +64,8 @@ Check a task only after its output and verification pass. Record evidence immedi
 
 - 2026-07-17: Read-only discovery completed. Selected the modular documentation rebuild after comparing incremental cleanup and generated API documentation. Captured the immutable report tree as `c0cce400a5d4321e447c694ac68012cf07c6b160` and created this plan before any other tracked change.
 - 2026-07-17: Added configuration contract tests first and observed the expected compile failure for the missing behavioral fields. Implemented the breaking rename across configuration, loader, decoder, inference, orchestration, tests, base assets, and benchmark labels; removed the unused buffering/allocation toggle. Both CPU and benchmark unit-test suites pass with unchanged execution semantics.
+- 2026-07-17: Rebuilt the canonical documentation as a role-based learning path covering onboarding, system context, source call chains, runtime configuration, testing, Qualcomm NPU operations, and the QDC benchmark contract. Documentation integrity scans 23 maintained Markdown files with zero link or heading-anchor findings.
+- 2026-07-17: Consolidated durable latency, output-contract, artifact, VPCD, and QNN findings into five checksum/behavior-based evidence records. Replaced the archive topology with the active/completed lifecycle and removed the superseded architecture, Qualcomm, experiment-history, and archived-plan trees after coverage review.
 
 ## Completion
 

@@ -56,15 +56,12 @@ function Get-CanonicalMarkdownFiles {
 
     $roots = @(
         "README.md",
-        "docs/README.md",
-        "docs/plans/README.md"
+        "AGENTS.md",
+        "modelassets/README.md"
     )
 
     $directories = @(
-        "docs/architecture",
-        "docs/qnn",
-        "docs/improvement-process",
-        "docs/plans/active"
+        "docs"
     )
 
     $files = New-Object System.Collections.Generic.List[string]
@@ -82,8 +79,12 @@ function Get-CanonicalMarkdownFiles {
             continue
         }
 
+        $excludedReportRoot = Resolve-NormalizedPath -Path (Join-Path $RootPath "docs/report")
         Get-ChildItem -Path $candidate -Filter *.md -Recurse | ForEach-Object {
-            $files.Add((Resolve-NormalizedPath -Path $_.FullName))
+            $resolvedFile = Resolve-NormalizedPath -Path $_.FullName
+            if (-not (Test-IsWithinRoot -CandidatePath $resolvedFile -RootPath $excludedReportRoot)) {
+                $files.Add($resolvedFile)
+            }
         }
     }
 
@@ -125,6 +126,51 @@ function Normalize-MarkdownTarget {
     return $trimmed.Trim()
 }
 
+function Get-MarkdownAnchor {
+    param(
+        [string]$Target
+    )
+
+    $trimmed = $Target.Trim()
+    if ($trimmed.StartsWith("<") -and $trimmed.EndsWith(">")) {
+        $trimmed = $trimmed.Substring(1, $trimmed.Length - 2)
+    }
+
+    $hashIndex = $trimmed.IndexOf("#")
+    if ($hashIndex -lt 0 -or $hashIndex -eq ($trimmed.Length - 1)) {
+        return ""
+    }
+    return [System.Uri]::UnescapeDataString($trimmed.Substring($hashIndex + 1)).Trim().ToLowerInvariant()
+}
+
+function ConvertTo-MarkdownHeadingAnchor {
+    param(
+        [string]$Heading
+    )
+
+    $withoutFormatting = $Heading -replace '[`*_~]', ''
+    $withoutLinks = $withoutFormatting -replace '\[([^\]]+)\]\([^)]+\)', '$1'
+    $lettersNumbersSpacesAndHyphens = $withoutLinks -replace '[^\p{L}\p{Nd}\s-]', ''
+    return (($lettersNumbersSpacesAndHyphens.Trim().ToLowerInvariant() -replace '\s+', '-') -replace '-+', '-')
+}
+
+function Get-MarkdownHeadingAnchors {
+    param(
+        [string]$Path
+    )
+
+    $anchors = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($line in Get-Content -Path $Path) {
+        if ($line -match '^#{1,6}\s+(.+?)\s*$') {
+            $anchor = ConvertTo-MarkdownHeadingAnchor -Heading $Matches[1]
+            if (-not [string]::IsNullOrWhiteSpace($anchor)) {
+                [void]$anchors.Add($anchor)
+            }
+        }
+    }
+    return $anchors
+}
+
 $repoRootPath = Resolve-NormalizedPath -Path $RepoRoot
 $canonicalFiles = Get-CanonicalMarkdownFiles -RootPath $repoRootPath
 $failures = New-Object System.Collections.Generic.List[object]
@@ -147,14 +193,7 @@ foreach ($file in $canonicalFiles) {
     foreach ($match in [System.Text.RegularExpressions.Regex]::Matches($content, $markdownLinkPattern)) {
         $rawTarget = $match.Groups[1].Value
         $target = Normalize-MarkdownTarget -Target $rawTarget
-
-        if ([string]::IsNullOrWhiteSpace($target)) {
-            continue
-        }
-
-        if ($target.StartsWith("#")) {
-            continue
-        }
+        $anchor = Get-MarkdownAnchor -Target $rawTarget
 
         if ($target -match '^(?i)(https?|mailto):') {
             continue
@@ -165,7 +204,11 @@ foreach ($file in $canonicalFiles) {
             continue
         }
 
-        $candidatePath = Resolve-NormalizedPath -Path (Join-Path (Split-Path $file -Parent) $target)
+        $candidatePath = if ([string]::IsNullOrWhiteSpace($target)) {
+            $file
+        } else {
+            Resolve-NormalizedPath -Path (Join-Path (Split-Path $file -Parent) $target)
+        }
 
         if (-not (Test-IsWithinRoot -CandidatePath $candidatePath -RootPath $repoRootPath)) {
             Add-Finding -List $warnings -Severity "WARNING" -File $relativeFile -Line 0 -Message "External reference '$target' points outside BKMeeting; keep it stable but it is not a failing gate."
@@ -174,6 +217,14 @@ foreach ($file in $canonicalFiles) {
 
         if (-not (Test-Path $candidatePath)) {
             Add-Finding -List $failures -Severity "FAIL" -File $relativeFile -Line 0 -Message "Missing local markdown target '$target'."
+            continue
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($anchor) -and [System.IO.Path]::GetExtension($candidatePath) -eq ".md") {
+            $headingAnchors = Get-MarkdownHeadingAnchors -Path $candidatePath
+            if (-not $headingAnchors.Contains($anchor)) {
+                Add-Finding -List $failures -Severity "FAIL" -File $relativeFile -Line 0 -Message "Missing markdown heading anchor '#$anchor' in '$target'."
+            }
         }
     }
 }

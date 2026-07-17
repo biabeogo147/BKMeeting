@@ -11,22 +11,23 @@ function New-TempRepoFixture {
 
     foreach ($path in @(
         "docs",
-        "docs/architecture",
-        "docs/qnn",
-        "docs/improvement-process",
+        "docs/evidence",
         "docs/plans",
-        "docs/plans/active"
+        "docs/plans/active",
+        "docs/plans/completed"
     )) {
         New-Item -ItemType Directory -Force -Path (Join-Path $root $path) | Out-Null
     }
 
     Set-Content -Path (Join-Path $root "README.md") -Value "# Fixture`n" -Encoding UTF8
     Set-Content -Path (Join-Path $root "docs/README.md") -Value "# Docs`n" -Encoding UTF8
-    Set-Content -Path (Join-Path $root "docs/architecture/overview.md") -Value "# Overview`n" -Encoding UTF8
-    Set-Content -Path (Join-Path $root "docs/qnn/playbook.md") -Value "# Playbook`n" -Encoding UTF8
-    Set-Content -Path (Join-Path $root "docs/improvement-process/README.md") -Value "# Improvement`n" -Encoding UTF8
+    Set-Content -Path (Join-Path $root "docs/architecture.md") -Value "# Architecture`n`n## Runtime truth`n" -Encoding UTF8
+    Set-Content -Path (Join-Path $root "docs/qualcomm-npu-operations.md") -Value "# Qualcomm NPU Operations`n" -Encoding UTF8
+    Set-Content -Path (Join-Path $root "docs/evidence/README.md") -Value "# Evidence`n" -Encoding UTF8
     Set-Content -Path (Join-Path $root "docs/plans/README.md") -Value "# Plans`n" -Encoding UTF8
+    Set-Content -Path (Join-Path $root "docs/plans/TEMPLATE.md") -Value "# Template`n" -Encoding UTF8
     Set-Content -Path (Join-Path $root "docs/plans/active/example.md") -Value "# Active`n" -Encoding UTF8
+    Set-Content -Path (Join-Path $root "docs/plans/completed/README.md") -Value "# Completed`n" -Encoding UTF8
 
     return $root
 }
@@ -56,11 +57,11 @@ function Assert-True {
 }
 
 $validRoot = New-TempRepoFixture -Name "valid"
-Set-Content -Path (Join-Path $validRoot "docs/qnn/playbook.md") -Value @"
-# Playbook
+Set-Content -Path (Join-Path $validRoot "docs/qualcomm-npu-operations.md") -Value @"
+# Operations
 
-- internal: [overview](../architecture/overview.md)
-- sibling: [python-model-test](../../../python-model-test/docs/README.md)
+- internal: [runtime truth](architecture.md#runtime-truth)
+- sibling: quantized-viet-asr-model
 "@ -Encoding UTF8
 $validResult = Invoke-IntegrityScript -RepoRoot $validRoot
 Assert-True ($validResult.ExitCode -eq 0) "Expected valid fixture to pass, got exit code $($validResult.ExitCode). Output: $($validResult.Output)"
@@ -85,5 +86,15 @@ Set-Content -Path (Join-Path $missingRoot "docs/README.md") -Value @"
 $missingResult = Invoke-IntegrityScript -RepoRoot $missingRoot
 Assert-True ($missingResult.ExitCode -ne 0) "Expected missing-link fixture to fail."
 Assert-True ($missingResult.Output -match "Missing local markdown target") "Expected missing-link failure output to mention the missing target."
+
+$anchorRoot = New-TempRepoFixture -Name "anchor"
+Set-Content -Path (Join-Path $anchorRoot "docs/README.md") -Value @"
+# Docs
+
+- bad anchor: [missing section](architecture.md#missing-section)
+"@ -Encoding UTF8
+$anchorResult = Invoke-IntegrityScript -RepoRoot $anchorRoot
+Assert-True ($anchorResult.ExitCode -ne 0) "Expected missing-anchor fixture to fail."
+Assert-True ($anchorResult.Output -match "Missing markdown heading anchor") "Expected missing-anchor output to identify the invalid anchor."
 
 Write-Host "PASS check-docs-integrity.test.ps1"

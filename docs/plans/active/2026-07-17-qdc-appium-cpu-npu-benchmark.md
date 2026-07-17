@@ -29,10 +29,10 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 
 ## Canonical Docs To Update
 
-- `docs/qnn/playbook.md`: local build, physical smoke, and Automated Job procedure.
-- `docs/architecture/testing.md`: define model-level benchmark boundaries and validity rules.
+- `docs/qualcomm-npu-operations.md`: local build, physical smoke, and Automated Job procedure.
+- `docs/testing.md`: define model-level benchmark boundaries and validity rules.
 - `docs/README.md`: link the Appium benchmark workflow.
-- A focused QDC Appium document may be added because no current canonical document owns test-package structure and result contracts; it must be indexed in `docs/README.md`.
+- `docs/qdc-appium-benchmark.md`: own test-package structure and result contracts; it is indexed in `docs/README.md`.
 
 ## Tasks
 
