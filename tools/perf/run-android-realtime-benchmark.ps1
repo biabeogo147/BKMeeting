@@ -3,7 +3,7 @@ param(
     [string]$Serial = "emulator-5554",
     [int]$RunCount = 3,
     [string]$OutputRoot = "artifacts/perf",
-    [string]$SessionLabel = "phase0-baseline",
+    [string]$SessionLabel = "realtime-cpu-baseline",
     [switch]$SkipBuild,
     [switch]$SkipInstall,
     [int]$LaunchTimeoutSeconds = 45,
@@ -24,7 +24,7 @@ $packageName = "com.navis.bkacs"
 $activityName = "com.navis.bkacs/.MainActivity"
 $safeSessionLabel = ($SessionLabel -replace "[^A-Za-z0-9_-]", "-").Trim("-")
 if ([string]::IsNullOrWhiteSpace($safeSessionLabel)) {
-    $safeSessionLabel = "phase0-baseline"
+    $safeSessionLabel = "realtime-cpu-baseline"
 }
 $sessionDirName = "{0}-{1}-{2}" -f (Get-Date -Format "yyyyMMdd"), $safeSessionLabel, (Get-Date -Format "HHmmss")
 $sessionDir = Join-Path -Path $repoRoot -ChildPath (Join-Path $OutputRoot $sessionDirName)

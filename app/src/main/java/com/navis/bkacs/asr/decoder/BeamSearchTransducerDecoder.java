@@ -36,7 +36,7 @@ public class BeamSearchTransducerDecoder {
     private final int beamSize;
     private final int fixedEncoderFrames;
     private final AiHubIoContract encoderIoContract;
-    private final boolean enablePhase1ValidOutputLength;
+    private final boolean useEncoderOutputLength;
     private final List<DecodeCheckpoint> checkpoints = new ArrayList<>();
     private final Map<String, float[][]> decoderOutputCache = new HashMap<>();
     
@@ -61,7 +61,7 @@ public class BeamSearchTransducerDecoder {
             int beamSize,
             int fixedEncoderFrames,
             AiHubIoContract encoderIoContract,
-            boolean enablePhase1ValidOutputLength) throws OrtException {
+            boolean useEncoderOutputLength) throws OrtException {
         this.environment = environment;
         this.encoderSession = encoderSession;
         this.decoderSession = decoderSession;
@@ -70,7 +70,7 @@ public class BeamSearchTransducerDecoder {
         this.beamSize = beamSize > 0 ? beamSize : BEAM_SIZE_DEFAULT;
         this.fixedEncoderFrames = fixedEncoderFrames;
         this.encoderIoContract = encoderIoContract == null ? AiHubIoContract.none() : encoderIoContract;
-        this.enablePhase1ValidOutputLength = enablePhase1ValidOutputLength;
+        this.useEncoderOutputLength = useEncoderOutputLength;
         reset();
     }
     
@@ -109,7 +109,7 @@ public class BeamSearchTransducerDecoder {
 
         this.encoderOutput = normalizedOutput.frames;
         this.encoderOutputLen = resolveActiveEncoderOutputLen(
-                enablePhase1ValidOutputLength,
+                useEncoderOutputLength,
                 normalizedOutput.outputLen,
                 normalizedOutput.frames.length,
                 encoderOutLensTensor == null ? null : encoderOutLensTensor.getValue(),
@@ -204,13 +204,13 @@ public class BeamSearchTransducerDecoder {
     }
 
     static int resolveActiveEncoderOutputLen(
-            boolean enablePhase1ValidOutputLength,
+            boolean useEncoderOutputLength,
             int fallbackLen,
             int availableFrames,
             Object rawLengthValue,
             long[] rawLengthShape
     ) {
-        if (!enablePhase1ValidOutputLength) {
+        if (!useEncoderOutputLength) {
             if (availableFrames <= 0) {
                 return Math.max(0, fallbackLen);
             }

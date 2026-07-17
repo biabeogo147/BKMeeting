@@ -65,12 +65,11 @@ public class AsrConfigLoaderTest {
         );
 
         Assert.assertEquals(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, config.asr.runtime.executionMode);
-        Assert.assertTrue(config.asr.inference.enablePhase1);
-        Assert.assertTrue(config.asr.inference.enablePhase2);
-        Assert.assertTrue(config.asr.inference.enablePhase3);
-        Assert.assertTrue(config.asr.inference.enablePhase4);
-        Assert.assertTrue(readEnablePhase5(config.asr.inference));
-        Assert.assertTrue(readEnablePhase6(config.asr.inference));
+        Assert.assertFalse(config.asr.inference.useEncoderOutputLength);
+        Assert.assertTrue(config.asr.inference.enableIncrementalPartialDecode);
+        Assert.assertTrue(config.asr.inference.enablePartialDecodePolicy);
+        Assert.assertFalse(config.asr.inference.enablePartialDecodeCoalescing);
+        Assert.assertTrue(config.asr.inference.enableAsynchronousFinalPunctuation);
         Assert.assertEquals(1, config.asr.inference.partialBeamSize);
         Assert.assertEquals(5, config.asr.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.BEAM, config.asr.inference.partialDecodeMode);
@@ -88,15 +87,14 @@ public class AsrConfigLoaderTest {
     }
 
     @Test
-    public void loadFromAssets_parsesInferenceEnablePhase1Toggle() throws Exception {
+    public void loadFromAssets_parsesBehavioralInferenceToggles() throws Exception {
         String json = "{"
                 + "\"inference\":{"
-                + "\"enablePhase1\":false,"
-                + "\"enablePhase2\":false,"
-                + "\"enablePhase3\":false,"
-                + "\"enablePhase4\":false,"
-                + "\"enablePhase5\":true,"
-                + "\"enablePhase6\":false,"
+                + "\"useEncoderOutputLength\":true,"
+                + "\"enableIncrementalPartialDecode\":false,"
+                + "\"enablePartialDecodePolicy\":false,"
+                + "\"enablePartialDecodeCoalescing\":true,"
+                + "\"enableAsynchronousFinalPunctuation\":false,"
                 + "\"partialBeamSize\":2,"
                 + "\"finalBeamSize\":6,"
                 + "\"partialDecodeMode\":\"GREEDY\""
@@ -115,23 +113,21 @@ public class AsrConfigLoaderTest {
                 new RecognitionSessionConfig()
         );
 
-        Assert.assertFalse(config.asr.inference.enablePhase1);
-        Assert.assertFalse(config.asr.inference.enablePhase2);
-        Assert.assertFalse(config.asr.inference.enablePhase3);
-        Assert.assertFalse(config.asr.inference.enablePhase4);
-        Assert.assertTrue(readEnablePhase5(config.asr.inference));
-        Assert.assertFalse(readEnablePhase6(config.asr.inference));
+        Assert.assertTrue(config.asr.inference.useEncoderOutputLength);
+        Assert.assertFalse(config.asr.inference.enableIncrementalPartialDecode);
+        Assert.assertFalse(config.asr.inference.enablePartialDecodePolicy);
+        Assert.assertTrue(config.asr.inference.enablePartialDecodeCoalescing);
+        Assert.assertFalse(config.asr.inference.enableAsynchronousFinalPunctuation);
         Assert.assertEquals(2, config.asr.inference.partialBeamSize);
         Assert.assertEquals(6, config.asr.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY, config.asr.inference.partialDecodeMode);
     }
 
     @Test
-    public void loadFromAssets_parsesInferenceEnablePhase5Toggle() throws Exception {
+    public void loadFromAssets_usesFallbackForMissingBehavioralToggles() throws Exception {
         String json = "{"
                 + "\"inference\":{"
-                + "\"enablePhase5\":false,"
-                + "\"enablePhase6\":false"
+                + "\"enableTokenTimestamps\":false"
                 + "}"
                 + "}";
         Context context = Mockito.mock(Context.class);
@@ -147,8 +143,11 @@ public class AsrConfigLoaderTest {
                 new RecognitionSessionConfig()
         );
 
-        Assert.assertFalse(readEnablePhase5(config.asr.inference));
-        Assert.assertFalse(readEnablePhase6(config.asr.inference));
+        Assert.assertFalse(config.asr.inference.useEncoderOutputLength);
+        Assert.assertTrue(config.asr.inference.enableIncrementalPartialDecode);
+        Assert.assertTrue(config.asr.inference.enablePartialDecodePolicy);
+        Assert.assertFalse(config.asr.inference.enablePartialDecodeCoalescing);
+        Assert.assertTrue(config.asr.inference.enableAsynchronousFinalPunctuation);
     }
 
     @Test
@@ -172,24 +171,6 @@ public class AsrConfigLoaderTest {
         );
 
         Assert.assertFalse(readLiveControlsEnabled(config));
-    }
-
-    private static boolean readEnablePhase5(AsrConfig.InferenceConfig inferenceConfig) {
-        try {
-            Field field = AsrConfig.InferenceConfig.class.getField("enablePhase5");
-            return field.getBoolean(inferenceConfig);
-        } catch (Exception exception) {
-            throw new AssertionError("enablePhase5 field should exist on InferenceConfig", exception);
-        }
-    }
-
-    private static boolean readEnablePhase6(AsrConfig.InferenceConfig inferenceConfig) {
-        try {
-            Field field = AsrConfig.InferenceConfig.class.getField("enablePhase6");
-            return field.getBoolean(inferenceConfig);
-        } catch (Exception exception) {
-            throw new AssertionError("enablePhase6 field should exist on InferenceConfig", exception);
-        }
     }
 
     private static boolean readLiveControlsEnabled(RecognitionSessionConfig config) {

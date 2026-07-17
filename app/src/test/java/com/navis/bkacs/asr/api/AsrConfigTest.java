@@ -6,8 +6,6 @@ import org.junit.Test;
 import com.navis.bkacs.runtime.ExecutionMode;
 import com.navis.bkacs.runtime.RuntimeConfig;
 
-import java.lang.reflect.Field;
-
 public class AsrConfigTest {
     @Test
     public void defaults_areExpected() {
@@ -20,12 +18,11 @@ public class AsrConfigTest {
         Assert.assertEquals(300, config.vad.silenceDurationMs);
         Assert.assertEquals(50, config.vad.speechDurationMs);
         Assert.assertTrue(config.inference.enableTokenTimestamps);
-        Assert.assertTrue(config.inference.enablePhase1);
-        Assert.assertTrue(config.inference.enablePhase2);
-        Assert.assertTrue(config.inference.enablePhase3);
-        Assert.assertTrue(config.inference.enablePhase4);
-        Assert.assertTrue(readEnablePhase5(config.inference));
-        Assert.assertTrue(readEnablePhase6(config.inference));
+        Assert.assertFalse(config.inference.useEncoderOutputLength);
+        Assert.assertTrue(config.inference.enableIncrementalPartialDecode);
+        Assert.assertTrue(config.inference.enablePartialDecodePolicy);
+        Assert.assertFalse(config.inference.enablePartialDecodeCoalescing);
+        Assert.assertTrue(config.inference.enableAsynchronousFinalPunctuation);
         Assert.assertEquals(1, config.inference.partialBeamSize);
         Assert.assertEquals(5, config.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.BEAM, config.inference.partialDecodeMode);
@@ -60,7 +57,6 @@ public class AsrConfigTest {
                         false,
                         false,
                         false,
-                        false,
                         2,
                         6,
                         AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY
@@ -78,12 +74,11 @@ public class AsrConfigTest {
         Assert.assertFalse(config.pipeline.enableVad);
         Assert.assertEquals(500, config.vad.silenceDurationMs);
         Assert.assertFalse(config.inference.enableTokenTimestamps);
-        Assert.assertFalse(config.inference.enablePhase1);
-        Assert.assertFalse(config.inference.enablePhase2);
-        Assert.assertFalse(config.inference.enablePhase3);
-        Assert.assertFalse(config.inference.enablePhase4);
-        Assert.assertFalse(readEnablePhase5(config.inference));
-        Assert.assertFalse(readEnablePhase6(config.inference));
+        Assert.assertFalse(config.inference.useEncoderOutputLength);
+        Assert.assertFalse(config.inference.enableIncrementalPartialDecode);
+        Assert.assertFalse(config.inference.enablePartialDecodePolicy);
+        Assert.assertFalse(config.inference.enablePartialDecodeCoalescing);
+        Assert.assertFalse(config.inference.enableAsynchronousFinalPunctuation);
         Assert.assertEquals(2, config.inference.partialBeamSize);
         Assert.assertEquals(6, config.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY, config.inference.partialDecodeMode);
@@ -127,21 +122,4 @@ public class AsrConfigTest {
         }
     }
 
-    private static boolean readEnablePhase5(AsrConfig.InferenceConfig inferenceConfig) {
-        try {
-            Field field = AsrConfig.InferenceConfig.class.getField("enablePhase5");
-            return field.getBoolean(inferenceConfig);
-        } catch (Exception exception) {
-            throw new AssertionError("enablePhase5 field should exist on InferenceConfig", exception);
-        }
-    }
-
-    private static boolean readEnablePhase6(AsrConfig.InferenceConfig inferenceConfig) {
-        try {
-            Field field = AsrConfig.InferenceConfig.class.getField("enablePhase6");
-            return field.getBoolean(inferenceConfig);
-        } catch (Exception exception) {
-            throw new AssertionError("enablePhase6 field should exist on InferenceConfig", exception);
-        }
-    }
 }

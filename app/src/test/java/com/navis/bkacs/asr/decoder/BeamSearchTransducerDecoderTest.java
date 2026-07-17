@@ -150,7 +150,7 @@ public class BeamSearchTransducerDecoderTest {
     }
 
     @Test
-    public void resolveEncoderOutputLen_whenPhase1Disabled_usesFallbackLength() throws Exception {
+    public void resolveEncoderOutputLen_whenEncoderLengthDisabled_usesFallbackLength() throws Exception {
         int resolved = invokeResolveActiveEncoderOutputLen(
                 false,
                 501,
@@ -321,7 +321,7 @@ public class BeamSearchTransducerDecoderTest {
         return method.invoke(null, rawValue, rawShape, ioContract);
     }
 
-    private static int invokeResolveActiveEncoderOutputLen(boolean enablePhase1,
+    private static int invokeResolveActiveEncoderOutputLen(boolean useEncoderOutputLength,
                                                            int fallbackLen,
                                                            int availableFrames,
                                                            Object rawLengthValue,
@@ -335,7 +335,7 @@ public class BeamSearchTransducerDecoderTest {
                 long[].class
         );
         method.setAccessible(true);
-        return (int) method.invoke(null, enablePhase1, fallbackLen, availableFrames, rawLengthValue, rawLengthShape);
+        return (int) method.invoke(null, useEncoderOutputLength, fallbackLen, availableFrames, rawLengthValue, rawLengthShape);
     }
 
     private static int invokeExtractEncoderOutputLength(Object rawLengthValue,

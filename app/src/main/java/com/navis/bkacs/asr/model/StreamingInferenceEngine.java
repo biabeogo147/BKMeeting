@@ -91,7 +91,7 @@ public class StreamingInferenceEngine {
                     BEAM_SIZE,
                     fixedEncoderFrames,
                     encoderIoContract,
-                    config.enablePhase1
+                    config.useEncoderOutputLength
             );
 
             if (modelPaths == null || modelPaths.tokensPath == null || modelPaths.tokensPath.trim().isEmpty()) {
@@ -242,22 +242,22 @@ public class StreamingInferenceEngine {
             long encoderRunStartMs = SystemClock.elapsedRealtime();
             decoder.encodeFeatures(features);
             long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
-            boolean preferHighQualityInitialPartial = config.enablePhase3 && !segmentHasMeaningfulPartial;
+            boolean preferHighQualityInitialPartial = config.enablePartialDecodePolicy && !segmentHasMeaningfulPartial;
             boolean useStrongerPolicy = forceStrongerRetry || preferHighQualityInitialPartial;
             AsrConfig.InferenceConfig.PartialDecodeMode activePartialDecodeMode = useStrongerPolicy
                     ? AsrConfig.InferenceConfig.PartialDecodeMode.BEAM
-                    : (config.enablePhase3 ? config.partialDecodeMode : AsrConfig.InferenceConfig.PartialDecodeMode.BEAM);
+                    : (config.enablePartialDecodePolicy ? config.partialDecodeMode : AsrConfig.InferenceConfig.PartialDecodeMode.BEAM);
             int activePartialBeamSize = useStrongerPolicy
-                    ? (config.enablePhase3 ? config.finalBeamSize : BEAM_SIZE)
-                    : (config.enablePhase3 ? config.partialBeamSize : BEAM_SIZE);
+                    ? (config.enablePartialDecodePolicy ? config.finalBeamSize : BEAM_SIZE)
+                    : (config.enablePartialDecodePolicy ? config.partialBeamSize : BEAM_SIZE);
             decoder.setDecodePolicy(
                     activePartialDecodeMode,
                     activePartialBeamSize,
-                    config.enablePhase3 && !useStrongerPolicy
+                    config.enablePartialDecodePolicy && !useStrongerPolicy
             );
 
             PartialDecodePlan plan = planPartialDecode(
-                    config.enablePhase2,
+                    config.enableIncrementalPartialDecode,
                     snapshot.featureCount,
                     lastFeatureCountForSegment(snapshot.segmentSequence),
                     hasPartialResultForSegment(snapshot.segmentSequence),
@@ -310,7 +310,7 @@ public class StreamingInferenceEngine {
             if (!forceStrongerRetry && shouldRetryEmptyPartialWithStrongerPolicy(
                     timedDecoded.decodedTokens.rawText.trim().isEmpty(),
                     segmentHasMeaningfulPartial,
-                    config.enablePhase3,
+                    config.enablePartialDecodePolicy,
                     preferHighQualityInitialPartial,
                     config.partialBeamSize,
                     config.finalBeamSize
@@ -438,7 +438,7 @@ public class StreamingInferenceEngine {
             long encoderRunMs = SystemClock.elapsedRealtime() - encoderRunStartMs;
             decoder.setDecodePolicy(
                     AsrConfig.InferenceConfig.PartialDecodeMode.BEAM,
-                    config.enablePhase3 ? config.finalBeamSize : BEAM_SIZE,
+                    config.enablePartialDecodePolicy ? config.finalBeamSize : BEAM_SIZE,
                     false
             );
 
@@ -748,7 +748,7 @@ public class StreamingInferenceEngine {
     }
 
     static PartialDecodePlan planPartialDecode(
-            boolean enablePhase2,
+            boolean enableIncrementalPartialDecode,
             int currentFeatureCount,
             int lastPartialFeatureCount,
             boolean hasPartialResult,
@@ -766,7 +766,7 @@ public class StreamingInferenceEngine {
         if (!hasPartialResult || currentFeatureCount < lastPartialFeatureCount) {
             return new PartialDecodePlan(PartialDecodeAction.FULL_REDECODE, 0);
         }
-        if (!enablePhase2 || !hasCheckpoint) {
+        if (!enableIncrementalPartialDecode || !hasCheckpoint) {
             return new PartialDecodePlan(PartialDecodeAction.FULL_REDECODE, 0);
         }
         int resumeStep = Math.max(0, lastDecodedTimeStep - Math.max(0, overlapSteps));
@@ -791,14 +791,14 @@ public class StreamingInferenceEngine {
     static boolean shouldRetryEmptyPartialWithStrongerPolicy(
             boolean partialIsEmpty,
             boolean hasMeaningfulPartialHistory,
-            boolean enablePhase3,
+            boolean enablePartialDecodePolicy,
             boolean forcedHighQualityInitialPass,
             int partialBeamSize,
             int finalBeamSize
     ) {
         return partialIsEmpty
                 && !hasMeaningfulPartialHistory
-                && enablePhase3
+                && enablePartialDecodePolicy
                 && (forcedHighQualityInitialPass || finalBeamSize > partialBeamSize);
     }
 

@@ -69,7 +69,7 @@ public class StreamingInferencePerfContractTest {
     }
 
     @Test
-    public void planPartialDecode_disablesResumeWhenPhase2ToggleIsOff() {
+    public void planPartialDecode_disablesResumeWhenIncrementalDecodeIsOff() {
         StreamingInferenceEngine.PartialDecodePlan plan = StreamingInferenceEngine.planPartialDecode(
                 false,
                 96,

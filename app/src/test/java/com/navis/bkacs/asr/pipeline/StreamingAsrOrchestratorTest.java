@@ -5,7 +5,7 @@ import org.junit.Test;
 
 public class StreamingAsrOrchestratorTest {
     @Test
-    public void planPartialDispatch_runsInlineWhenPhase4IsDisabled() {
+    public void planPartialDispatch_runsInlineWhenCoalescingIsDisabled() {
         StreamingAsrOrchestrator.PartialDispatchAction action =
                 StreamingAsrOrchestrator.planPartialDispatch(false, false, false);
 

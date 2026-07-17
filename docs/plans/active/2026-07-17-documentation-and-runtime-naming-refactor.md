@@ -40,7 +40,7 @@ Use behavior-based identifiers in the runtime contract with no legacy aliases. R
 
 ## Tasks
 
-- [ ] Add contract tests, perform the runtime rename, and verify unchanged behavior.
+- [x] Add contract tests, perform the runtime rename, and verify unchanged behavior.
 - [ ] Build the canonical developer documentation and role-based learning path.
 - [ ] Consolidate durable historical findings into five evidence records.
 - [ ] Migrate plan lifecycle and documentation integrity tooling; remove obsolete documentation topology.
@@ -63,6 +63,7 @@ Check a task only after its output and verification pass. Record evidence immedi
 ## Progress Log
 
 - 2026-07-17: Read-only discovery completed. Selected the modular documentation rebuild after comparing incremental cleanup and generated API documentation. Captured the immutable report tree as `c0cce400a5d4321e447c694ac68012cf07c6b160` and created this plan before any other tracked change.
+- 2026-07-17: Added configuration contract tests first and observed the expected compile failure for the missing behavioral fields. Implemented the breaking rename across configuration, loader, decoder, inference, orchestration, tests, base assets, and benchmark labels; removed the unused buffering/allocation toggle. Both CPU and benchmark unit-test suites pass with unchanged execution semantics.
 
 ## Completion
 

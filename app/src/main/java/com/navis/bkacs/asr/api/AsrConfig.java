@@ -133,12 +133,11 @@ public class AsrConfig {
         }
 
         public final boolean enableTokenTimestamps;
-        public final boolean enablePhase1;
-        public final boolean enablePhase2;
-        public final boolean enablePhase3;
-        public final boolean enablePhase4;
-        public final boolean enablePhase5;
-        public final boolean enablePhase6;
+        public final boolean useEncoderOutputLength;
+        public final boolean enableIncrementalPartialDecode;
+        public final boolean enablePartialDecodePolicy;
+        public final boolean enablePartialDecodeCoalescing;
+        public final boolean enableAsynchronousFinalPunctuation;
         public final int partialBeamSize;
         public final int finalBeamSize;
         public final PartialDecodeMode partialDecodeMode;
@@ -148,11 +147,11 @@ public class AsrConfig {
         public final int interOpThreads;
 
         public InferenceConfig() {
-            this(true, 200, 80, 2, 1, true, true, true, true, true, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
+            this(true, 200, 80, 2, 1, false, true, true, false, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
         }
 
         public InferenceConfig(boolean enableTokenTimestamps, int emitPartialIntervalMs, int maxBufferedChunks, int intraOpThreads, int interOpThreads) {
-            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, true, true, true, true, true, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, false, true, true, false, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
         }
 
         public InferenceConfig(
@@ -161,9 +160,9 @@ public class AsrConfig {
                 int maxBufferedChunks,
                 int intraOpThreads,
                 int interOpThreads,
-                boolean enablePhase1
+                boolean useEncoderOutputLength
         ) {
-            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, enablePhase1, true, true, true, true, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, useEncoderOutputLength, true, true, false, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
         }
 
         public InferenceConfig(
@@ -172,10 +171,10 @@ public class AsrConfig {
                 int maxBufferedChunks,
                 int intraOpThreads,
                 int interOpThreads,
-                boolean enablePhase1,
-                boolean enablePhase2
+                boolean useEncoderOutputLength,
+                boolean enableIncrementalPartialDecode
         ) {
-            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, enablePhase1, enablePhase2, true, true, true, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
+            this(enableTokenTimestamps, emitPartialIntervalMs, maxBufferedChunks, intraOpThreads, interOpThreads, useEncoderOutputLength, enableIncrementalPartialDecode, true, false, true, 1, BEAM_SIZE_DEFAULT, PartialDecodeMode.BEAM);
         }
 
         public InferenceConfig(
@@ -184,10 +183,10 @@ public class AsrConfig {
                 int maxBufferedChunks,
                 int intraOpThreads,
                 int interOpThreads,
-                boolean enablePhase1,
-                boolean enablePhase2,
-                boolean enablePhase3,
-                boolean enablePhase4,
+                boolean useEncoderOutputLength,
+                boolean enableIncrementalPartialDecode,
+                boolean enablePartialDecodePolicy,
+                boolean enablePartialDecodeCoalescing,
                 int partialBeamSize,
                 int finalBeamSize,
                 PartialDecodeMode partialDecodeMode
@@ -198,11 +197,10 @@ public class AsrConfig {
                     maxBufferedChunks,
                     intraOpThreads,
                     interOpThreads,
-                    enablePhase1,
-                    enablePhase2,
-                    enablePhase3,
-                    enablePhase4,
-                    true,
+                    useEncoderOutputLength,
+                    enableIncrementalPartialDecode,
+                    enablePartialDecodePolicy,
+                    enablePartialDecodeCoalescing,
                     true,
                     partialBeamSize,
                     finalBeamSize,
@@ -216,12 +214,11 @@ public class AsrConfig {
                 int maxBufferedChunks,
                 int intraOpThreads,
                 int interOpThreads,
-                boolean enablePhase1,
-                boolean enablePhase2,
-                boolean enablePhase3,
-                boolean enablePhase4,
-                boolean enablePhase5,
-                boolean enablePhase6,
+                boolean useEncoderOutputLength,
+                boolean enableIncrementalPartialDecode,
+                boolean enablePartialDecodePolicy,
+                boolean enablePartialDecodeCoalescing,
+                boolean enableAsynchronousFinalPunctuation,
                 int partialBeamSize,
                 int finalBeamSize,
                 PartialDecodeMode partialDecodeMode
@@ -231,12 +228,11 @@ public class AsrConfig {
             this.maxBufferedChunks = maxBufferedChunks;
             this.intraOpThreads = intraOpThreads;
             this.interOpThreads = interOpThreads;
-            this.enablePhase1 = enablePhase1;
-            this.enablePhase2 = enablePhase2;
-            this.enablePhase3 = enablePhase3;
-            this.enablePhase4 = enablePhase4;
-            this.enablePhase5 = enablePhase5;
-            this.enablePhase6 = enablePhase6;
+            this.useEncoderOutputLength = useEncoderOutputLength;
+            this.enableIncrementalPartialDecode = enableIncrementalPartialDecode;
+            this.enablePartialDecodePolicy = enablePartialDecodePolicy;
+            this.enablePartialDecodeCoalescing = enablePartialDecodeCoalescing;
+            this.enableAsynchronousFinalPunctuation = enableAsynchronousFinalPunctuation;
             this.partialBeamSize = Math.max(1, partialBeamSize);
             this.finalBeamSize = Math.max(1, finalBeamSize);
             this.partialDecodeMode = partialDecodeMode == null ? PartialDecodeMode.BEAM : partialDecodeMode;

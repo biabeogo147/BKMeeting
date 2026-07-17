@@ -43,7 +43,7 @@ public class StreamingPerfTrackerTest {
 
     @Test
     public void snapshot_capturesIncrementalPartialCounters() {
-        StreamingPerfTracker tracker = new StreamingPerfTracker("phase2");
+        StreamingPerfTracker tracker = new StreamingPerfTracker("incremental-partial-decode");
         tracker.recordPartialReuseHit();
         tracker.recordPartialResume(48L);
         tracker.recordPartialFullDecodeFallback();
@@ -58,7 +58,7 @@ public class StreamingPerfTrackerTest {
 
     @Test
     public void snapshot_capturesFirstMeaningfulPartialMetrics() {
-        StreamingPerfTracker tracker = new StreamingPerfTracker("phase3");
+        StreamingPerfTracker tracker = new StreamingPerfTracker("partial-decode-policy");
         tracker.recordFirstMeaningfulPartialMetrics(61L, 42L, 7, 7);
         tracker.recordFirstMeaningfulPartialMetrics(99L, 88L, 11, 11);
 
@@ -71,8 +71,8 @@ public class StreamingPerfTrackerTest {
     }
 
     @Test
-    public void snapshot_capturesPhase4BacklogAndCoalescingMetrics() {
-        StreamingPerfTracker tracker = new StreamingPerfTracker("phase4");
+    public void snapshot_capturesPartialDecodeBacklogAndCoalescingMetrics() {
+        StreamingPerfTracker tracker = new StreamingPerfTracker("partial-decode-coalescing");
         tracker.recordPartialDecodeBacklogDepth(1);
         tracker.recordPartialDecodeBacklogDepth(2);
         tracker.recordPartialDecodeCoalesced();
@@ -85,8 +85,8 @@ public class StreamingPerfTrackerTest {
     }
 
     @Test
-    public void snapshot_capturesPhase5CopyAndExtractMetrics() throws Exception {
-        StreamingPerfTracker tracker = new StreamingPerfTracker("phase5");
+    public void snapshot_capturesCopyAndExtractMetrics() throws Exception {
+        StreamingPerfTracker tracker = new StreamingPerfTracker("buffer-copy-reduction");
         invokeTracker(tracker, "addAudioChunkCopyMs", 3.5d);
         invokeTracker(tracker, "recordFeatureExtract", 12.25d, 4);
         invokeTracker(tracker, "recordFeatureExtract", 7.75d, 3);
@@ -99,8 +99,8 @@ public class StreamingPerfTrackerTest {
     }
 
     @Test
-    public void snapshot_capturesPhase6RawFinalAndPromotionMetrics() throws Exception {
-        StreamingPerfTracker tracker = new StreamingPerfTracker("phase6");
+    public void snapshot_capturesRawFinalAndPromotionMetrics() throws Exception {
+        StreamingPerfTracker tracker = new StreamingPerfTracker("asynchronous-final-punctuation");
         tracker.markRunStarted(1_000L);
         invokeTracker(tracker, "recordSampleDuration", 400L);
         invokeTracker(tracker, "recordRawFinalVisible", 1_450L, 90L);

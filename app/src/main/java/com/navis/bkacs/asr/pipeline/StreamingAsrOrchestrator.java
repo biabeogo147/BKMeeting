@@ -43,11 +43,11 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
     private static final String PERF_TAG = "ASR_PERF";
     private static final int LIVE_MIN_PARTIAL_FEATURE_DELTA = 1;
     private static final int SAMPLE_MIN_PARTIAL_FEATURE_DELTA = 8;
-    private static final int PHASE3_LIVE_FIRST_PARTIAL_FEATURE_DELTA = 1;
-    private static final int PHASE3_SAMPLE_FIRST_PARTIAL_FEATURE_DELTA = 4;
+    private static final int POLICY_LIVE_FIRST_PARTIAL_FEATURE_DELTA = 1;
+    private static final int POLICY_SAMPLE_FIRST_PARTIAL_FEATURE_DELTA = 4;
     private static final long SAMPLE_MIN_PARTIAL_INTERVAL_MS = 1_000L;
-    private static final long PHASE3_LIVE_FIRST_PARTIAL_INTERVAL_MS = 120L;
-    private static final long PHASE3_SAMPLE_FIRST_PARTIAL_INTERVAL_MS = 400L;
+    private static final long POLICY_LIVE_FIRST_PARTIAL_INTERVAL_MS = 120L;
+    private static final long POLICY_SAMPLE_FIRST_PARTIAL_INTERVAL_MS = 400L;
 
     private final Context appContext;
     private final BackpressurePolicy backpressurePolicy;
@@ -143,8 +143,8 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
     };
 
-    static PartialDispatchAction planPartialDispatch(boolean enablePhase4, boolean decodeInFlight, boolean hasPendingRequest) {
-        if (!enablePhase4) {
+    static PartialDispatchAction planPartialDispatch(boolean enablePartialDecodeCoalescing, boolean decodeInFlight, boolean hasPendingRequest) {
+        if (!enablePartialDecodeCoalescing) {
             return PartialDispatchAction.RUN_INLINE;
         }
         if (!decodeInFlight) {
@@ -484,13 +484,13 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         int minNewFeatureFrames = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
                 ? SAMPLE_MIN_PARTIAL_FEATURE_DELTA
                 : LIVE_MIN_PARTIAL_FEATURE_DELTA;
-        if (config.asr.inference.enablePhase3 && firstPartialPending) {
+        if (config.asr.inference.enablePartialDecodePolicy && firstPartialPending) {
             minIntervalMs = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
-                    ? PHASE3_SAMPLE_FIRST_PARTIAL_INTERVAL_MS
-                    : Math.min(config.asr.inference.emitPartialIntervalMs, PHASE3_LIVE_FIRST_PARTIAL_INTERVAL_MS);
+                    ? POLICY_SAMPLE_FIRST_PARTIAL_INTERVAL_MS
+                    : Math.min(config.asr.inference.emitPartialIntervalMs, POLICY_LIVE_FIRST_PARTIAL_INTERVAL_MS);
             minNewFeatureFrames = partialEmissionMode == PartialEmissionMode.SAMPLE_THROTTLED
-                    ? PHASE3_SAMPLE_FIRST_PARTIAL_FEATURE_DELTA
-                    : PHASE3_LIVE_FIRST_PARTIAL_FEATURE_DELTA;
+                    ? POLICY_SAMPLE_FIRST_PARTIAL_FEATURE_DELTA
+                    : POLICY_LIVE_FIRST_PARTIAL_FEATURE_DELTA;
         }
 
         if (throttleClockMs - lastPartialEmitAt < minIntervalMs) {
@@ -509,7 +509,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 preparedDecode
         );
         lastPartialEmitAt = throttleClockMs;
-        if (!config.asr.inference.enablePhase4) {
+        if (!config.asr.inference.enablePartialDecodeCoalescing) {
             executePartialDecodeRequest(request);
             return;
         }
@@ -520,7 +520,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         boolean submitAsync = false;
         synchronized (partialDispatchLock) {
             PartialDispatchAction action = planPartialDispatch(
-                    config != null && config.asr != null && config.asr.inference.enablePhase4,
+                    config != null && config.asr != null && config.asr.inference.enablePartialDecodeCoalescing,
                     partialDecodeInFlight,
                     pendingPartialRequest != null
             );
@@ -653,7 +653,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         }
         long finalStartedAtMs = SystemClock.elapsedRealtime();
         DecodedTokensResult decodedTokens = inference.finalizeSegment();
-        if (!isPhase6Enabled()) {
+        if (!isAsynchronousFinalPunctuationEnabled()) {
             DecodeResult result = postProcessDecode(decodedTokens, true);
             long finalTotalMs = SystemClock.elapsedRealtime() - finalStartedAtMs;
             if (perfTracker != null) {
@@ -699,7 +699,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         segmentAssembler.clear();
         resetSamplePartialState();
 
-        return runPhase6PromotionAsync(
+        return runFinalPunctuationPromotionAsync(
                 decodedTokens,
                 finalStartedAtMs,
                 rawFinalVisibleAtMs,
@@ -732,11 +732,13 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
                 && modelConfig.isRealtime;
     }
 
-    private boolean isPhase6Enabled() {
-        return config != null && config.asr != null && config.asr.inference.enablePhase6;
+    private boolean isAsynchronousFinalPunctuationEnabled() {
+        return config != null
+                && config.asr != null
+                && config.asr.inference.enableAsynchronousFinalPunctuation;
     }
 
-    private Future<?> runPhase6PromotionAsync(
+    private Future<?> runFinalPunctuationPromotionAsync(
             DecodedTokensResult decodedTokens,
             long finalStartedAtMs,
             long rawFinalVisibleAtMs,
