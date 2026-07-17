@@ -1,0 +1,90 @@
+# Qualcomm NPU Operations
+
+Tài liệu này sở hữu handoff từ compiled model tới Android QNN HTP. Quantization và AI Hub compile thuộc `quantized-viet-asr-model`; BKMeeting chỉ nhận artifact đã có provenance.
+
+## Maintained runtime lanes
+
+- `cpuCompat`: ONNX Runtime CPU, emulator/local control.
+- `qnnOfficialArm64`: `onnxruntime-android-qnn:1.24.3` và `qnn-runtime:2.45.0`, physical Snapdragon deployment.
+- `qnnOfficialArm64Benchmark`: APK mỏng cho cùng-device model benchmark.
+
+QNN HTP provider tối thiểu dùng `libQnnHtp.so`; strict proof cấm CPU Execution Provider fallback. Runtime/package versions phải khớp compile contract, hiện là Qualcomm AI Runtime 2.45 cho retained artifacts.
+
+## Handoff contract
+
+Từ `<QUANTIZED_MODEL_ROOT>`, mỗi deployable bundle cần:
+
+- manifest v2 hoặc Android artifact manifest có role, representation, precision, shape, provider target và checksum;
+- `EPContext` ONNX;
+- `model.bin` external context nếu manifest khai báo;
+- CPU support components (Zipformer decoder/joiner hoặc tokenizer data) nếu runtime cần;
+- `io_contract.json` khi compiled I/O dtype khác source, ví dụ int64 được truncate thành int32;
+- golden/sample fixtures dùng xác minh output.
+
+Không suy backend từ namespace. Không reuse target theo display label. Resolve provenance bằng checksum và compile record.
+
+## Package flow
+
+```mermaid
+flowchart LR
+    U["quantized-viet-asr-model artifact"] --> V["checksum + I/O preflight"]
+    V --> B["Android bundle namespace"]
+    B --> A["modelassets install-time pack"]
+    A --> R["qnnOfficialArm64 AAB"]
+    R --> S["split/APKS delivery"]
+    S --> D["Snapdragon strict test"]
+```
+
+Debug APK có thể mirror assets vào base APK để IDE/emulator thuận tiện. Release offline không dùng một monolithic APK: payload model nằm trong install-time `modelassets`, nên product truth là AAB → split/APKS delivery.
+
+```bash
+./gradlew :app:verifyQnnRuntimePackageInputs
+./gradlew :app:bundleQnnOfficialArm64Release
+```
+
+`assembleQnnOfficialArm64Release` bị chặn có chủ đích để tránh tạo đường dẫn deliverable gây hiểu nhầm.
+
+## Device validation order
+
+1. Package preflight và APK/AAB build.
+2. CPU-safe/shared tests.
+3. Strict Zipformer component test.
+4. Strict VPCD component test.
+5. App-flow smoke với catalog/default thực tế.
+6. Chỉ sau đó mới benchmark hoặc promote.
+
+Ví dụ strict instrumentation:
+
+```bash
+adb shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.asr.runtime.AiHubZipformerQnnHtpStrictDeviceTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+
+adb shell am instrument -w -r \
+  -e qnn.htp.required true \
+  -e class com.navis.bkacs.postprocess.runtime.AiHubVpcdQnnHtpStrictDeviceTest \
+  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+## Provider boundaries hiện tại
+
+- Zipformer compiled: encoder QNN HTP; decoder/joiner FP32 CPU; tokenizer CPU.
+- VPCD compiled: model session QNN HTP; tokenizer và autoregressive control CPU.
+- CPU control bundles: toàn bộ ONNX sessions dùng CPU.
+
+Diagnostics phải mô tả theo component, không chỉ “app dùng NPU”. Mixed architecture này là chủ đích.
+
+## Troubleshooting theo thứ tự
+
+1. Checksum/manifest mismatch: quay lại artifact source; không sửa Android code.
+2. I/O dtype/shape mismatch: kiểm tra `io_contract.json` và fixed-shape compile options.
+3. Missing native library: chạy package verification, kiểm tra arm64 ABI và Maven runtime inputs.
+4. Session creation fail: đối chiếu QAIRT version, chipset target, `EPContext`/`model.bin` pair.
+5. CPU fallback: dùng strict mode và QNN profiling validation session; measured session không bật profiling nếu cần latency sạch.
+6. Output drift/collapse: dừng promotion, so quality fixture với pre-compile artifact.
+7. Release install fail do kích thước: dùng bundletool/split delivery; không ép single APK mà không đổi packaging architecture.
+
+## Promotion rule
+
+Promote chỉ khi local provenance, package proof, strict HTP placement, quality gate và app smoke đều đạt. AI Hub compile success không tự động trở thành Android deployment success. Xem retained decisions tại [QNN runtime validation](evidence/2026-06-22-qnn-runtime-validation.md).

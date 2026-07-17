@@ -171,7 +171,7 @@ public class AsrViewModelTest {
             Mockito.clearInvocations(engine);
 
             Bundle arguments = new Bundle();
-            arguments.putString("vpcd.model.displayName", "VPCD-A4-R1-tail12");
+            arguments.putString("vpcd.model.displayName", "VPCD tail-window 12");
             arguments.putString("vpcd.model.name", "tourmii/vietnamese-punc-cap-denorm-v1");
             arguments.putString("vpcd.model.namespace", "models/punctuation/vpcd/precompiled_qnn_onnx");
             arguments.putString("vpcd.model.localSubdir", "models/punctuation/vpcd/precompiled_qnn_onnx");
@@ -195,8 +195,8 @@ public class AsrViewModelTest {
 
             AsrUiState state = viewModel.getUiState().getValue();
             Assert.assertNotNull(state);
-            Assert.assertEquals("VPCD-A4-R1-tail12", state.selectedPunctuationModelName);
-            Assert.assertTrue(state.runtimeLaneSummary.contains("Punc=VPCD-A4-R1-tail12"));
+            Assert.assertEquals("VPCD tail-window 12", state.selectedPunctuationModelName);
+            Assert.assertTrue(state.runtimeLaneSummary.contains("Punc=VPCD tail-window 12"));
         }
     }
 

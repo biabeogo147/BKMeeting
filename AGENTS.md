@@ -1,106 +1,69 @@
-# BKMeeting Agent Handbook
+# BKMeeting Working Agreement
 
-## Mission
+## Repository mission and boundary
 
-`BKMeeting` owns the Android app runtime for on-device ASR and punctuation.
+BKMeeting sở hữu Android UI/runtime, model bundle staging, CPU/emulator verification, Qualcomm QNN packaging và physical-device evidence. `quantized-viet-asr-model` sở hữu model export, fixed-shape preparation, quantization, AI Hub compile và host-side artifact validation. Không nhân đôi model-research logic trong BKMeeting.
 
-This repo is the source of truth for:
+## Bắt đầu mọi tracked change bằng active plan
 
-- Android runtime wiring
-- bundle packaging and staging under `modelassets/`
-- app-side validation on emulator and physical Snapdragon devices
-- runtime diagnostics, smoke flows, and promotion evidence on Android
+Read-only discovery, analysis và test run được miễn plan. Trước thay đổi tracked đầu tiên:
 
-## Repo Boundary
+1. khảo sát read-only để xác định scope, owner docs và gates;
+2. tạo `docs/plans/active/YYYY-MM-DD-descriptive-name.md` từ [template](docs/plans/TEMPLATE.md);
+3. ghi ít nhất hai phương án khả thi, phương án chọn, trade-off và lý do loại từng phương án;
+4. không sửa source/config/docs khác trước khi active plan tồn tại.
 
-`quantized-viet-asr-model` is the upstream sibling repo for:
+Plan phải được cập nhật ngay sau mỗi task đã có output và verification. Không tick trước. Blocker giữ plan ở `active/`. Khi tất cả code, docs và gates xanh, bổ sung closure evidence rồi chuyển nguyên file sang `docs/plans/completed/`.
 
-- model export
-- quantization
-- fixed-shape preparation
-- AI Hub compile and deployment packaging
-- host-side bundle verification
+## Naming contract
 
-Do not move model-research logic into `BKMeeting` unless the task explicitly changes repo boundaries.
+- Identifier mô tả trực tiếp behavior, model, engine, precision, shape, operator scope hoặc execution target.
+- Không dùng số thứ tự experiment, tên notebook, rollout label hoặc đánh giá chủ quan làm public identity.
+- Thuật ngữ kỹ thuật được viết đầy đủ lần đầu; code identifier giữ English.
+- Breaking rename không giữ alias trừ khi requirement nêu rõ compatibility window.
 
-## Default Working Lanes
+## Code and documentation synchronization
 
-- `cpuCompat`
-  - default local lane
-  - emulator-safe
-  - CPU-safe control path
-- `qnnOfficialArm64`
-  - official Android QNN lane
-  - physical Snapdragon validation path
-  - not a substitute for emulator-safe local development
+- Mọi source change phải cập nhật ít nhất một canonical doc ngoài plan.
+- Chỉ tạo canonical Markdown mới khi không có tài liệu hiện tại sở hữu chủ đề; thêm ngay vào [docs index](docs/README.md).
+- `docs/plans/**` là ngoại lệ vận hành được tạo theo từng task nhưng không tính là canonical-doc update.
+- Giữ `docs/report/**` độc lập; chỉ sửa khi task là report work.
+- Dùng path tương đối hoặc placeholder `<BKMEETING_ROOT>`, `<QUANTIZED_MODEL_ROOT>`, `<ANDROID_SDK_ROOT>`; không track secret hay đường dẫn máy.
+- Lệnh trong docs dùng Bash và chỉ hướng dẫn workflow đặc thù của project.
 
-## Validation Truth Rules
+## Source documentation
 
-- Never claim NPU success from emulator-only evidence.
-- Treat `quantized-viet-asr-model` as the source of truth for export, quantize, fixed-shape prep, and AI Hub artifact generation.
-- Treat `BKMeeting` as the source of truth for Android runtime integration, packaging, smoke flows, and physical-device validation.
-- Fresh commands beat stale memory. Validation claims should name the exact task, script, or test that was rerun.
-- If a hosted-device result conflicts with emulator behavior, trust the hosted device for QNN/NPU questions and use the emulator for shared app logic and UI-contract questions.
+Mỗi function/method viết tay cần comment/docstring phù hợp ngôn ngữ, mô tả mục đích, input, output và side effects có ý nghĩa. Comment giải thích semantics hoặc invariant, không lặp lại type hint/signature. Generated code, dependency, lambda và anonymous callback được loại trừ.
 
-## Docs Maintenance Rules
+## Truth and validation rules
 
-- Update `docs/README.md` whenever the canonical doc topology changes.
-- Update the matching canonical doc when runtime behavior, packaging behavior, or validation flow changes.
-- If a task follows a dated plan, treat doc updates as part of the implementation, not optional cleanup at the end.
-- Move completed work from `docs/plans/active/` into `docs/improvement-process/` as a single completed-phase record.
-- Archive a completed active plan only after its direction and outcomes have been folded into the right maintained docs.
-- Leave `docs/plans/archive/` historical.
-- Leave `docs/report/**` alone unless the task is explicitly report work.
-- Keep canonical docs portable:
-  - use repo-relative paths for `BKMeeting` files
-  - use placeholders such as `<BKMEETING_ROOT>`, `<QUANTIZED_MODEL_ROOT>`, `<ANDROID_SDK_ROOT>`, `<QAIRT_ROOT>`
-  - avoid machine-local absolute paths
+- Fresh test evidence thắng memory hoặc tài liệu cũ.
+- Emulator chứng minh shared Android/UI/CPU logic, không chứng minh HTP.
+- AI Hub compile chứng minh artifact target, không chứng minh live app.
+- Snapdragon strict test mới chứng minh QNN HTP placement; app smoke chứng minh user flow.
+- Artifact claim phải nêu checksum, representation, device/runtime và provider scope theo component.
+- Không promote output rỗng/collapse hoặc run có CPU fallback như NPU result.
 
-## Plan Writing And Closure Rules
+## Gate theo loại task
 
-- Use `docs/plans/active/` only for work that is genuinely still live.
-- Write plans so each phase or task names:
-  - the goal
-  - the files or surfaces expected to change
-  - the verification command or proof that will close the step
-  - the docs that must be updated if the step lands
-- When a plan changes the current repo behavior, update the canonical current-state doc in the same task.
-- When a plan records completed experimental or optimization work, update the matching file under `docs/improvement-process/`.
-- Before archiving a completed plan, add a short markdown closure section such as:
-  - `Completion Status`
-  - `Canonical Docs Updated`
-  - `Repository Update Notes`
-- `Repository Update Notes` should tell future readers which repo files, docs, scripts, tests, or lanes became the new source of truth.
-- If no active work remains, `docs/plans/active/` may contain only its local `README.md`.
+- Docs-only: docs integrity tests/check, naming/path/secret scan, `git diff --check`.
+- CPU/shared runtime: focused unit tests, `testCpuCompatDebugUnitTest`, emulator smoke khi UI/lifecycle đổi.
+- QNN/package: CPU gates, QNN unit/package verification, build và physical strict proof nếu provider/artifact đổi.
+- Benchmark: schema/statistics/fake-device tests, slim APK inspection và physical smoke trước Automated Job.
 
-## Testing Guidance By Task Type
+Đọc [testing guide](docs/testing.md) để chọn gate cụ thể.
 
-- Docs-only change
-  - run `tools/docs/check-docs-integrity.ps1`
-  - scan for stale links or machine-local paths
-- CPU-safe runtime change
-  - keep `cpuCompat` unit tests and emulator smoke green
-  - prefer `CpuCompatLaneSmokeTest` for shared app-contract checks
-- QNN runtime or packaging change
-  - rerun local preflight and QNN packaging verification
-  - rebuild `qnnOfficialArm64`
-  - do not promote without physical-device evidence
-- Instrumentation or hosted-device change
-  - record the exact adb or Gradle command
-  - distinguish strict-session proof from user-flow smoke proof
+## Asset caveats
 
-## Asset And Model Caveats
+- `modelassets/` có thể chứa synchronized/generated model content; kiểm tra manifest/checksum trước khi sửa.
+- `EPContext` + `model.bin` có thể không load trên host CPU nhưng vẫn là Android deployment input hợp lệ.
+- Không ghép component từ hai compile outputs hoặc sửa manifest để che artifact mismatch.
 
-- `modelassets/` may contain generated or synchronized bundle content; inspect before editing by hand.
-- Precompiled artifacts can be valid Android deployment inputs even when they are not CPU-loadable on host.
-- Bundle truth files and golden samples should reflect the currently staged bundle behavior, not assumptions from older lanes.
+## Onboarding order
 
-## Onboarding Read Order
-
-1. `README.md`
-2. `AGENTS.md`
-3. `docs/README.md`
-4. `docs/architecture/overview.md`
-5. `docs/architecture/testing.md`
-6. `docs/qnn/playbook.md`
-7. `docs/qnn/android-qnn-official-migration.md`
+1. [README.md](README.md)
+2. [docs/README.md](docs/README.md)
+3. [Getting started](docs/getting-started.md)
+4. [Architecture](docs/architecture.md)
+5. [Source-code guide](docs/source-code-guide.md)
+6. Tài liệu chuyên môn được docs index chỉ dẫn theo vai trò.

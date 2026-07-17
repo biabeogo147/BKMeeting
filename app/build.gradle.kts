@@ -33,7 +33,7 @@ val qnnOfficialReleaseDeliveryMessage = """
 qnnOfficialArm64 does not support strict single-APK release delivery.
 
 Supported release path:
-  .\gradlew.bat :app:bundleQnnOfficialArm64Release --no-daemon
+  ./gradlew :app:bundleQnnOfficialArm64Release --no-daemon
 
 Reason:
  - release models are shipped through the install-time asset-pack module :modelassets
@@ -41,7 +41,7 @@ Reason:
 
 See:
  - README.md
- - docs/qnn/playbook.md
+ - docs/qualcomm-npu-operations.md
  - modelassets/README.md
 """.trimIndent()
 

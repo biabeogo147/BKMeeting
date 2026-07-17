@@ -16,7 +16,7 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(3, options.size());
         assertOption(
                 options.get(0),
-                "VPCD W8A16 QDQ (CPU)",
+                "VPCD INT8 weights/INT16 activations QDQ (CPU)",
                 "models/punctuation/vpcd/vpcd_balanced",
                 "bundle_manifest.json"
         );
@@ -28,7 +28,7 @@ public class PunctuationModelCatalogTest {
         );
         assertOption(
                 options.get(2),
-                "VPCD A4 W8A16 (NPU model + CPU tokenizer/loop)",
+                "VPCD INT8 weights/INT16 activations encoder MatMul (NPU model + CPU tokenizer/loop)",
                 "models/punctuation/vpcd/precompiled_qnn_onnx",
                 "artifact-manifest.json"
         );
@@ -41,7 +41,7 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(2, options.size());
         assertOption(
                 options.get(0),
-                "VPCD W8A16 QDQ (CPU)",
+                "VPCD INT8 weights/INT16 activations QDQ (CPU)",
                 "models/punctuation/vpcd/vpcd_balanced",
                 "bundle_manifest.json"
         );
@@ -60,7 +60,7 @@ public class PunctuationModelCatalogTest {
         Assert.assertEquals(3, options.size());
         assertOption(
                 options.get(0),
-                "VPCD W8A16 QDQ (CPU)",
+                "VPCD INT8 weights/INT16 activations QDQ (CPU)",
                 "models/punctuation/vpcd/vpcd_balanced",
                 "bundle_manifest.json"
         );
@@ -72,7 +72,7 @@ public class PunctuationModelCatalogTest {
         );
         assertOption(
                 options.get(2),
-                "VPCD A4 W8A16 (NPU model + CPU tokenizer/loop)",
+                "VPCD INT8 weights/INT16 activations encoder MatMul (NPU model + CPU tokenizer/loop)",
                 "models/punctuation/vpcd/precompiled_qnn_onnx",
                 "artifact-manifest.json"
         );
@@ -81,7 +81,7 @@ public class PunctuationModelCatalogTest {
     @Test
     public void requireNamespace_returnsNamedOption() {
         Assert.assertEquals(
-                "VPCD A4 W8A16 (NPU model + CPU tokenizer/loop)",
+                "VPCD INT8 weights/INT16 activations encoder MatMul (NPU model + CPU tokenizer/loop)",
                 PunctuationModelCatalog.requireNamespace("models/punctuation/vpcd/precompiled_qnn_onnx").displayName
         );
         Assert.assertEquals(

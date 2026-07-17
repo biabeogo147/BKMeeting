@@ -1,155 +1,63 @@
 # BKMeeting
 
-`BKMeeting` is the Android workspace for the current on-device ASR + punctuation stack.
+BKMeeting là Android runtime cho Vietnamese streaming Automatic Speech Recognition (ASR) bằng Zipformer và punctuation/capitalization bằng VPCD. Repo này sở hữu UI, streaming orchestration, ONNX Runtime provider wiring, model bundle packaging và Android-device evidence.
 
-Start here for the live app surface. Then continue with `AGENTS.md` and `docs/README.md`.
+## Start here
+
+1. [AGENTS.md](AGENTS.md) — working agreement.
+2. [docs/README.md](docs/README.md) — learning path theo vai trò.
+3. [Getting started](docs/getting-started.md) — local control và asset prerequisites.
+4. [Architecture](docs/architecture.md) — toàn cảnh runtime và truth boundaries.
+5. [Source-code guide](docs/source-code-guide.md) — call chain và trình tự debug.
+
+Clean clone không tự có đầy đủ model binaries. Artifact export/quantization/compile đến từ sibling `quantized-viet-asr-model`; BKMeeting chỉ consume bundle có manifest/checksum hợp lệ.
 
 ## Runtime surfaces
 
-- `cpuCompat`
-  - emulator-safe and CPU-safe local lane
-- `qnnOfficialArm64`
-  - official Android QNN lane for physical Snapdragon devices
+- `cpuCompat`: local/emulator CPU-safe control.
+- `qnnOfficialArm64`: official ONNX Runtime QNN lane cho physical Snapdragon.
+- `qnnOfficialArm64Benchmark`: APK tối giản cho model-level Appium benchmark.
 
-The old retained QNN candidate lanes are no longer part of the shipped Android package.
+Current component boundary:
 
-## Live model surface
+- Zipformer CPU: encoder/decoder/joiner FP32 CPU.
+- Zipformer NPU: compiled encoder QNN HTP; decoder/joiner FP32 CPU.
+- VPCD CPU: FP32 hoặc AIMET QDQ model CPU; tokenizer/loop CPU.
+- VPCD NPU validation: compiled model QNN HTP; tokenizer/loop CPU.
 
-The app now exposes this live selector surface:
-
-- `Zipformer (CPU)` -> `models/asr/zipformer/fp32`
-- `Zipformer (NPU)` -> `models/asr/zipformer/precompiled_qnn_onnx`
-- `VPCD (Quantized)` -> `models/punctuation/vpcd/vpcd_balanced`
-- `VPCD (FP32)` -> `models/punctuation/vpcd/fp32`
-
-Retained validation-only bundle:
-
-- `models/punctuation/vpcd/precompiled_qnn_onnx`
-  - kept for strict / lab validation, not for the default live selector surface
-
-Defaults:
-
-- CPU / emulator -> `Zipformer (CPU)` + `VPCD (Quantized)`
-- packaged Snapdragon surface -> `Zipformer (NPU)` + `VPCD (Quantized)`
-
-## UI shape
-
-The main screen is organized into:
-
-- `Session Controls`
-  - state, runtime lane, last error
-  - ASR selector, punctuation selector, sample selector
-  - sample action by default; live start / stop stay behind config
-- `Transcript Outputs`
-  - `Realtime partial`
-  - `Raw output`
-  - `Punctuation output`
-- `Token timestamps`
-
-`Test Sample` is timeline-faithful now:
-
-- sample chunks are fed on a realtime wall-clock schedule
-- partial text is not allowed to look ahead past future audio
-- raw final and punctuated final are held until sample playback has reached audio end
-
-Shipped default:
-
-- `ui.liveControlsEnabled = false` in `asr_config.json`
-- the default app surface is sample-only unless a different config re-enables live controls
-
-## Build
-
-Run from the `BKMeeting/` repo root.
-
-### CPU / emulator APK
+## Build and verification
 
 ```bash
-./gradlew :app:assembleCpuCompatDebug --no-daemon
+./gradlew :app:testCpuCompatDebugUnitTest
+./gradlew :app:assembleCpuCompatDebug
+
+./gradlew :app:verifyQnnRuntimePackageInputs
+./gradlew :app:assembleQnnOfficialArm64Debug
+
+./gradlew :app:testQnnOfficialArm64BenchmarkUnitTest
+./gradlew :app:assembleQnnOfficialArm64Benchmark
 ```
 
-### Snapdragon / NPU APK
+Local QNN package success chưa chứng minh NPU execution. Strict HTP proof cần thiết bị Snapdragon; xem [Qualcomm NPU operations](docs/qualcomm-npu-operations.md).
+
+## Release truth
+
+Offline model payload nằm trong install-time `modelassets`. Maintained release deliverable là Android App Bundle (AAB) rồi split/APKS delivery:
 
 ```bash
-./gradlew :app:assembleQnnOfficialArm64Debug --no-daemon
+./gradlew :app:bundleQnnOfficialArm64Release
 ```
 
-### Snapdragon / NPU release delivery
+Single release APK bị chặn có chủ đích vì sẽ tạo deliverable gây hiểu nhầm với payload hiện tại.
 
-```bash
-./gradlew :app:bundleQnnOfficialArm64Release --no-daemon
-```
+## Current UI contract
 
-`qnnOfficialArm64` release is intentionally not a single local `.apk`.
-The shipped offline model surface lives in the install-time `modelassets` asset pack, so the maintained release truth is `AAB -> split/APKS delivery`.
-`assembleQnnOfficialArm64Release` is blocked on purpose to avoid producing a misleading artifact path under `app/build/outputs/apk/qnnOfficialArm64/release/`.
+Default config là sample-first (`ui.liveControlsEnabled=false`). Realtime partial xuất hiện trong lúc sample còn chạy; raw final xuất sau ASR finalization; punctuated final được promote bất đồng bộ. Các behavior keys và defaults nằm trong [runtime configuration](docs/runtime-configuration.md).
 
-## Verification
+## Documentation
 
-### Unit tests
-
-```bash
-./gradlew :app:testCpuCompatDebugUnitTest :app:testQnnOfficialArm64DebugUnitTest --no-daemon
-```
-
-### Emulator smoke
-
-```bash
-./gradlew :app:assembleCpuCompatDebug :app:assembleCpuCompatDebugAndroidTest --no-daemon
-adb install -r app/build/outputs/apk/cpuCompat/debug/app-cpuCompat-debug.apk
-adb install -r app/build/outputs/apk/androidTest/cpuCompat/debug/app-cpuCompat-debug-androidTest.apk
-adb shell am instrument -w -r \
-  -e class com.navis.bkacs.runtime.CpuCompatLaneSmokeTest \
-  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-What this proves:
-
-- app boots on emulator
-- default lane stays CPU-safe
-- live start / stop controls are hidden on the shipped config
-- sample selector is populated from the active ASR bundle
-- `tv_realtime` fills while playback is still running
-- `tv_raw_output` and `tv_final` populate in order
-
-### Snapdragon strict proof
-
-```bash
-adb shell am instrument -w -r \
-  -e qnn.htp.required true \
-  -e class com.navis.bkacs.asr.runtime.AiHubZipformerQnnHtpStrictDeviceTest \
-  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
-
-adb shell am instrument -w -r \
-  -e qnn.htp.required true \
-  -e class com.navis.bkacs.postprocess.runtime.AiHubVpcdQnnHtpStrictDeviceTest \
-  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-App-flow smoke on device:
-
-```bash
-adb shell am instrument -w -r \
-  -e qnn.htp.required true \
-  -e class com.navis.bkacs.runtime.QnnOfficialPrecompiledLaneSmokeTest \
-  com.navis.bkacs.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-## Current perf contract
-
-Realtime sample benchmarking now tracks:
-
-- `sampleDurationMs`
-- `rawFinalLagAfterAudioMs`
-- `punctuatedFinalLagAfterAudioMs`
-- existing partial / final timing counters
-
-This keeps CPU-vs-NPU comparisons meaningful even though `Test Sample` now runs in realtime instead of fast-feed mode.
-
-## Read next
-
-- `AGENTS.md`
-- `docs/README.md`
-- `docs/architecture/overview.md`
-- `docs/architecture/testing.md`
-- `docs/qnn/playbook.md`
-- `modelassets/README.md`
+- [Testing](docs/testing.md)
+- [Qualcomm NPU operations](docs/qualcomm-npu-operations.md)
+- [QDC Appium benchmark](docs/qdc-appium-benchmark.md)
+- [Retained evidence](docs/evidence/README.md)
+- [Model asset contract](modelassets/README.md)

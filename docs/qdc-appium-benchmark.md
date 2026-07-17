@@ -1,0 +1,90 @@
+# QDC Appium Model Benchmark
+
+Workflow này đo model-level CPU–NPU trên cùng một Qualcomm Device Cloud (QDC) handset. Nó không test production UI và không đại diện Android app end-to-end.
+
+## So sánh
+
+Mỗi model có ba configuration:
+
+1. `fp32-fixed-shape-onnxruntime-cpu` — FP32 ONNX bằng ONNX Runtime CPU.
+2. `aimet-int8-int16-encoder-matmul-onnxruntime-cpu` — AIMET QDQ bằng CPU.
+3. `aimet-int8-int16-encoder-matmul-aihub-qnn-htp` — `EPContext` ONNX + `model.bin` bằng QNN HTP strict.
+
+Payload/expected output được sinh ở `quantized-viet-asr-model`; APK, Appium orchestration và device evidence thuộc BKMeeting.
+
+## APK tối giản
+
+`BenchmarkActivity` chỉ hiển thị model/configuration, trạng thái, nút chạy/retry và latency summary. Activity đọc request JSON từ external files; không có microphone, catalog selector hay production screen.
+
+APK `qnnOfficialArm64Benchmark`:
+
+- application ID riêng;
+- không đóng gói production `modelassets`;
+- dùng cùng ONNX Runtime QNN 1.24.3 và QNN runtime 2.45;
+- nhận model bytes/fixtures qua Appium payload.
+
+## Request/result contract
+
+Request khóa model, configuration, representation, provider, artifact directory, fixture manifest, run index, 10 warm-up và 100 measurement iterations. Mỗi launch chỉ chạy một configuration và một repetition.
+
+Result ghi:
+
+- artifact/fixture checksum;
+- provider và placement proof;
+- session creation time;
+- 100 finite `OrtSession.run()` observations;
+- Proportional Set Size (PSS) memory sau load và sau run;
+- output validation;
+- device identity và lỗi có cấu trúc.
+
+Tensor load, validation và aggregation nằm ngoài timing. Measured session không bật QNN profiling; một validation session riêng có thể bật profiling để chứng minh placement.
+
+## Balanced schedule
+
+```text
+Round 1: FP32 CPU → QDQ CPU → EPContext NPU
+Round 2: QDQ CPU → EPContext NPU → FP32 CPU
+Round 3: EPContext NPU → FP32 CPU → QDQ CPU
+```
+
+Mỗi model có 9 fresh-process launches và 900 measured inferences. Zipformer và VPCD dùng hai Appium ZIP riêng; không trộn latency chéo model nếu QDC cấp hai physical handset khác nhau.
+
+## Quality gate
+
+- Zipformer: transcript parity `5/5` giữa ba configurations sau decoder/joiner chung.
+- VPCD: first-five-step top-1 `25/25`, restored-output parity `5/5`, không early end/collapse.
+- NPU: strict QNN HTP, không CPU/GPU fallback.
+- Mỗi configuration: đủ 3 repetitions × 100 observations, cùng device và đúng checksum.
+
+Comparison chỉ valid khi tất cả điều kiện đạt. System profiling của QDC là context bổ sung, không thay in-app latency.
+
+## Metrics
+
+Trên 300 observations mỗi configuration, report median, p95 nearest-rank, min, max, mean và population standard deviation; đồng thời report median session creation time và PSS memory.
+
+Ba tỷ lệ cần tách rõ:
+
+- FP32 CPU / QDQ CPU: lợi ích quantization trên CPU.
+- QDQ CPU / EPContext NPU: lợi ích deployment NPU.
+- FP32 CPU / EPContext NPU: app reference speedup ở model boundary.
+
+Không đặt pass/fail performance threshold khi chưa có product budget. Regression phải được báo cáo trung thực.
+
+## Build và checkpoint
+
+```bash
+./gradlew :app:testQnnOfficialArm64BenchmarkUnitTest
+./gradlew :app:assembleQnnOfficialArm64Benchmark
+python -m pytest tools/qdc-appium/tests
+```
+
+Source và two package structures phải được local-verify trước khi mở QDC. Khi có access, chạy smoke đủ CPU FP32, CPU QDQ và NPU cho Zipformer; chỉ submit full Zipformer job khi smoke xanh, rồi mới thực hiện VPCD.
+
+## Giới hạn
+
+- Zipformer timing chỉ bao encoder, không gồm decoder/joiner.
+- VPCD timing chỉ một model invocation, không gồm toàn autoregressive loop.
+- Fixtures là fixed-shape model inputs, không phải 100 audio records.
+- Đây chưa phải startup, thermal, battery hay user-flow benchmark của production app.
+
+Kế hoạch đang thực thi nằm tại [active QDC benchmark plan](plans/active/2026-07-17-qdc-appium-cpu-npu-benchmark.md).

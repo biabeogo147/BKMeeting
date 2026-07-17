@@ -47,7 +47,7 @@ public final class PunctuationModelCatalog {
 
     private static ModelOption quantizedCpuOption() {
         return new ModelOption(
-                "VPCD W8A16 QDQ (CPU)",
+                "VPCD INT8 weights/INT16 activations QDQ (CPU)",
                 new PostProcessConfig.ModelConfig(
                         "tourmii/vietnamese-punc-cap-denorm-v1",
                         "models/punctuation/vpcd/vpcd_balanced",
@@ -73,7 +73,7 @@ public final class PunctuationModelCatalog {
 
     private static ModelOption retainedPrecompiledOption() {
         return new ModelOption(
-                "VPCD A4 W8A16 (NPU model + CPU tokenizer/loop)",
+                "VPCD INT8 weights/INT16 activations encoder MatMul (NPU model + CPU tokenizer/loop)",
                 new PostProcessConfig.ModelConfig(
                         "tourmii/vietnamese-punc-cap-denorm-v1",
                         "models/punctuation/vpcd/precompiled_qnn_onnx",

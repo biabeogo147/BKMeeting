@@ -155,13 +155,13 @@ public class ModelBundleAssetResolverTest {
                         + "\"model_variant\":\"precompiled_qnn_onnx\","
                         + "\"asset_namespace\":\"models/punctuation/vpcd/precompiled_qnn_onnx\","
                         + "\"runtime_kind\":\"onnx\","
-                        + "\"artifacts\":{\"model\":\"model.option1.qdq.onnx\",\"tokenizer_encode\":\"tokenizer.encode.onnx\",\"tokenizer_decode\":\"tokenizer.decode.onnx\",\"tokenizer_to_model_id_map\":\"tokenizer.to_model_id_map.json\",\"model_to_tokenizer_id_map\":\"tokenizer.from_model_id_map.json\",\"model_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
+                        + "\"artifacts\":{\"model\":\"model.qdq.onnx\",\"tokenizer_encode\":\"tokenizer.encode.onnx\",\"tokenizer_decode\":\"tokenizer.decode.onnx\",\"tokenizer_to_model_id_map\":\"tokenizer.to_model_id_map.json\",\"model_to_tokenizer_id_map\":\"tokenizer.from_model_id_map.json\",\"model_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
                         + "\"fixtures\":{\"golden_samples\":\"golden_samples.jsonl\"},"
                         + "\"metadata\":{\"max_source_length\":384,\"max_decode_length\":64}"
                         + "}")
                         .getBytes(StandardCharsets.UTF_8)
         );
-        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/model.option1.qdq.onnx", new byte[]{1});
+        assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/model.qdq.onnx", new byte[]{1});
         assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/model.bin", new byte[]{2});
         assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/io_contract.json", "{}".getBytes(StandardCharsets.UTF_8));
         assets.put("models/punctuation/vpcd/precompiled_qnn_onnx/tokenizer.encode.onnx", new byte[]{3});

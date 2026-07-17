@@ -1,124 +1,59 @@
 # modelassets
 
-`modelassets/` is the Android install-time asset-pack source for the live `BKMeeting` model surface.
+`modelassets/` là install-time asset-pack source cho offline model surface của BKMeeting. Upstream `quantized-viet-asr-model` tạo model bytes, manifest và fixtures; BKMeeting package và kiểm chứng chúng trên Android.
 
-That delivery shape matters for release packaging:
+## Delivery contract
 
-- `qnnOfficialArm64` release is built as `:app:bundleQnnOfficialArm64Release`
-- the maintained offline deliverable is a split package derived from the AAB
-- a strict single local `.apk` is intentionally not supported for the unchanged shipped surface
+- Debug workflows có thể mirror assets vào base APK.
+- `qnnOfficialArm64` release được build bằng AAB.
+- Maintained offline delivery là AAB → install-time asset split → APKS/device install.
+- Single release APK không được hỗ trợ với payload hiện tại.
 
-## Live bundles
+## Current namespaces
 
-The shipped Android package currently keeps these namespaces staged:
+```text
+models/asr/zipformer/fp32
+models/asr/zipformer/precompiled_qnn_onnx
+models/punctuation/vpcd/fp32
+models/punctuation/vpcd/vpcd_balanced
+models/punctuation/vpcd/precompiled_qnn_onnx
+```
 
-- `models/asr/zipformer/fp32`
-- `models/asr/zipformer/precompiled_qnn_onnx`
-- `models/punctuation/vpcd/fp32`
-- `models/punctuation/vpcd/vpcd_balanced`
-- `models/punctuation/vpcd/precompiled_qnn_onnx`
-
-Live selector surface:
-
-- `Zipformer (CPU)`
-- `Zipformer (NPU)`
-- `VPCD (Quantized)`
-- `VPCD (FP32)`
-
-Retained validation-only bundle:
-
-- `models/punctuation/vpcd/precompiled_qnn_onnx`
-  - kept for strict / lab validation, not exposed as the default live punctuation selector
-
-The older QNN candidate namespaces were intentionally removed from the Android package.
+Namespace là storage compatibility, không phải backend truth. Đọc component metadata trong manifest.
 
 ## Bundle contract
 
-Each bundle is expected to carry:
+Mỗi bundle cần:
 
-- `bundle_manifest.json`
-- model artifacts declared by the manifest
-- bundle fixtures used by Android tests
+- `bundle_manifest.json` hoặc `artifact-manifest.json` theo resolver contract;
+- mọi component file được manifest khai báo;
+- checksum khớp bytes;
+- fixed-shape/dtype/execution target rõ theo component;
+- ASR fixtures `sample_manifest.jsonl` và `expected_outputs.jsonl`, hoặc punctuation `golden_samples.jsonl`;
+- `io_contract.json` khi compiled I/O khác source;
+- `model.bin` nằm cạnh `EPContext` ONNX khi external data được khai báo.
 
-Current fixtures:
+## Current provider boundaries
 
-- ASR bundles
-  - `sample_manifest.jsonl`
-  - `expected_outputs.jsonl`
-- punctuation bundles
-  - `golden_samples.jsonl`
+- Zipformer precompiled bundle: encoder QNN HTP; decoder, joiner và tokens CPU.
+- VPCD precompiled bundle: model QNN HTP; tokenizer, ID maps và autoregressive loop CPU.
+- FP32/QDQ control bundles: CPU.
 
-## Current sync sources
+## Sync rule
 
-The Android repo consumes bundles produced by the sibling `quantized-viet-asr-model` workspace.
+Materialize bundle ở `<QUANTIZED_MODEL_ROOT>` bằng canonical pipeline, sau đó sync theo manifest v2/checksum. Không dùng script hoặc variant label lịch sử; không copy riêng ONNX mà bỏ external context/fixtures.
 
-Maintained sync targets:
-
-- Zipformer FP32 baseline
-- Zipformer AI Hub precompiled lane
-- VPCD quantized baseline
-- VPCD FP32 baseline
-- VPCD AI Hub precompiled lane for retained strict validation
-
-## Typical sync commands
-
-Run from `quantized-viet-asr-model/`.
-
-### Zipformer FP32
+Sau sync:
 
 ```bash
-python -m tools.sync_android_bundle \
-  --project zipformer \
-  --variant fp32 \
-  --bkmeeting-root ../BKMeeting \
-  --overwrite
+./gradlew :app:testCpuCompatDebugUnitTest
+./gradlew :app:verifyQnnRuntimePackageInputs
 ```
 
-### Zipformer precompiled QNN
-
-```bash
-python -m tools.sync_android_bundle \
-  --project zipformer \
-  --variant precompiled_qnn_onnx \
-  --source-bundle build/aihub/android_bundle/zipformer/<run-label> \
-  --bkmeeting-root ../BKMeeting \
-  --overwrite
-```
-
-### VPCD CPU baseline
-
-```bash
-python -m tools.sync_android_bundle \
-  --project vpcd \
-  --variant vpcd_balanced \
-  --bkmeeting-root ../BKMeeting \
-  --overwrite
-```
-
-### VPCD precompiled QNN
-
-```bash
-python -m tools.sync_android_bundle \
-  --project vpcd \
-  --variant precompiled_qnn_onnx \
-  --source-bundle build/aihub/android_bundle/vpcd/<run-label> \
-  --bkmeeting-root ../BKMeeting \
-  --overwrite
-```
-
-## Notes on precompiled bundles
-
-The Zipformer precompiled AI Hub bundle is the maintained live ASR NPU lane.
-The VPCD precompiled AI Hub bundle remains staged for retained validation and future re-enable work.
-
-Important artifacts:
-
-- compiled ONNX model
-- adjacent `model.bin` external data when present
-- `io_contract.json` for Android-side input handling
+Nếu artifact/provider contract đổi, physical Snapdragon strict tests là bắt buộc trước promotion.
 
 ## Read next
 
-- `README.md`
-- `docs/architecture/overview.md`
-- `docs/qnn/playbook.md`
+- [Architecture](../docs/architecture.md)
+- [Qualcomm NPU operations](../docs/qualcomm-npu-operations.md)
+- [Testing](../docs/testing.md)

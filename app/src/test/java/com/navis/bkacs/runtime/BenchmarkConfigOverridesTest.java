@@ -25,7 +25,7 @@ public class BenchmarkConfigOverridesTest {
     public void readModelAndStrategyConfig_parseExplicitOverrideValues() {
         Bundle arguments = new Bundle();
         arguments.putString("vpcd.model.name", "tourmii/vietnamese-punc-cap-denorm-v1");
-        arguments.putString("vpcd.model.displayName", "VPCD-A4-R1-tail12");
+        arguments.putString("vpcd.model.displayName", "VPCD tail-window 12");
         arguments.putString("vpcd.model.namespace", "models/punctuation/vpcd/precompiled_qnn_onnx");
         arguments.putString("vpcd.model.localSubdir", "models/punctuation/vpcd/precompiled_qnn_onnx");
         arguments.putString("vpcd.model.manifest", "bundle_manifest.json");
@@ -47,7 +47,7 @@ public class BenchmarkConfigOverridesTest {
         Assert.assertEquals("models/punctuation/vpcd/precompiled_qnn_onnx", model.localModelSubdir);
         Assert.assertEquals("bundle_manifest.json", model.bundleManifestFileName);
         Assert.assertFalse(model.isRealtime);
-        Assert.assertEquals("VPCD-A4-R1-tail12", BenchmarkConfigOverrides.readDisplayName(arguments, "fallback"));
+        Assert.assertEquals("VPCD tail-window 12", BenchmarkConfigOverrides.readDisplayName(arguments, "fallback"));
         Assert.assertEquals(PostProcessConfig.StrategyConfig.Mode.TAIL_WINDOW, strategy.mode);
         Assert.assertEquals(12, strategy.tailWindowTokenCount);
         Assert.assertEquals(24, strategy.chunkTokenCount);
