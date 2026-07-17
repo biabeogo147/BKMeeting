@@ -44,8 +44,8 @@ Use behavior-based identifiers in the runtime contract with no legacy aliases. R
 - [x] Build the canonical developer documentation and role-based learning path.
 - [x] Consolidate durable historical findings into five evidence records.
 - [x] Migrate plan lifecycle and documentation integrity tooling; remove obsolete documentation topology.
-- [ ] Update the counterpart repository's canonical BKMeeting links.
-- [ ] Run all repository gates, verify the report tree is unchanged, and close this plan.
+- [x] Update the counterpart repository's canonical BKMeeting links.
+- [x] Run all repository gates, verify the report tree is unchanged, and close this plan.
 
 Check a task only after its output and verification pass. Record evidence immediately after each task. A blocked plan remains in `active/` with its blocker documented.
 
@@ -66,15 +66,31 @@ Check a task only after its output and verification pass. Record evidence immedi
 - 2026-07-17: Added configuration contract tests first and observed the expected compile failure for the missing behavioral fields. Implemented the breaking rename across configuration, loader, decoder, inference, orchestration, tests, base assets, and benchmark labels; removed the unused buffering/allocation toggle. Both CPU and benchmark unit-test suites pass with unchanged execution semantics.
 - 2026-07-17: Rebuilt the canonical documentation as a role-based learning path covering onboarding, system context, source call chains, runtime configuration, testing, Qualcomm NPU operations, and the QDC benchmark contract. Documentation integrity scans 23 maintained Markdown files with zero link or heading-anchor findings.
 - 2026-07-17: Consolidated durable latency, output-contract, artifact, VPCD, and QNN findings into five checksum/behavior-based evidence records. Replaced the archive topology with the active/completed lifecycle and removed the superseded architecture, Qualcomm, experiment-history, and archived-plan trees after coverage review.
+- 2026-07-17: Updated and verified the sibling `quantized-viet-asr-model` documentation links; its full suite passed with `91 passed, 2 skipped` using a workspace pytest basetemp, and no pipeline source changed.
+- 2026-07-17: Final BKMeeting verification passed both unit suites, QNN package verification, benchmark APK assembly, documentation tests/integrity, naming/path/secret/generated-output audits, and whitespace checks. The immutable report tree remains `c0cce400a5d4321e447c694ac68012cf07c6b160`.
 
 ## Completion
 
 Fill this section only after every task and required gate passes.
 
-**Completion Status:** Active
+**Completion Status:** Completed
 
-**Verification Evidence:** Pending.
+**Verification Evidence:**
 
-**Canonical Docs Updated:** Pending.
+- `./gradlew :app:testCpuCompatDebugUnitTest :app:testQnnOfficialArm64BenchmarkUnitTest :app:verifyQnnRuntimePackageInputs :app:assembleQnnOfficialArm64Benchmark --no-daemon` — `BUILD SUCCESSFUL`.
+- `powershell.exe -File tools/docs/check-docs-integrity.test.ps1` — passed.
+- `powershell.exe -File tools/docs/check-docs-integrity.ps1` — 23 maintained Markdown files, zero warnings/failures.
+- Naming, machine-path, secret, generated-output, and removed-topology audits — passed on tracked text outside `docs/report/**`.
+- `git rev-parse HEAD:docs/report` — unchanged tree `c0cce400a5d4321e447c694ac68012cf07c6b160`.
+- `git diff --check` — passed.
+- Sibling `pytest --basetemp build/pytest-bkmeeting-doc-link-migration` — `91 passed, 2 skipped`; compileall and cross-repository target audit passed.
 
-**Repository Update Notes:** Pending.
+**Canonical Docs Updated:**
+
+- `README.md`, `AGENTS.md`, and `docs/README.md` — entrypoint, working agreement, and role-based learning path.
+- `docs/getting-started.md`, `docs/architecture.md`, `docs/source-code-guide.md`, and `docs/runtime-configuration.md` — onboarding and runtime contracts.
+- `docs/testing.md`, `docs/qualcomm-npu-operations.md`, and `docs/qdc-appium-benchmark.md` — verification and device operations.
+- `docs/evidence/**` — five retained behavior/checksum-based records.
+- `modelassets/README.md` — Android asset and handoff contract.
+
+**Repository Update Notes:** Numbered experiment identities and the legacy upstream repository name were removed from maintained tracked text outside the immutable report module. Runtime behavior/provider defaults/model bytes/UI flow remain unchanged; the QDC CPU–NPU benchmark plan remains active pending device access.
