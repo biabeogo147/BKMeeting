@@ -13,7 +13,7 @@ This repo is the source of truth for:
 
 ## Repo Boundary
 
-`python-model-test` is the upstream sibling repo for:
+`quantized-viet-asr-model` is the upstream sibling repo for:
 
 - model export
 - quantization
@@ -37,7 +37,7 @@ Do not move model-research logic into `BKMeeting` unless the task explicitly cha
 ## Validation Truth Rules
 
 - Never claim NPU success from emulator-only evidence.
-- Treat `python-model-test` as the source of truth for export, quantize, fixed-shape prep, and AI Hub artifact generation.
+- Treat `quantized-viet-asr-model` as the source of truth for export, quantize, fixed-shape prep, and AI Hub artifact generation.
 - Treat `BKMeeting` as the source of truth for Android runtime integration, packaging, smoke flows, and physical-device validation.
 - Fresh commands beat stale memory. Validation claims should name the exact task, script, or test that was rerun.
 - If a hosted-device result conflicts with emulator behavior, trust the hosted device for QNN/NPU questions and use the emulator for shared app logic and UI-contract questions.
@@ -53,7 +53,7 @@ Do not move model-research logic into `BKMeeting` unless the task explicitly cha
 - Leave `docs/report/**` alone unless the task is explicitly report work.
 - Keep canonical docs portable:
   - use repo-relative paths for `BKMeeting` files
-  - use placeholders such as `<BKMEETING_ROOT>`, `<PYTHON_MODEL_TEST_ROOT>`, `<ANDROID_SDK_ROOT>`, `<QAIRT_ROOT>`
+  - use placeholders such as `<BKMEETING_ROOT>`, `<QUANTIZED_MODEL_ROOT>`, `<ANDROID_SDK_ROOT>`, `<QAIRT_ROOT>`
   - avoid machine-local absolute paths
 
 ## Plan Writing And Closure Rules

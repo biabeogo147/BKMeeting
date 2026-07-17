@@ -1,0 +1,49 @@
+"""Mechanical validation for raw Android benchmark result sets."""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from typing import Mapping, Sequence
+
+from qdc_benchmark import CONFIGURATIONS, NPU_CONFIGURATION
+
+
+def validate_result_set(model: str, rows: Sequence[Mapping[str, object]]) -> None:
+    """Require a complete same-device, same-payload nine-run result set.
+
+    Args:
+        model: Canonical model family expected in every result.
+        rows: Parsed Android result mappings from one Automated Job.
+
+    Returns:
+        None.
+
+    Raises:
+        ValueError: If completeness, timing, placement, or provenance is invalid.
+    """
+    normalized = [dict(row) for row in rows]
+    counts = Counter(str(row.get("configuration")) for row in normalized)
+    if len(normalized) != 9 or any(counts[name] != 3 for name in CONFIGURATIONS):
+        raise ValueError("Result set must contain three runs for every configuration")
+    if any(row.get("schema_version") != 1 or row.get("model") != model for row in normalized):
+        raise ValueError("Result schema or model does not match the Appium package")
+    if any(
+        len(row.get("latency_ms", ())) != 100
+        or not all(math.isfinite(float(value)) for value in row.get("latency_ms", ()))
+        for row in normalized
+    ):
+        raise ValueError("Every result must contain 100 finite latency observations")
+    devices = {str(row.get("device_fingerprint", "")).strip() for row in normalized}
+    if len(devices) != 1 or "" in devices:
+        raise ValueError("All results must come from one physical device")
+    artifacts = {str(row.get("artifact_id", "")).strip() for row in normalized}
+    payloads = {str(row.get("payload_manifest_checksum", "")).strip() for row in normalized}
+    if len(artifacts) != 1 or "" in artifacts or len(payloads) != 1 or "" in payloads:
+        raise ValueError("All results must use one artifact and payload manifest")
+    npu_rows = [row for row in normalized if row.get("configuration") == NPU_CONFIGURATION]
+    if not all(
+        row.get("execution_provider") == "qnn-htp" and row.get("strict_npu") is True
+        for row in npu_rows
+    ):
+        raise ValueError("NPU results must use strict QNN HTP without fallback")

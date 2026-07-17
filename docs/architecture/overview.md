@@ -11,7 +11,7 @@ This document describes the maintained Android runtime shape of `BKMeeting`.
 - provider-aware CPU / QNN runtime wiring
 - official Android QNN packaging and device validation
 
-`python-model-test` remains the source of truth for:
+`quantized-viet-asr-model` remains the source of truth for:
 
 - model export
 - quantization

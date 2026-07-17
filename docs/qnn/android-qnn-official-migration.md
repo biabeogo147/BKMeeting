@@ -190,9 +190,9 @@ Goal:
 
 Key commands:
 
-```powershell
-python <PYTHON_MODEL_TEST_ROOT>\compile_precompiled.py --device "Samsung Galaxy S23 (Family)" --qairt-version 2.45
-.\gradlew.bat :app:assembleQnnOfficialArm64Debug --no-daemon
+```bash
+python <QUANTIZED_MODEL_ROOT>/compile_precompiled.py --device "Samsung Galaxy S23 (Family)" --qairt-version 2.45
+./gradlew :app:assembleQnnOfficialArm64Debug --no-daemon
 ```
 
 Result:

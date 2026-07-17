@@ -171,6 +171,14 @@ Interpretation rule:
 
 - if NPU seems slower than CPU, first check provider diagnostics and fallback reason before blaming raw model throughput
 
+### Model-level QDC Appium benchmark
+
+`qnnOfficialArm64Benchmark` is a separate debuggable build type. It uses ONNX Runtime QNN 1.24.3 and QNN runtime 2.45, but it does not inherit debug `modelassets`. Appium pushes one model-specific payload into external files and executes FP32 CPU, AIMET QDQ CPU, and compiled QNN HTP NPU in fresh processes on the same allocated phone.
+
+The in-app timer surrounds only `OrtSession.run()`. Tensor loading, dtype adaptation, output inspection, JSON writing, and Appium actions are outside the measured interval. Each configuration has three runs, each with 10 warm-ups and 100 measured invocations. Strict NPU sessions set `session.disable_cpu_ep_fallback=1`; a result is not valid NPU evidence merely because the request selected QNN.
+
+This is not realtime or end-to-end app performance. Zipformer measures the encoder only. VPCD measures one model invocation and excludes tokenizer/autoregressive host work. See [QDC Appium model benchmark](../qnn/qdc-appium-model-benchmark.md).
+
 ## Read next
 
 - `docs/qnn/playbook.md`

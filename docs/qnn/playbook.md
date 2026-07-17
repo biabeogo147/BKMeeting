@@ -171,6 +171,12 @@ From `python-model-test`, the maintained Android sync set is now:
 - `vpcd_balanced`
 - `precompiled_qnn_onnx` for VPCD retained strict validation
 
+## QDC Appium model benchmark
+
+The model-level CPU/NPU protocol uses a slim APK and one Appium ZIP per model. Build and package commands are documented in [QDC Appium model benchmark](qdc-appium-model-benchmark.md). Run Zipformer first; only submit the VPCD package after Zipformer produces nine complete raw results with strict HTP placement.
+
+Do not compare CPU from one handset with NPU from another. If QDC rejects the VPCD ZIP size, retain the active blocker and use an Interactive Session only for diagnosis; do not publish that fallback as an Automated Job comparison.
+
 ## Read next
 
 - `docs/architecture/overview.md`

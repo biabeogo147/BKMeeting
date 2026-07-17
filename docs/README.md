@@ -21,9 +21,10 @@ If you are new to the repo, read the docs in this order:
 5. `docs/qnn/qualcomm-official-pipeline-options.md`
 6. `docs/qnn/playbook.md`
 7. `docs/qnn/validation-log.md`
-8. `docs/improvement-process/README.md`
-9. `docs/plans/README.md`
-10. `docs/plans/active/`
+8. `docs/qnn/qdc-appium-model-benchmark.md`
+9. `docs/improvement-process/README.md`
+10. `docs/plans/README.md`
+11. `docs/plans/active/`
 
 ## Canonical doc map
 
@@ -46,6 +47,8 @@ If you are new to the repo, read the docs in this order:
   - the maintained end-to-end runbook from Python bundle prep to Snapdragon validation
 - `docs/qnn/validation-log.md`
   - dated validation results, blockers, and the current next step
+- `docs/qnn/qdc-appium-model-benchmark.md`
+  - minimal benchmark APK, Appium package contract, same-device CPU/NPU protocol, and QDC evidence collection
 
 ### Plans
 

@@ -50,7 +50,7 @@ Current fixtures:
 
 ## Current sync sources
 
-The Android repo consumes bundles produced by the sibling `python-model-test` workspace.
+The Android repo consumes bundles produced by the sibling `quantized-viet-asr-model` workspace.
 
 Maintained sync targets:
 
@@ -62,7 +62,7 @@ Maintained sync targets:
 
 ## Typical sync commands
 
-Run from `python-model-test/`.
+Run from `quantized-viet-asr-model/`.
 
 ### Zipformer FP32
 
