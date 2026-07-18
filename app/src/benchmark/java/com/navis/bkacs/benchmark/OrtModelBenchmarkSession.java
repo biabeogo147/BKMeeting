@@ -76,6 +76,9 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
                 runtime,
                 new AsrConfig.InferenceConfig()
         );
+        // Payload graphs are already prepared. Re-optimizing control-flow initializers on
+        // ONNX Runtime Android 1.24.3 can make otherwise valid fixed-shape models unloadable.
+        options.setOptimizationLevel(BenchmarkGraphOptimizationPolicy.level());
         File modelPath = resolveInsidePayload(request.artifactDirectory + "/model.onnx");
         long sessionStarted = SystemClock.elapsedRealtimeNanos();
         this.session = environment.createSession(modelPath.getAbsolutePath(), options);
@@ -196,6 +199,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
                      profiledRuntime,
                      new AsrConfig.InferenceConfig()
              )) {
+            options.setOptimizationLevel(BenchmarkGraphOptimizationPolicy.level());
             options.enableProfiling(prefix);
             File modelPath = resolveInsidePayload(request.artifactDirectory + "/model.onnx");
             try (OrtSession profiledSession = environment.createSession(
