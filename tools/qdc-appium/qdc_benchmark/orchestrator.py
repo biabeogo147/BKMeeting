@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
-from pathlib import Path
-from typing import Protocol
+from pathlib import Path, PurePosixPath
+from typing import Mapping, Protocol, Sequence
 
-from qdc_benchmark import balanced_runs
+from qdc_benchmark import NPU_CONFIGURATION, balanced_runs
 from qdc_benchmark.results import validate_result_set
 
 
@@ -114,4 +115,67 @@ def run_model_benchmark(
             collected.append(local)
     parsed = [json.loads(path.read_text(encoding="utf-8")) for path in collected]
     validate_result_set(model, parsed)
+    _pull_npu_profiles(
+        model=model,
+        rows=parsed,
+        results_root=results_root,
+        device_root=device_root,
+        adb=adb,
+    )
     return tuple(collected)
+
+
+def _pull_npu_profiles(
+    *,
+    model: str,
+    rows: Sequence[Mapping[str, object]],
+    results_root: Path,
+    device_root: str,
+    adb: AdbClient,
+) -> None:
+    """Pull checksum-verified NPU profiles into the raw QDC evidence directory.
+
+    Args:
+        model: Canonical model family used to namespace host logs.
+        rows: Validated nine-result set containing device-relative profile evidence.
+        results_root: Host/QDC root receiving the model evidence tree.
+        device_root: Device payload root containing result and profile files.
+        adb: Device adapter used to pull profile files.
+
+    Returns:
+        None.
+
+    Raises:
+        RuntimeError: If a profile path, local file, or checksum is invalid.
+    """
+    expected_parent = PurePosixPath("results/profiles")
+    profile_root = Path(results_root).resolve() / model / "raw" / "profiles"
+    seen_names: set[str] = set()
+    for row in rows:
+        if row.get("configuration") != NPU_CONFIGURATION:
+            continue
+        raw_path = str(row.get("profiling_artifact", ""))
+        relative = PurePosixPath(raw_path)
+        if (
+            "\\" in raw_path
+            or relative.is_absolute()
+            or relative.parent != expected_parent
+            or not relative.name
+        ):
+            raise RuntimeError(f"Invalid NPU profile path: {raw_path}")
+        if relative.name in seen_names:
+            raise RuntimeError(f"Duplicate NPU profile path: {raw_path}")
+        seen_names.add(relative.name)
+        local = (profile_root / relative.name).resolve()
+        if local.parent != profile_root:
+            raise RuntimeError(f"Invalid NPU profile path: {raw_path}")
+        adb.pull(device_root + "/" + relative.as_posix(), local)
+        if not local.is_file():
+            raise RuntimeError(f"NPU profile was not pulled: {local}")
+        expected_checksum = str(row.get("profiling_artifact_checksum", ""))
+        actual_checksum = hashlib.sha256(local.read_bytes()).hexdigest()
+        if actual_checksum != expected_checksum:
+            raise RuntimeError(
+                f"NPU profile checksum mismatch for {relative.name}: "
+                f"expected {expected_checksum}, got {actual_checksum}"
+            )

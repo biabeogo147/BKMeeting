@@ -77,6 +77,12 @@ adb shell am instrument -w -r \
 
 Diagnostics phải mô tả theo component, không chỉ “app dùng NPU”. Mixed architecture này là chủ đích.
 
+## QDC Automated Job evidence
+
+Appium ZIP được extract tại `/qdc/appium`; `tests/test_model_benchmark.py` phải tự thêm extracted package root trước khi import sibling `qdc_benchmark`. Local package-isolation gate phải collect generated ZIP với chỉ extracted `tests/` trên import path; repo root hoặc developer `PYTHONPATH` không được tham gia.
+
+Mỗi model job giữ 9 result JSON ở `/qdc/logs/<model>/raw/`. Chỉ sau khi result set đủ 9 và qua validation, Appium pull ba ONNX Runtime profile của NPU runs vào `/qdc/logs/<model>/raw/profiles/`. Chỉ chấp nhận device-relative path `results/profiles/<file>` và byte-level SHA-256 khớp result JSON; không promote NPU evidence nếu profile thiếu, path thoát khỏi directory này hoặc checksum sai.
+
 ## Troubleshooting theo thứ tự
 
 1. Checksum/manifest mismatch: quay lại artifact source; không sửa Android code.
@@ -84,8 +90,9 @@ Diagnostics phải mô tả theo component, không chỉ “app dùng NPU”. Mi
 3. Missing native library: chạy package verification, kiểm tra arm64 ABI và Maven runtime inputs.
 4. Session creation fail: đối chiếu QAIRT version, chipset target, `EPContext`/`model.bin` pair.
 5. CPU fallback: dùng strict mode và QNN profiling validation session; measured session không bật profiling nếu cần latency sạch.
-6. Output drift/collapse: dừng promotion, so quality fixture với pre-compile artifact.
-7. Release install fail do kích thước: dùng bundletool/split delivery; không ép single APK mà không đổi packaging architecture.
+6. QDC collection import fail: extract lại Appium ZIP và chạy package-isolation collection; kiểm tra `tests/` và sibling `qdc_benchmark/` cùng package root.
+7. Output drift/collapse: dừng promotion, so quality fixture với pre-compile artifact.
+8. Release install fail do kích thước: dùng bundletool/split delivery; không ép single APK mà không đổi packaging architecture.
 
 ## Promotion rule
 

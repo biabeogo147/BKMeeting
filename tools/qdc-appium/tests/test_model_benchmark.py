@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
+
+_PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+if str(_PACKAGE_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PACKAGE_ROOT))
 
 from appium import webdriver
 from appium.options.android import UiAutomator2Options
@@ -108,9 +113,8 @@ def test_model_benchmark() -> None:
     Returns:
         None.
     """
-    package_root = Path(__file__).resolve().parents[1]
     model = os.environ.get("BENCHMARK_MODEL") or __import__("json").loads(
-        (package_root / "payload" / "benchmark-manifest.json").read_text(encoding="utf-8")
+        (_PACKAGE_ROOT / "payload" / "benchmark-manifest.json").read_text(encoding="utf-8")
     )["model"]
     app_package = "com.navis.bkacs.benchmark"
     options = UiAutomator2Options()
@@ -125,7 +129,7 @@ def test_model_benchmark() -> None:
     try:
         paths = run_model_benchmark(
             model=model,
-            payload_root=package_root / "payload",
+            payload_root=_PACKAGE_ROOT / "payload",
             results_root=Path("/qdc/logs"),
             adb=SubprocessAdb(),
             driver=MinimalDriver(driver),

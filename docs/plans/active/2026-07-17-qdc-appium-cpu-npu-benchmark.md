@@ -40,9 +40,9 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 - [x] Add failing tests and implement raw tensor loading and CPU/QNN session execution.
 - [x] Add the slim benchmark build and minimal activity without production model assets.
 - [x] Add failing tests and implement Appium scheduling, device orchestration, validation, and ZIP64 packaging.
-- [ ] Build and locally verify the APK and both model-specific packages.
+- [x] Build and locally verify the APK and both model-specific packages.
 - [x] Update canonical Android/QNN documentation.
-- [x] Run all local gates and commit the source checkpoint.
+- [x] Re-run all local gates and commit the corrected source/package checkpoint.
 - [ ] Run Interactive Session smoke and both QDC Automated Jobs when access is provided.
 - [ ] Archive this plan only after device evidence is canonicalized.
 
@@ -67,6 +67,9 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 - 2026-07-17: Pre-device contract review found two blockers in the current harness: `quality_contract` is emitted as `finite-model-output` instead of model-specific parity, and `strict_npu` is inferred from the request rather than backed by validation profiling. These must be fixed under focused tests before rebuilding the APK and packages.
 - 2026-07-17: Upgraded result schema to record model-specific quality details, requested provider, HTP backend, disabled CPU fallback, profiler artifact/checksum, and observed QNN Execution Provider placement. Zipformer validates five retained emitted-token/transcript outputs; VPCD validates 25 teacher-forced top-1 decisions without claiming a full autoregressive result.
 - 2026-07-17: Full CPU and benchmark JVM gates, QNN runtime package verification, APK assembly, and Appium unit tests pass. The APK contains no production modelassets. Generated package checksums are APK `f537cd89...7078`, Zipformer ZIP `36d0aa69...d282`, and VPCD ZIP `95bf4e3b...380f`; all archives pass integrity checks.
+- 2026-07-18: Reproduced QDC job 704301 package collection with only extracted `tests/` on `sys.path`; RED was 4 failed/3 passed, including the exact `ModuleNotFoundError: No module named 'qdc_benchmark'`, absent NPU profile pulls, and missing path/checksum rejection. The entrypoint now bootstraps its extracted package root, and orchestration preserves nine-result validation before pulling three path-confined, SHA-256-verified ONNX Runtime profiles into `/qdc/logs/<model>/raw/profiles/`. Focused Appium unit tests pass 7/7, the isolated generated-package collection smoke passes 1/1, documentation integrity scans 24 canonical files with zero warnings, and `git diff --check` passes.
+- 2026-07-18: QDC job `704301` ended during pytest collection after 1 billed minute and never reached Appium, APK, model, CPU, or NPU execution. Rebuilt the verified packages after the import/profile fix: APK SHA-256 `f537cd89...7078`, Zipformer ZIP `58aaf255...6e58`, and VPCD ZIP `400bab61...67a`. Both ZIP64 archives pass full CRC checks, contain the fixed entrypoint, and preserve the validated payload manifests.
+- 2026-07-18: Re-ran the corrected host gates before upload. Both Android unit-test variants, QNN runtime package verification, benchmark APK assembly, all seven Appium unit tests, isolated extracted-package collection, documentation integrity, and `git diff --check` pass. The model repository passes `91 passed, 2 skipped` with a workspace `--basetemp`; the default Windows temporary directory remains inaccessible and is not a source failure.
 
 ## Completion
 

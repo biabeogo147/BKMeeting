@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -59,6 +62,45 @@ class PackageTest(unittest.TestCase):
                 package_manifest = json.loads(archive.read("package-manifest.json"))
                 self.assertEqual(64, len(package_manifest["payload_manifest_checksum"]))
 
+    def test_extracted_entrypoint_collects_when_only_tests_directory_is_on_sys_path(self) -> None:
+        """Collect the packaged test without relying on the repository import path."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            payload = root / "payload"
+            payload.mkdir()
+            (payload / "benchmark-manifest.json").write_text(
+                json.dumps({"schema_version": 1, "model": "zipformer", "artifact_id": "artifact"}),
+                encoding="utf-8",
+            )
+            package = root / "zipformer.zip"
+            build_test_package(
+                model="zipformer",
+                payload_root=payload,
+                source_root=Path(__file__).resolve().parents[1],
+                output_path=package,
+            )
+            extracted = root / "extracted"
+            with zipfile.ZipFile(package) as archive:
+                archive.extractall(extracted)
+
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-m",
+                    "pytest",
+                    "--collect-only",
+                    "-q",
+                    "test_model_benchmark.py",
+                ],
+                cwd=extracted / "tests",
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertEqual(0, completed.returncode, completed.stdout + completed.stderr)
+
 
 class ResultValidationTest(unittest.TestCase):
     """Validate raw QDC result completeness and provenance."""
@@ -76,7 +118,11 @@ class FakeAdb:
     """Record device commands while materializing pulled result files."""
 
     def __init__(self) -> None:
+        """Initialize deterministic profile content and evidence fields."""
         self.commands: list[tuple[str, ...]] = []
+        self.profile_bytes = b'{"cat":"Node","args":{"provider":"QNNExecutionProvider"}}\n'
+        self.profile_checksum = hashlib.sha256(self.profile_bytes).hexdigest()
+        self.profile_artifact = "results/profiles/profile-{run_index}.json"
 
     def run(self, *arguments: str) -> None:
         """Record one fake adb invocation."""
@@ -86,10 +132,17 @@ class FakeAdb:
         """Materialize one deterministic fake device result."""
         self.commands.append(("pull", remote, local.as_posix()))
         local.parent.mkdir(parents=True, exist_ok=True)
+        if local.parent.name == "profiles":
+            local.write_bytes(self.profile_bytes)
+            return
         stem = local.stem.removeprefix("result-")
         configuration, run_index = stem.rsplit("-", 1)
+        result = _fake_result(configuration, int(run_index))
+        if configuration.endswith("aihub-qnn-htp"):
+            result["profiling_artifact"] = self.profile_artifact.format(run_index=run_index)
+            result["profiling_artifact_checksum"] = self.profile_checksum
         local.write_text(
-            json.dumps(_fake_result(configuration, int(run_index))),
+            json.dumps(result),
             encoding="utf-8",
         )
 
@@ -114,8 +167,8 @@ class FakeDriver:
 class OrchestratorTest(unittest.TestCase):
     """Validate fresh-process execution and evidence collection."""
 
-    def test_runs_nine_fresh_processes_and_pulls_nine_results(self) -> None:
-        """Execute all configurations without merging CPU and NPU jobs."""
+    def test_runs_nine_fresh_processes_and_pulls_npu_profiles(self) -> None:
+        """Collect nine result JSON files and three raw NPU profiler artifacts."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             payload = root / "payload"
@@ -144,11 +197,53 @@ class OrchestratorTest(unittest.TestCase):
                 9,
                 sum(command[:3] == ("shell", "am", "start") for command in adb.commands),
             )
-            self.assertEqual(9, sum(command[0] == "pull" for command in adb.commands))
+            pulls = [command for command in adb.commands if command[0] == "pull"]
+            self.assertEqual(12, len(pulls))
+            profiles = sorted((results / "zipformer" / "raw" / "profiles").glob("*.json"))
+            self.assertEqual(3, len(profiles))
+            self.assertTrue(all(path.read_bytes() == adb.profile_bytes for path in profiles))
             self.assertEqual(
                 ("shell", "rm", "-rf", "/sdcard/Android/data/com.navis.bkacs.benchmark/files/benchmark"),
                 adb.commands[0],
             )
+
+    def test_rejects_npu_profile_outside_device_profile_directory(self) -> None:
+        """Reject a result that points outside the device profile directory."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            payload = root / "payload"
+            payload.mkdir()
+            adb = FakeAdb()
+            adb.profile_artifact = "results/profiles/..\\request.json"
+
+            with self.assertRaisesRegex(RuntimeError, "profile path"):
+                run_model_benchmark(
+                    model="zipformer",
+                    payload_root=payload,
+                    results_root=root / "results",
+                    adb=adb,
+                    driver=FakeDriver(),
+                    app_package="com.navis.bkacs.benchmark",
+                )
+
+    def test_rejects_npu_profile_with_wrong_checksum(self) -> None:
+        """Reject a pulled profile whose bytes do not match result provenance."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            payload = root / "payload"
+            payload.mkdir()
+            adb = FakeAdb()
+            adb.profile_checksum = "0" * 64
+
+            with self.assertRaisesRegex(RuntimeError, "profile checksum"):
+                run_model_benchmark(
+                    model="zipformer",
+                    payload_root=payload,
+                    results_root=root / "results",
+                    adb=adb,
+                    driver=FakeDriver(),
+                    app_package="com.navis.bkacs.benchmark",
+                )
 
 
 def _fake_result(configuration: str, run_index: int) -> dict[str, object]:

@@ -39,6 +39,8 @@ Result ghi:
 
 Tensor load, validation và aggregation nằm ngoài timing. Measured session không bật QNN profiling; một validation session riêng có thể bật profiling để chứng minh placement.
 
+Appium giữ nguyên 9 result JSON tại `/qdc/logs/<model>/raw/`. Sau khi toàn bộ result set qua schema/model/device/payload/quality/placement validation, ba NPU launch phải pull raw ONNX Runtime profile từ chính xác `results/profiles/<file>` trên device vào `/qdc/logs/<model>/raw/profiles/<file>`. Path tuyệt đối, path traversal, tên trùng, file thiếu hoặc SHA-256 không khớp `profiling_artifact_checksum` đều là job failure.
+
 ## Balanced schedule
 
 ```text
@@ -75,8 +77,11 @@ Không đặt pass/fail performance threshold khi chưa có product budget. Regr
 ```bash
 ./gradlew :app:testQnnOfficialArm64BenchmarkUnitTest
 ./gradlew :app:assembleQnnOfficialArm64Benchmark
-python -m pytest tools/qdc-appium/tests
+cd tools/qdc-appium
+python -m pytest unit
 ```
+
+Mỗi generated ZIP phải chứa `tests/test_model_benchmark.py` và sibling `qdc_benchmark/`. Entrypoint bootstrap extracted package root trước khi import sibling package, vì QDC có thể collect với chỉ `/qdc/appium/tests` trên `sys.path`. Unit package-isolation smoke extract một generated package và chạy `pytest --collect-only` trong isolated mode để ngăn repo root/PYTHONPATH che lỗi packaging.
 
 Source và two package structures phải được local-verify trước khi mở QDC. Khi có access, chạy smoke đủ CPU FP32, CPU QDQ và NPU cho Zipformer; chỉ submit full Zipformer job khi smoke xanh, rồi mới thực hiện VPCD.
 
