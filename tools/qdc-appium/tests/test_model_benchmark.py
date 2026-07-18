@@ -123,7 +123,7 @@ def test_model_benchmark() -> None:
     options.app_activity = "com.navis.bkacs.benchmark.BenchmarkActivity"
     options.no_reset = True
     driver = webdriver.Remote(
-        os.environ.get("APPIUM_SERVER_URL", "http://127.0.0.1:4723"),
+        os.environ.get("APPIUM_SERVER_URL", "http://127.0.0.1:4723/wd/hub"),
         options=options,
     )
     try:

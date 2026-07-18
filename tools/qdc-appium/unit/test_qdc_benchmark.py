@@ -101,6 +101,14 @@ class PackageTest(unittest.TestCase):
 
             self.assertEqual(0, completed.returncode, completed.stdout + completed.stderr)
 
+    def test_entrypoint_uses_the_qdc_appium_base_path_by_default(self) -> None:
+        """Require the WebDriver endpoint documented by Qualcomm Device Cloud."""
+        entrypoint = (
+            Path(__file__).resolve().parents[1] / "tests" / "test_model_benchmark.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("http://127.0.0.1:4723/wd/hub", entrypoint)
+
 
 class ResultValidationTest(unittest.TestCase):
     """Validate raw QDC result completeness and provenance."""

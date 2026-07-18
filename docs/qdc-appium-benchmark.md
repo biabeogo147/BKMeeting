@@ -81,7 +81,7 @@ cd tools/qdc-appium
 python -m pytest unit
 ```
 
-Mỗi generated ZIP phải chứa `tests/test_model_benchmark.py` và sibling `qdc_benchmark/`. Entrypoint bootstrap extracted package root trước khi import sibling package, vì QDC có thể collect với chỉ `/qdc/appium/tests` trên `sys.path`. Unit package-isolation smoke extract một generated package và chạy `pytest --collect-only` trong isolated mode để ngăn repo root/PYTHONPATH che lỗi packaging.
+Mỗi generated ZIP phải chứa `tests/test_model_benchmark.py` và sibling `qdc_benchmark/`. Entrypoint bootstrap extracted package root trước khi import sibling package, vì QDC có thể collect với chỉ `/qdc/appium/tests` trên `sys.path`. Unit package-isolation smoke extract một generated package và chạy `pytest --collect-only` trong isolated mode để ngăn repo root/PYTHONPATH che lỗi packaging. WebDriver kết nối tới QDC-managed Appium server qua base path chính thức `http://127.0.0.1:4723/wd/hub`; chỉ dùng `APPIUM_SERVER_URL` khi môi trường chạy cung cấp override rõ ràng.
 
 Source và two package structures phải được local-verify trước khi mở QDC. Khi có access, chạy smoke đủ CPU FP32, CPU QDQ và NPU cho Zipformer; chỉ submit full Zipformer job khi smoke xanh, rồi mới thực hiện VPCD.
 
