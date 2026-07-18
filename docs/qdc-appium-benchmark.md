@@ -87,7 +87,24 @@ python -m pytest unit
 
 Mỗi generated ZIP phải chứa `tests/test_model_benchmark.py` và sibling `qdc_benchmark/`. Entrypoint bootstrap extracted package root trước khi import sibling package, vì QDC có thể collect với chỉ `/qdc/appium/tests` trên `sys.path`. Unit package-isolation smoke extract một generated package và chạy `pytest --collect-only` trong isolated mode để ngăn repo root/PYTHONPATH che lỗi packaging. WebDriver kết nối tới QDC-managed Appium server qua base path chính thức `http://127.0.0.1:4723/wd/hub`; chỉ dùng `APPIUM_SERVER_URL` khi môi trường chạy cung cấp override rõ ràng.
 
-Source và two package structures phải được local-verify trước khi mở QDC. Khi có access, chạy smoke đủ CPU FP32, CPU QDQ và NPU cho Zipformer; chỉ submit full Zipformer job khi smoke xanh, rồi mới thực hiện VPCD.
+Source và hai package structures phải được local-verify trước khi mở QDC. Lần chạy 2026-07-18 không mở Interactive Session: full Zipformer Automated Job đồng thời làm smoke và measurement; chỉ sau khi job này hợp lệ mới submit VPCD.
+
+## Kết quả 2026-07-18
+
+Cả hai comparison đều hợp lệ trên Snapdragon 8 Gen 2 HDK8550, Android 14/API 34. Mỗi configuration có 300 observations; NPU placement được chứng minh bằng `QNNExecutionProvider`, `libQnnHtp.so`, HTP v73 trên CDSP và strict CPU-fallback disable.
+
+| Model boundary | FP32 CPU median | QDQ CPU median | NPU median | FP32 CPU / NPU | QDQ CPU / NPU |
+|---|---:|---:|---:|---:|---:|
+| Zipformer encoder | 545.577 ms | 669.529 ms | 431.728 ms | 1.264× | 1.551× |
+| VPCD invocation | 2,482.567 ms | 2,591.874 ms | 625.446 ms | 3.969× | 4.144× |
+
+QDQ CPU chậm hơn FP32 CPU 22.72% với Zipformer và 4.40% với VPCD; lợi ích của artifact quantized xuất hiện khi deployment sang HTP, không phải chỉ từ representation QDQ trên CPU. Zipformer đạt transcript parity `5/5`; VPCD đạt teacher-forced first-five top-1 `25/25`. VPCD job không chạy full autoregressive loop nên không tuyên bố restored-output parity trên device.
+
+- Zipformer QDC job: [704393](https://qdc.qualcomm.com/reports/job/automated/704393).
+- VPCD QDC job: [704409](https://qdc.qualcomm.com/reports/job/automated/704409).
+- Canonical report: `<QUANTIZED_MODEL_ROOT>/docs/evidence/2026-07-17-qdc-appium-cpu-npu-performance.md`.
+
+Hai jobs dùng hai physical device serial khác nhau dù cùng target class và fingerprint image; không so latency tuyệt đối chéo model như cùng một máy.
 
 ## Giới hạn
 
@@ -96,4 +113,4 @@ Source và two package structures phải được local-verify trước khi mở
 - Fixtures là fixed-shape model inputs, không phải 100 audio records.
 - Đây chưa phải startup, thermal, battery hay user-flow benchmark của production app.
 
-Kế hoạch đang thực thi nằm tại [active QDC benchmark plan](plans/active/2026-07-17-qdc-appium-cpu-npu-benchmark.md).
+Operational history và closure evidence nằm tại [completed QDC benchmark plan](plans/completed/2026-07-17-qdc-appium-cpu-npu-benchmark.md).

@@ -1,12 +1,12 @@
 # Qualcomm Device Cloud Appium CPU-NPU Benchmark Implementation Plan
 
-**Status:** Active
+**Status:** Completed
 
 **Goal:** Build a minimal BKMeeting Android harness and Appium package that measure FP32 CPU, AIMET QDQ CPU, and compiled QNN HTP NPU model performance on one physical device per model.
 
 **Scope:** Add a slim benchmark build, model-level runner, minimal activity, Appium automation, packaging, tests, and physical-device evidence. Do not change the production UI, deployment defaults, model recipes, or AI Hub compiled bytes.
 
-**Counterpart plan:** `quantized-viet-asr-model/docs/plans/active/2026-07-17-qdc-appium-cpu-npu-benchmark.md`.
+**Counterpart plan:** `quantized-viet-asr-model/docs/plans/completed/2026-07-17-qdc-appium-cpu-npu-benchmark.md`.
 
 ## Options Considered
 
@@ -43,8 +43,8 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 - [x] Build and locally verify the APK and both model-specific packages.
 - [x] Update canonical Android/QNN documentation.
 - [x] Re-run all local gates and commit the corrected source/package checkpoint.
-- [ ] Run Interactive Session smoke and both QDC Automated Jobs when access is provided.
-- [ ] Archive this plan only after device evidence is canonicalized.
+- [x] Run both QDC Automated Jobs; use the complete Zipformer job as smoke and measurement before submitting VPCD.
+- [x] Archive this plan only after device evidence is canonicalized.
 
 ## Verification Gates
 
@@ -63,7 +63,7 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 - 2026-07-17: All four Gradle gates and four fake-adb/Appium package tests pass. Canonical documentation integrity passes; the built APK contains zero model entries and 18 QNN/ONNX Runtime package entries.
 - 2026-07-17: Real Zipformer/VPCD ZIPs and emulator/device smoke remain blocked on upstream payloads. Android finite-output smoke is not treated as transcript/top-1 quality evidence; final aggregation will remain invalid until the upstream model-specific quality contract is attached.
 - 2026-07-17: Committed the verified Android/Appium source checkpoint as `ee96d7b`. Python caches were removed from the commit and repository ignore rules now prevent them from entering later QDC package work.
-- 2026-07-17: QDC portal capability was verified without creating a job: Android APK and Appium Python ZIP are separate uploads, saved assets are supported, and the available selected target is Snapdragon 8 Gen 2 HDK8550 on Android 16 with a 120-minute per-device limit. No device time was consumed.
+- 2026-07-17: QDC portal capability was verified without creating a job: Android APK and Appium Python ZIP are separate uploads, saved assets are supported, and the available selected target is Snapdragon 8 Gen 2 HDK8550 with a 120-minute per-device limit. No device time was consumed. The eventual Appium capability and device fingerprint establish Android 14/API 34; the portal label `Android U` is not treated as Android 16 evidence.
 - 2026-07-17: Pre-device contract review found two blockers in the current harness: `quality_contract` is emitted as `finite-model-output` instead of model-specific parity, and `strict_npu` is inferred from the request rather than backed by validation profiling. These must be fixed under focused tests before rebuilding the APK and packages.
 - 2026-07-17: Upgraded result schema to record model-specific quality details, requested provider, HTP backend, disabled CPU fallback, profiler artifact/checksum, and observed QNN Execution Provider placement. Zipformer validates five retained emitted-token/transcript outputs; VPCD validates 25 teacher-forced top-1 decisions without claiming a full autoregressive result.
 - 2026-07-17: Full CPU and benchmark JVM gates, QNN runtime package verification, APK assembly, and Appium unit tests pass. The APK contains no production modelassets. Generated package checksums are APK `f537cd89...7078`, Zipformer ZIP `36d0aa69...d282`, and VPCD ZIP `95bf4e3b...380f`; all archives pass integrity checks.
@@ -75,15 +75,19 @@ BKMeeting provides one slim `qnnOfficialArm64Benchmark` APK and two sequential m
 - 2026-07-18: Re-ran both Android unit variants, QNN package verification, benchmark APK assembly, eight Appium unit tests, canonical documentation integrity, archive inspection, and `git diff --check`; all pass. The replacement APK contains zero model entries, is 97,206,286 bytes, and has SHA-256 `c9688dc9...7992`. The already-verified Zipformer payload ZIP remains unchanged at SHA-256 `bef61d50...13e9`.
 - 2026-07-18: QDC job `704377` completed the first FP32 CPU and AIMET QDQ CPU launches, each with 100 measured inferences, then failed after the measured NPU run when the separate placement-validation session loaded `EPContext`. Android evidence identifies missing QNN provider option `profiling_file_path` while `profiling_level=basic`; this is a proof-session configuration failure, not an artifact incompatibility or measured-session fallback. Added a RED/GREEN benchmark configurer test and supply a payload-confined QNN CSV path while retaining the ONNX Runtime JSON provider-event proof.
 - 2026-07-18: Re-ran all four Android gates, eight Appium unit tests, documentation integrity, slim-APK inspection, and diff validation after the QNN profiler fix; all pass. Replacement APK SHA-256 is `10bd98ae...31c1`, size 97,207,646 bytes, with zero model entries. Zipformer/VPCD payload ZIPs remain byte-identical because this correction is Android-only.
+- 2026-07-18: QDC Zipformer job `704393` passed the complete nine-process Appium schedule on Snapdragon 8 Gen 2 HDK8550. Downloaded evidence contains 900 measured inferences, three QNN placement profiles, transcript parity `5/5`, strict `libQnnHtp.so` execution with CPU fallback disabled, and one consistent device/payload fingerprint. At this checkpoint VPCD job `704409` was still running on the same target class.
+- 2026-07-18: QDC VPCD job `704409` passed with 900 measured inferences, three checksum-verified NPU profiles, teacher-forced top-1 `25/25`, strict HTP placement and one consistent device/payload fingerprint. Both model comparisons are valid; VPCD uses a second physical HDK serial, so cross-model latency is not treated as same-device evidence.
+- 2026-07-18: Synchronized the Android benchmark and Qualcomm operations guides with final CPU/NPU medians, job links, device truth, quality boundaries and upstream canonical report. Raw QDC results remain ignored build evidence.
+- 2026-07-18: Final verification reran all 61 Gradle tasks successfully, including both unit variants, QNN runtime input verification and benchmark APK assembly. Appium tests passed `8/8`; both ZIPs passed complete archive reads; the rebuilt APK contains zero model entries; documentation integrity scanned 24 canonical files with zero warnings; naming/path/secret and whitespace gates passed.
 
 ## Completion
 
 Fill this section only after every task and required gate passes.
 
-**Completion Status:** Active
+**Completion Status:** Completed on 2026-07-18.
 
-**Verification Evidence:** Pending.
+**Verification Evidence:** QDC jobs `704393` and `704409` passed on Snapdragon 8 Gen 2 HDK8550 targets. Each model produced nine results, 900 timed calls and three checksum-verified QNN profiles. Device logs prove Android 14/API 34, `libQnnHtpV73Skel.so` on CDSP and strict no-fallback execution. Fresh Gradle, Appium, archive, APK, documentation-integrity, naming/path/secret and diff gates passed.
 
-**Canonical Docs Updated:** Pending.
+**Canonical Docs Updated:** `docs/qdc-appium-benchmark.md` records the complete execution contract and device summary. `docs/qualcomm-npu-operations.md` records current jobs, speedups, quality and placement evidence. The full statistical report remains owned by `<QUANTIZED_MODEL_ROOT>/docs/evidence/2026-07-17-qdc-appium-cpu-npu-performance.md`.
 
-**Repository Update Notes:** Pending.
+**Repository Update Notes:** Android/Appium fixes were committed at four source checkpoints before successful jobs. This closure commits documentation and plan lifecycle only. Production UI, provider defaults, modelassets and deployment behavior remain unchanged; generated APKs, ZIPs and raw logs stay ignored.

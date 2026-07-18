@@ -83,6 +83,15 @@ Appium ZIP được extract tại `/qdc/appium`; `tests/test_model_benchmark.py`
 
 Mỗi model job giữ 9 result JSON ở `/qdc/logs/<model>/raw/`. Chỉ sau khi result set đủ 9 và qua validation, Appium pull ba ONNX Runtime profile của NPU runs vào `/qdc/logs/<model>/raw/profiles/`. Chỉ chấp nhận device-relative path `results/profiles/<file>` và byte-level SHA-256 khớp result JSON; không promote NPU evidence nếu profile thiếu, path thoát khỏi directory này hoặc checksum sai.
 
+Lần chạy hợp lệ ngày 2026-07-18 dùng Snapdragon 8 Gen 2 HDK8550, Android 14/API 34:
+
+| Model boundary | QDC job | FP32 CPU / NPU | QDQ CPU / NPU | Quality gate |
+|---|---|---:|---:|---|
+| Zipformer encoder | [704393](https://qdc.qualcomm.com/reports/job/automated/704393) | 1.264× | 1.551× | transcript parity `5/5` |
+| VPCD invocation | [704409](https://qdc.qualcomm.com/reports/job/automated/704409) | 3.969× | 4.144× | teacher-forced top-1 `25/25` |
+
+Cả sáu NPU runs có `libQnnHtp.so`, CPU fallback bị tắt, ONNX Runtime profile thuộc `QNNExecutionProvider` và Android log mở `libQnnHtpV73Skel.so` trên CDSP. Báo cáo đầy đủ nằm tại `<QUANTIZED_MODEL_ROOT>/docs/evidence/2026-07-17-qdc-appium-cpu-npu-performance.md`. Evidence này xác nhận model-level runtime; nó không gỡ production-sync blocker và không thay strict app smoke.
+
 ## Troubleshooting theo thứ tự
 
 1. Checksum/manifest mismatch: quay lại artifact source; không sửa Android code.
