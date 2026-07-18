@@ -185,6 +185,10 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
                 profileDirectory,
                 "ort-qnn-" + request.configuration + "-" + request.runIndex
         ).getAbsolutePath();
+        File qnnProfile = new File(
+                profileDirectory,
+                "qnn-" + request.configuration + "-" + request.runIndex + ".csv"
+        ).getCanonicalFile();
         RuntimeConfig defaults = new RuntimeConfig();
         RuntimeConfig profiledRuntime = new RuntimeConfig(
                 ExecutionMode.QNN_HTP_STRICT,
@@ -193,7 +197,9 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
                 true
         );
         String profilePath;
-        try (OrtSession.SessionOptions options = new OrtSessionOptionsFactory().createRaw(
+        try (OrtSession.SessionOptions options = new OrtSessionOptionsFactory(
+                     new BenchmarkQnnProfilingConfigurer(qnnProfile)
+             ).createRaw(
                      RuntimeProvider.QNN_HTP,
                      true,
                      profiledRuntime,

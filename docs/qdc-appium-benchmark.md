@@ -39,6 +39,8 @@ Result ghi:
 
 Tensor load, validation và aggregation nằm ngoài timing. Measured session không bật QNN profiling; một validation session riêng có thể bật profiling để chứng minh placement.
 
+Placement validation bật ONNX Runtime JSON profiling và QNN `basic` profiling. QNN provider nhận `profiling_file_path` trỏ tới một CSV tạm dưới `results/profiles/`; thiếu option này làm `EPContext` bị từ chối ngay khi tạo session trên ONNX Runtime QNN 1.24.3. Evidence công khai vẫn dùng checksum của ONNX Runtime JSON và chỉ đạt khi file đó có node event thuộc `QNNExecutionProvider`; QNN CSV là dữ liệu chẩn đoán backend, không nằm trong measured latency.
+
 Các ONNX trong payload đã được prepare/quantize trước khi đóng gói. Benchmark đặt graph optimization của ONNX Runtime Android thành `NO_OPT` cho cả measured session và placement-validation session: không tối ưu lại graph trên thiết bị, giữ nguyên Quantize/Dequantize scope và tránh lỗi initializer của ONNX Runtime 1.24.3 khi xử lý lại control-flow graph Zipformer. Quy tắc này chỉ áp dụng cho benchmark source set; production runtime vẫn giữ policy riêng của ứng dụng.
 
 Appium giữ nguyên 9 result JSON tại `/qdc/logs/<model>/raw/`. Sau khi toàn bộ result set qua schema/model/device/payload/quality/placement validation, ba NPU launch phải pull raw ONNX Runtime profile từ chính xác `results/profiles/<file>` trên device vào `/qdc/logs/<model>/raw/profiles/<file>`. Path tuyệt đối, path traversal, tên trùng, file thiếu hoặc SHA-256 không khớp `profiling_artifact_checksum` đều là job failure.
