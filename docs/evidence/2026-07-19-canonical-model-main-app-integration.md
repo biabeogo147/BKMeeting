@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Host integration và model-level benchmark trên Qualcomm HTP đã đạt. Main-app physical-device gate vẫn đang tiếp tục; tài liệu này không đánh dấu plan hoàn thành cho tới khi luồng app chính đạt exact output `10/10` và controlled fail-fast gate.
+Host integration và model-level benchmark trên Qualcomm HTP đã đạt. Main-app physical-device run đã hoàn tất nhưng exact CPU–NPU parity chỉ đạt `8/10`; plan không được đóng và NPU artifact không được promote từ evidence này.
 
 ## Runtime contract đã kiểm chứng
 
@@ -58,14 +58,61 @@ QDC job `704739` phát hiện fixture path được resolve từ outer benchmark
 
 Không có model byte, quantization scope, provider default hoặc production UI nào thay đổi trong fix này.
 
+## Main-app physical-device result
+
+Interactive Session [704755](https://qdc.qualcomm.com/reports/job/interactive/704755)
+chạy trên HDK8550, Android 14/API 34, device serial `e4f08eb1`.
+
+Strict-load test đạt trong `2.976 s`. Log chứng minh:
+
+- `QNNExecutionProvider` và `libQnnHtp.so`;
+- `libQnnHtpV73Skel.so` trên CDSP domain 3;
+- retained compiled checksums đúng;
+- Zipformer decoder/joiner và VPCD tokenizer giữ CPU.
+
+Full app instrumentation:
+
+| Surface | Elapsed cho 10 samples | Raw exact | Final exact |
+|---|---:|---:|---:|
+| FP32 CPU | 1,126.091 s | control | control |
+| QNN HTP | 385.502 s | `8/10` | `8/10` |
+| QNN HTP repeat | 393.335 s | `8/10` | `8/10` |
+
+NPU giảm tổng instrumentation elapsed time khoảng `2.921×` so với CPU. Hai NPU
+runs tự khớp raw/final `10/10`, nên runtime deterministic.
+
+Hai mismatches:
+
+- `sample-1`: `... HAI MƯƠI NĂM ...` thành `... HAI MƯƠI LĂM ...`; final
+  đổi từ chuỗi chứa `21/12/2020, năm` thành `21/12/2025`.
+- `sample-8`: NPU bỏ từ đầu `MỘT`; final đổi từ `Một số tiền...` thành
+  `Số tiền...`.
+
+Việc tạm xóa local copied encoder không tạo failure vì
+`ModelArtifactRepository` kiểm tra checksum và tự materialize lại từ packaged
+asset. Đây là self-healing đúng thiết kế, không được ghi nhận như controlled
+fail-fast pass.
+
+Machine-readable records nằm trong ignored
+`build/qdc-device-results/main-app/`.
+
+Evidence SHA-256:
+
+- `cpu.json`: `ac28e9788b6b92e8587ed6ad56f44171967c3608d68c1428818c4397e12c0d68`.
+- `npu.json` và `npu-repeat.json`: `4b2ee7f7fe3524e106a90cdf552dca2edd9f889899977a7c3e660f08e015fe94`.
+- `comparison.json`: `b16dc7896df297c5be1860dfa8c1f3267ece557ee429d7176748306b9223a265`.
+
 ## Gate còn lại
 
-Chưa được phép đóng active plan cho tới khi một physical-device main-app run chứng minh:
+Chưa được phép đóng active plan cho tới khi:
 
 1. năm Zipformer fixtures chạy strict HTP và transcript parity `5/5`;
 2. năm VPCD fixtures chạy strict HTP và parity contract đạt;
-3. cả mười bundled audio samples đạt exact raw/final output `10/10` so với canonical FP32 golden;
+3. cả mười bundled audio samples đạt exact raw/final output `10/10` so với canonical FP32 golden; current result là `8/10`;
 4. missing/invalid component tạo fail-fast diagnostic có model, component, artifact ID và requested provider;
 5. logcat, QNN profile, output JSON và screenshots được lưu làm evidence.
 
-Benchmark hiện tại chỉ đo model boundary, không thay thế streaming/UI/end-to-end app validation.
+Model-level benchmark hợp lệ không thay thế gate này. Hướng tiếp theo cần một
+quyết định có chủ đích: cải thiện/recompile quantized Zipformer encoder để đạt
+exact gate, hoặc thay đổi acceptance contract dựa trên quality metrics; không
+được tự nới threshold trong plan hiện tại.
