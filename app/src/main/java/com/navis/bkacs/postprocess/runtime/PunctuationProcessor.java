@@ -38,7 +38,7 @@ public class PunctuationProcessor {
                 this.config,
                 sessionManager,
                 new OrtPunctuationTokenizer(
-                        paths.bundleManifest,
+                        paths.artifactManifest,
                         tokenizerSessionManager,
                         paths.tokenizerToModelIdMapPath,
                         paths.modelToTokenizerIdMapPath

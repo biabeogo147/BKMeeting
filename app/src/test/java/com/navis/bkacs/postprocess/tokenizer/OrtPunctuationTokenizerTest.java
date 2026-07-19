@@ -1,15 +1,12 @@
 package com.navis.bkacs.postprocess.tokenizer;
 
-import com.google.gson.JsonObject;
-import com.navis.bkacs.modelbundle.ModelBundleManifest;
+import com.navis.bkacs.modelartifact.ModelArtifactManifest;
 
 import org.junit.Assert;
 import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 public class OrtPunctuationTokenizerTest {
     @Test
@@ -103,39 +100,25 @@ public class OrtPunctuationTokenizerTest {
         Assert.assertEquals("", tokenizer.decode(Collections.emptyList()));
     }
 
-    private static ModelBundleManifest manifest() {
+    private static ModelArtifactManifest manifest() {
         return manifest(null);
     }
 
-    private static ModelBundleManifest manifest(String inputTextCase) {
-        JsonObject metadata = new JsonObject();
-        metadata.addProperty("pad_token_id", 1);
-        metadata.addProperty("eos_token_id", 2);
-        metadata.addProperty("decoder_start_token_id", 2);
-        metadata.addProperty("max_source_length", 4);
-        if (inputTextCase != null) {
-            metadata.addProperty("input_text_case", inputTextCase);
-        }
-
-        Map<String, String> artifacts = new LinkedHashMap<>();
-        artifacts.put("model", "model.mobile.onnx");
-        artifacts.put("tokenizer_encode", "tokenizer.encode.onnx");
-        artifacts.put("tokenizer_decode", "tokenizer.decode.onnx");
-        artifacts.put("tokenizer_to_model_id_map", "tokenizer.to_model_id_map.json");
-        artifacts.put("model_to_tokenizer_id_map", "tokenizer.from_model_id_map.json");
-
-        return new ModelBundleManifest(
-                1,
-                "vpcd",
-                "bartpho-seq2seq",
-                "tourmii/vietnamese-punc-cap-denorm-v1",
-                "vpcd_balanced",
-                "models/punctuation/vpcd/vpcd_balanced",
-                "text_seq2seq",
-                artifacts,
-                new LinkedHashMap<>(),
-                metadata
-        );
+    private static ModelArtifactManifest manifest(String inputTextCase) {
+        String textCase = inputTextCase == null ? "lower" : inputTextCase;
+        return ModelArtifactManifest.fromJson("{"
+                + "\"schema_version\":2,\"artifact_id\":\"vpcd__canonical\","
+                + "\"components\":[{"
+                + "\"role\":\"model\",\"file\":\"artifacts/vpcd/model.onnx\","
+                + "\"format\":\"onnx\",\"precision\":\"fp32\","
+                + "\"quantization_engine\":\"none\",\"quantization_scope\":\"none\","
+                + "\"execution_target\":\"cpu\","
+                + "\"checksum\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+                + "}],\"runtime_metadata\":{"
+                + "\"pad_token_id\":1,\"eos_token_id\":2,"
+                + "\"decoder_start_token_id\":2,\"max_source_length\":4,"
+                + "\"input_text_case\":\"" + textCase + "\""
+                + "}}");
     }
 
     private static final class FakeSessionRunner implements OrtPunctuationTokenizer.SessionRunner {

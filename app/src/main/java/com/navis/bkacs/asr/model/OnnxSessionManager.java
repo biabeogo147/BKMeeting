@@ -54,56 +54,35 @@ public class OnnxSessionManager {
         if (environment == null) {
             environment = OrtEnvironment.getEnvironment();
         }
-        String modelName = modelConfig == null ? null : modelConfig.modelName;
+        String artifactId = paths == null || paths.descriptor == null
+                ? ""
+                : paths.descriptor.artifactId;
         AsrProviderAssignment assignment = AsrProviderAssignment.resolve(
-                modelName,
-                paths == null ? null : paths.bundleManifest,
+                paths == null ? null : paths.artifactManifest,
                 activeRuntime
         );
 
         try {
-            if (shouldProbeAutoQnn(activeRuntime, assignment)) {
-                createSessions(paths, config, activeRuntime, assignment.forStrictProbe());
-                closeSessionsOnly();
-            }
             createSessions(paths, config, activeRuntime, assignment);
             diagnostics = RuntimeDiagnostics.builder("asr")
                     .requestedMode(activeRuntime.executionMode)
                     .selectedMode(assignment.requestsQnn() ? activeRuntime.executionMode : ExecutionMode.CPU_ONLY)
-                    .modelName(modelName)
+                    .modelName(artifactId)
                     .asrProviders(assignment.encoderProvider, assignment.decoderProvider, assignment.joinerProvider)
                     .build();
         } catch (Throwable error) {
             closeSessionsOnly();
-            if (activeRuntime.executionMode != ExecutionMode.AUTO_QNN_HTP_THEN_CPU || !assignment.requestsQnn()) {
-                if (error instanceof OrtException) {
-                    throw (OrtException) error;
-                }
-                if (error instanceof RuntimeException) {
-                    throw (RuntimeException) error;
-                }
-                if (error instanceof Error) {
-                    throw (Error) error;
-                }
-                throw new RuntimeException(error);
+            if (error instanceof OrtException) {
+                throw (OrtException) error;
             }
-
-            AsrProviderAssignment fallback = AsrProviderAssignment.cpuOnly(activeRuntime.executionMode, modelName);
-            createSessions(paths, config, new RuntimeConfig(), fallback);
-            diagnostics = RuntimeDiagnostics.builder("asr")
-                    .requestedMode(activeRuntime.executionMode)
-                    .selectedMode(ExecutionMode.CPU_ONLY)
-                    .modelName(modelName)
-                    .asrProviders(fallback.encoderProvider, fallback.decoderProvider, fallback.joinerProvider)
-                    .fallbackReason(error.getClass().getSimpleName() + ": " + error.getMessage())
-                    .build();
+            if (error instanceof RuntimeException) {
+                throw (RuntimeException) error;
+            }
+            if (error instanceof Error) {
+                throw (Error) error;
+            }
+            throw new RuntimeException(error);
         }
-    }
-
-    private static boolean shouldProbeAutoQnn(RuntimeConfig runtimeConfig, AsrProviderAssignment assignment) {
-        return runtimeConfig.executionMode == ExecutionMode.AUTO_QNN_HTP_THEN_CPU
-                && assignment.requestsQnn()
-                && !assignment.strictQnn;
     }
 
     private void createSessions(

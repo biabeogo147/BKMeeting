@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 _PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 if str(_PACKAGE_ROOT) not in sys.path:
     sys.path.insert(0, str(_PACKAGE_ROOT))
@@ -107,15 +109,20 @@ def _terminal_status(driver):
     return element if value in {"COMPLETED", "FAILED"} else False
 
 
+@pytest.mark.skipif(
+    not (_PACKAGE_ROOT / "package-manifest.json").is_file(),
+    reason="QDC package manifest is created only in the uploaded Appium ZIP",
+)
 def test_model_benchmark() -> None:
     """Run all CPU/NPU configurations for the package model.
 
     Returns:
         None.
     """
-    model = os.environ.get("BENCHMARK_MODEL") or __import__("json").loads(
-        (_PACKAGE_ROOT / "payload" / "benchmark-manifest.json").read_text(encoding="utf-8")
-    )["model"]
+    package_manifest = __import__("json").loads(
+        (_PACKAGE_ROOT / "package-manifest.json").read_text(encoding="utf-8")
+    )
+    model = os.environ.get("BENCHMARK_MODEL") or package_manifest["model"]
     app_package = "com.navis.bkacs.benchmark"
     options = UiAutomator2Options()
     options.platform_name = "Android"
@@ -129,12 +136,12 @@ def test_model_benchmark() -> None:
     try:
         paths = run_model_benchmark(
             model=model,
-            payload_root=_PACKAGE_ROOT / "payload",
+            model_repository_root=_PACKAGE_ROOT / "model-repository",
             results_root=Path("/qdc/logs"),
             adb=SubprocessAdb(),
             driver=MinimalDriver(driver),
             app_package=app_package,
         )
-        assert len(paths) == 9
+        assert len(paths) == 6
     finally:
         driver.quit()

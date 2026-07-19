@@ -10,18 +10,19 @@ import java.util.Set;
 
 public class BenchmarkScheduleTest {
     @Test
-    public void rotatesEveryConfigurationThroughEveryOrdinal() {
+    public void alternatesTwoConfigurationsAcrossThreeRounds() {
         List<BenchmarkSchedule.Run> runs = BenchmarkSchedule.balancedRuns();
 
-        assertEquals(9, runs.size());
-        for (int ordinal = 1; ordinal <= 3; ordinal++) {
-            Set<String> configurations = new HashSet<>();
-            for (BenchmarkSchedule.Run run : runs) {
-                if (run.ordinal == ordinal) {
-                    configurations.add(run.configuration);
-                }
-            }
-            assertEquals(new HashSet<>(BenchmarkConfiguration.all()), configurations);
+        assertEquals(6, runs.size());
+        for (String configuration : BenchmarkConfiguration.all()) {
+            assertEquals(
+                    3,
+                    runs.stream()
+                            .filter(run -> configuration.equals(run.configuration))
+                            .count()
+            );
         }
+        assertEquals(BenchmarkConfiguration.FP32_CPU, runs.get(0).configuration);
+        assertEquals(BenchmarkConfiguration.QNN_HTP_NPU, runs.get(2).configuration);
     }
 }

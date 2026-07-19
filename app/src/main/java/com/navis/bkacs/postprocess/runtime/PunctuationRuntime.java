@@ -33,7 +33,7 @@ public class PunctuationRuntime {
             return decodedTokens.rawText;
         }
         PunctuationProcessor activeProcessor = processor;
-        return activeProcessor == null ? decodedTokens.rawText : activeProcessor.process(decodedTokens);
+        return requireProcessor(activeProcessor).process(decodedTokens);
     }
 
     public String processWithStrategy(DecodedTokensResult decodedTokens, PostProcessConfig.StrategyConfig strategyConfig) {
@@ -45,9 +45,10 @@ public class PunctuationRuntime {
             return decodedTokens.rawText;
         }
         PunctuationProcessor activeProcessor = processor;
-        return activeProcessor == null
-                ? decodedTokens.rawText
-                : activeProcessor.processWithStrategy(decodedTokens, strategyConfig);
+        return requireProcessor(activeProcessor).processWithStrategy(
+                decodedTokens,
+                strategyConfig
+        );
     }
 
     public String processFastPromoteCandidate(DecodedTokensResult decodedTokens) {
@@ -59,9 +60,7 @@ public class PunctuationRuntime {
             return decodedTokens.rawText;
         }
         PunctuationProcessor activeProcessor = processor;
-        return activeProcessor == null
-                ? decodedTokens.rawText
-                : activeProcessor.processFastPromoteCandidate(decodedTokens);
+        return requireProcessor(activeProcessor).processFastPromoteCandidate(decodedTokens);
     }
 
     public boolean requiresFastPromoteRefinement(DecodedTokensResult decodedTokens) {
@@ -73,7 +72,7 @@ public class PunctuationRuntime {
             return false;
         }
         PunctuationProcessor activeProcessor = processor;
-        return activeProcessor != null && activeProcessor.requiresFastPromoteRefinement(decodedTokens);
+        return requireProcessor(activeProcessor).requiresFastPromoteRefinement(decodedTokens);
     }
 
     public String processFullTranscript(DecodedTokensResult decodedTokens) {
@@ -85,21 +84,7 @@ public class PunctuationRuntime {
             return decodedTokens.rawText;
         }
         PunctuationProcessor activeProcessor = processor;
-        return activeProcessor == null
-                ? decodedTokens.rawText
-                : activeProcessor.processFullTranscript(decodedTokens);
-    }
-
-    public void updateModel(PostProcessConfig.ModelConfig modelConfig) {
-        PostProcessConfig current = config == null ? new PostProcessConfig() : config;
-        PostProcessConfig next = new PostProcessConfig(
-                current.enabled,
-                current.windowTokenCount,
-                modelConfig == null ? current.model : modelConfig,
-                current.runtime,
-                current.strategy
-        );
-        updateConfig(next);
+        return requireProcessor(activeProcessor).processFullTranscript(decodedTokens);
     }
 
     public void release() {
@@ -110,7 +95,7 @@ public class PunctuationRuntime {
     private void updateConfig(PostProcessConfig nextConfig) {
         releaseProcessor(processor);
         config = nextConfig == null ? new PostProcessConfig() : nextConfig;
-        processor = processorFactory.create(config);
+        processor = config.enabled ? processorFactory.create(config) : null;
     }
 
     private PunctuationProcessor createDefaultProcessor(PostProcessConfig nextConfig) {
@@ -122,10 +107,24 @@ public class PunctuationRuntime {
             PunctuationProcessor punctuationProcessor = new PunctuationProcessor(appContext, nextConfig);
             Log.i(TAG, "PUNCT_RUNTIME " + punctuationProcessor.runtimeDiagnosticsLogLine());
             return punctuationProcessor;
-        } catch (Throwable t) {
-            Log.w(TAG, "Falling back to raw punctuation output for model: " + modelConfig.modelName, t);
-            return null;
+        } catch (Throwable error) {
+            throw new IllegalStateException(
+                    "Cannot initialize canonical punctuation artifact for "
+                            + modelConfig.modelFamily,
+                    error
+            );
         }
+    }
+
+    private static PunctuationProcessor requireProcessor(
+            PunctuationProcessor punctuationProcessor
+    ) {
+        if (punctuationProcessor == null) {
+            throw new IllegalStateException(
+                    "Punctuation is enabled but its canonical artifact is unavailable"
+            );
+        }
+        return punctuationProcessor;
     }
 
     private static void releaseProcessor(PunctuationProcessor punctuationProcessor) {

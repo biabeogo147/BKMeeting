@@ -8,7 +8,7 @@ import ai.onnxruntime.OrtSession;
 
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.storage.PunctuationModelPathResolver;
-import com.navis.bkacs.modelbundle.AiHubIoContract;
+import com.navis.bkacs.modelartifact.AiHubIoContract;
 import com.navis.bkacs.runtime.ExecutionMode;
 import com.navis.bkacs.runtime.OrtSessionOptionsFactory;
 import com.navis.bkacs.runtime.PunctuationProviderAssignment;
@@ -56,61 +56,37 @@ public class PunctuationOnnxSessionManager {
             environment = OrtEnvironment.getEnvironment();
         }
         ioContract = paths == null ? AiHubIoContract.none() : paths.aiHubIoContract;
-        String modelName = modelConfig == null ? null : modelConfig.modelName;
+        String artifactId = paths == null || paths.descriptor == null
+                ? ""
+                : paths.descriptor.artifactId;
         PunctuationProviderAssignment assignment = PunctuationProviderAssignment.resolve(
-                modelName,
-                paths == null ? null : paths.bundleManifest,
+                paths == null ? null : paths.artifactManifest,
                 activeRuntime
         );
         try {
-            if (shouldProbeAutoQnn(activeRuntime, assignment)) {
-                session = createSession(paths, activeRuntime, assignment.forStrictProbe());
-                closeSessionOnly();
-            }
             session = createSession(paths, activeRuntime, assignment);
             diagnostics = RuntimeDiagnostics.builder("punctuation")
                     .requestedMode(activeRuntime.executionMode)
                     .selectedMode(assignment.requestsQnn() ? activeRuntime.executionMode : ExecutionMode.CPU_ONLY)
-                    .modelName(modelName)
+                    .modelName(artifactId)
                     .punctuationProviders(assignment.modelProvider, assignment.tokenizerProvider)
                     .build();
         } catch (Throwable error) {
             closeSessionOnly();
-            if (activeRuntime.executionMode != ExecutionMode.AUTO_QNN_HTP_THEN_CPU || !assignment.requestsQnn()) {
-                if (error instanceof OrtException) {
-                    throw (OrtException) error;
-                }
-                if (error instanceof RuntimeException) {
-                    throw (RuntimeException) error;
-                }
-                if (error instanceof Error) {
-                    throw (Error) error;
-                }
-                throw new RuntimeException(error);
+            if (error instanceof OrtException) {
+                throw (OrtException) error;
             }
-
-            PunctuationProviderAssignment fallback = PunctuationProviderAssignment.cpuOnly(activeRuntime.executionMode, modelName);
-            session = createSession(paths, new RuntimeConfig(), fallback);
-            diagnostics = RuntimeDiagnostics.builder("punctuation")
-                    .requestedMode(activeRuntime.executionMode)
-                    .selectedMode(ExecutionMode.CPU_ONLY)
-                    .modelName(modelName)
-                    .punctuationProviders(fallback.modelProvider, fallback.tokenizerProvider)
-                    .fallbackReason(error.getClass().getSimpleName() + ": " + error.getMessage())
-                    .build();
+            if (error instanceof RuntimeException) {
+                throw (RuntimeException) error;
+            }
+            if (error instanceof Error) {
+                throw (Error) error;
+            }
+            throw new RuntimeException(error);
         }
         Log.i(TAG, "Loaded punctuation model: " + paths.modelPath);
         Log.i(TAG, "Punctuation inputs: " + session.getInputInfo().keySet());
         Log.i(TAG, "Punctuation outputs: " + session.getOutputInfo().keySet());
-    }
-
-    private static boolean shouldProbeAutoQnn(
-            RuntimeConfig runtimeConfig,
-            PunctuationProviderAssignment assignment
-    ) {
-        return runtimeConfig.executionMode == ExecutionMode.AUTO_QNN_HTP_THEN_CPU
-                && assignment.requestsQnn()
-                && !assignment.strictQnn;
     }
 
     private OrtSession createSession(

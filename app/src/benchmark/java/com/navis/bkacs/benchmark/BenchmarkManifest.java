@@ -15,9 +15,6 @@ public final class BenchmarkManifest {
     @SerializedName("schema_version")
     public int schemaVersion;
     public String model;
-    @SerializedName("artifact_id")
-    public String artifactId;
-    public List<Component> components = Collections.emptyList();
     public List<Fixture> fixtures = Collections.emptyList();
 
     public static BenchmarkManifest fromFile(File path) throws IOException {
@@ -34,22 +31,13 @@ public final class BenchmarkManifest {
         if (!("zipformer".equals(model) || "vpcd".equals(model))) {
             throw new IllegalArgumentException("Unsupported benchmark manifest model: " + model);
         }
-        if (artifactId == null || artifactId.trim().isEmpty()) {
-            throw new IllegalArgumentException("Benchmark artifact_id is required");
-        }
         if (fixtures == null || fixtures.isEmpty()) {
             throw new IllegalArgumentException("Benchmark manifest must contain fixtures");
-        }
-        if (components == null || components.isEmpty()) {
-            throw new IllegalArgumentException("Benchmark manifest must contain components");
         }
     }
 
     public void verifyFiles(File payloadRoot) throws IOException {
         File root = payloadRoot.getCanonicalFile();
-        for (Component component : components) {
-            verifyFile(root, component.file, component.checksum, component.sizeBytes);
-        }
         for (Fixture fixture : fixtures) {
             if (fixture.inputs == null || fixture.inputs.isEmpty()) {
                 throw new IllegalArgumentException("Every benchmark fixture must contain inputs");
@@ -58,21 +46,6 @@ public final class BenchmarkManifest {
                 verifyFile(root, tensor.file, tensor.checksum, -1L);
             }
         }
-    }
-
-    /** Resolve one declared component role below the verified payload root. */
-    public File componentFile(File payloadRoot, String role) throws IOException {
-        File root = payloadRoot.getCanonicalFile();
-        for (Component component : components) {
-            if (role.equals(component.role)) {
-                File file = new File(root, component.file).getCanonicalFile();
-                if (!file.toPath().startsWith(root.toPath()) || !file.isFile()) {
-                    throw new IllegalArgumentException("Component is missing or escapes payload: " + role);
-                }
-                return file;
-            }
-        }
-        throw new IllegalArgumentException("Benchmark component role is unavailable: " + role);
     }
 
     private static void verifyFile(
@@ -91,14 +64,6 @@ public final class BenchmarkManifest {
         if (expectedChecksum == null || !expectedChecksum.equals(PayloadDigest.sha256(file))) {
             throw new IllegalArgumentException("Manifest checksum does not match: " + relativePath);
         }
-    }
-
-    public static final class Component {
-        public String role;
-        public String file;
-        public String checksum;
-        @SerializedName("size_bytes")
-        public long sizeBytes;
     }
 
     public static final class Fixture {

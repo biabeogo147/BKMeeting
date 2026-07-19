@@ -1,51 +1,37 @@
 # Runtime Configuration
 
-Runtime config mặc định được track tại `app/src/main/baseassets/asr_config.json`. `AsrConfigLoader` đọc JSON thành `RecognitionSessionConfig`; giá trị thiếu dùng defaults từ các config object. Config override chỉ hợp lệ khi dùng keys hiện hành—không có compatibility alias cho numbered experiment keys cũ.
+Runtime behavior mặc định nằm trong `app/src/main/baseassets/asr_config.json`. Model configuration không nằm trong file này: build surface chọn artifact bằng `model-index.json`.
 
-## Inference behavior keys
+## Inference behavior
 
 | Key | Default | Ý nghĩa |
 |---|---:|---|
-| `useEncoderOutputLength` | `false` | Dùng output-length tensor của encoder; khi tắt decoder dùng fallback length đã kiểm soát. |
-| `enableIncrementalPartialDecode` | `true` | Resume partial decode từ checkpoint thay vì luôn full re-decode khi contract cho phép. |
-| `enablePartialDecodePolicy` | `true` | Áp dụng policy riêng cho first partial, partial beam/mode và final beam. |
-| `enablePartialDecodeCoalescing` | `false` | Cho phép một decode in-flight và một latest pending request; mặc định chạy inline để giữ behavior hiện hành. |
-| `enableAsynchronousFinalPunctuation` | `true` | Emit raw final trước rồi chạy punctuation promotion trên executor riêng. |
+| `useEncoderOutputLength` | `false` | Dùng encoder output-length khi contract cho phép. |
+| `enableIncrementalPartialDecode` | `true` | Resume partial decode từ checkpoint. |
+| `enablePartialDecodePolicy` | `true` | Dùng beam/mode riêng cho partial và final. |
+| `enablePartialDecodeCoalescing` | `false` | Cho phép latest-only async coalescing khi bật. |
+| `enableAsynchronousFinalPunctuation` | `true` | Emit raw final trước khi VPCD hoàn tất. |
 
-Toggle buffering/allocation cũ đã bị xóa vì production code không hề phân nhánh theo nó; tối ưu buffer/DSP hiện là behavior vô điều kiện có test parity.
+Không có alias cho numbered experiment keys cũ.
 
-## Các inference fields liên quan
+## Model policy
 
-- `partialBeamSize=1`, `finalBeamSize=5`, `partialDecodeMode=BEAM`: policy của decoder.
-- `emitPartialIntervalMs=200`: nhịp tối thiểu cho live partial; sample mode áp dụng throttle riêng.
-- `maxBufferedChunks=80`: giới hạn queue/backpressure.
-- `intraOpThreads=2`, `interOpThreads=1`: CPU session defaults dùng cho app và benchmark control.
-- `enableTokenTimestamps=true`: xuất timestamp khi decoder có dữ liệu phù hợp.
+`AsrConfig.ModelConfig` chỉ giữ `modelFamily=zipformer`; `PostProcessConfig.ModelConfig` chỉ giữ `modelFamily=vpcd` và behavior `isRealtime`. Không có assets directory, manifest filename, display name hoặc model selector trong public config.
 
-## Execution modes
+| Build surface | Zipformer | VPCD |
+|---|---|---|
+| `cpuCompat` | FP32 encoder/decoder/joiner trên CPU | FP32 model và tokenizer/loop trên CPU |
+| `qnnOfficialArm64` | compiled encoder trên HTP; decoder/joiner CPU | compiled model trên HTP; tokenizer/loop CPU |
+| `benchmark` | external repository request quyết định FP32 hoặc NPU | external repository request quyết định FP32 hoặc NPU |
 
-| Mode | Contract |
-|---|---|
-| `CPU_ONLY` | Không đăng ký QNN; dùng CPU control path. |
-| `AUTO_QNN_HTP_THEN_CPU` | Ưu tiên QNN HTP, cho phép controlled fallback. Không dùng để chứng minh strict NPU. |
-| `QNN_HTP_STRICT` | Đăng ký QNN HTP và cấm CPU Execution Provider fallback. Dùng cho device proof. |
-| `QNN_CPU_TEST` | QNN CPU backend cho kiểm tra integration đặc thù; không tương đương HTP. |
+QNN main app dùng `QNN_HTP_STRICT`; primary component load/inference failure chặn session. CPU build không đăng ký QNN.
 
-Execution mode cho ASR và punctuation có thể khác nhau. Provider assignment là theo component: Zipformer compiled encoder có thể là QNN HTP trong khi decoder/joiner vẫn CPU; VPCD tokenizer/autoregressive loop vẫn CPU dù model session là QNN HTP.
+## Related settings
 
-## UI và punctuation defaults
+- `partialBeamSize=1`, `finalBeamSize=5`, `partialDecodeMode=BEAM`.
+- `emitPartialIntervalMs=200`, `maxBufferedChunks=80`.
+- CPU defaults: `intraOpThreads=2`, `interOpThreads=1`.
+- `postProcess.enabled=true`, strategy mặc định `FULL_TRANSCRIPT`.
+- `ui.liveControlsEnabled=false`: sample-first UI.
 
-- `ui.liveControlsEnabled=false`: shipped UI ưu tiên sample flow.
-- `pipeline.enableVad=true`.
-- `postProcess.enabled=true`.
-- punctuation strategy mặc định `FULL_TRANSCRIPT` để giữ quality-safe behavior.
-
-## Breaking migration
-
-Đây là contract breaking có chủ đích. Config ngoài repo phải đổi sang năm keys trên trước khi được dùng. Loader không đọc key cũ, không log warning để tiếp tục ngầm và không duy trì field chuyển tiếp. Cách xác minh migration:
-
-```bash
-./gradlew :app:testCpuCompatDebugUnitTest --tests "com.navis.bkacs.asr.api.AsrConfigTest" --tests "com.navis.bkacs.asr.api.AsrConfigLoaderTest"
-```
-
-Khi đổi default hoặc semantics, cập nhật đồng thời `AsrConfig`, `AsrConfigLoader`, `asr_config.json`, tests và tài liệu này.
+Khi đổi semantics, cập nhật config object, loader, JSON, unit tests và tài liệu này.

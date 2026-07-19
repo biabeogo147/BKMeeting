@@ -4,7 +4,7 @@ import ai.onnxruntime.NodeInfo;
 import ai.onnxruntime.TensorInfo;
 
 import com.navis.bkacs.asr.model.DecodedTokensResult;
-import com.navis.bkacs.modelbundle.AiHubIoContract;
+import com.navis.bkacs.modelartifact.AiHubIoContract;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.tokenizer.PunctuationTokenizer;
 
@@ -26,13 +26,8 @@ public class PunctuationInferenceEngineTest {
                 new PostProcessConfig(
                         true,
                         3,
-                        new PostProcessConfig.ModelConfig(
-                                "tourmii/vietnamese-punc-cap-denorm-v1",
-                                "models/punctuation/vpcd/vpcd_balanced",
-                                "bundle_manifest.json",
-                                "models/punctuation/vpcd/vpcd_balanced",
-                                true
-                ))
+                        new PostProcessConfig.ModelConfig("vpcd", true)
+                )
         );
 
         String result = engine.normalizeInputText("mot hai ba bon nam");

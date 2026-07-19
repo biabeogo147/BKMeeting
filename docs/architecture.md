@@ -1,41 +1,59 @@
 # Architecture
 
-BKMeeting là consumer Android của model artifacts, không phải nơi nghiên cứu quantization. Repo sở hữu UI, streaming orchestration, provider assignment, bundle resolution và evidence trên Android.
+BKMeeting là consumer Android của artifact do `quantized-viet-asr-model` materialize. Mọi runtime surface cùng đọc một model repository; filename và thư mục không được dùng để suy ra precision hoặc provider.
 
 ## System context
 
 ```mermaid
 flowchart LR
-    A["Audio hoặc sample fixture"] --> B["BKMeeting UI và streaming pipeline"]
-    U["quantized-viet-asr-model"] -->|"manifest + model bytes + fixtures"| M["modelassets / benchmark payload"]
-    M --> B
-    B --> C["Zipformer ASR"]
-    C --> D["VPCD punctuation"]
-    D --> E["Realtime, raw và punctuated output"]
-    U --> H["Qualcomm AI Hub compile"]
-    H -->|"EPContext ONNX + model.bin"| M
-    B -->|"CPU control"| CPU["ONNX Runtime CPU"]
-    B -->|"strict deployment"| NPU["ONNX Runtime QNN → Qualcomm HTP"]
+    V["VLSP / retained fixtures"] --> P["quantized-viet-asr-model"]
+    P --> A["AIMET quantization"]
+    A --> H["Qualcomm AI Hub compile"]
+    P --> R["Canonical model repository"]
+    H --> R
+    R --> G["Gradle surface filtering"]
+    G --> C["CPU app: FP32"]
+    G --> N["QNN app: EPContext + CPU support"]
+    R --> B["Appium ZIP: FP32 + NPU + fixtures"]
+    C --> UI["BKMeeting main flow"]
+    N --> UI
+    B --> Q["QDC model benchmark"]
 ```
 
-## Module dependency
+## Dependency boundaries
 
 ```mermaid
 flowchart TD
-    UI["MainActivity + asr/ui"] --> API["asr/api"]
-    UI --> CAT["ASR / punctuation catalogs"]
-    API --> PIPE["asr/pipeline"]
-    PIPE --> AUDIO["audio + VAD"]
-    PIPE --> INF["asr/model + decoder"]
-    PIPE --> PUNC["postprocess/runtime"]
-    INF --> BUNDLE["modelbundle + storage"]
-    PUNC --> BUNDLE
-    INF --> RT["runtime provider setup"]
-    PUNC --> RT
-    BUNDLE --> ASSETS["modelassets"]
+    UI["MainActivity / AsrViewModel"] --> API["RecognitionSessionConfig"]
+    API --> PIPE["StreamingAsrOrchestrator"]
+    PIPE --> ASR["StreamingInferenceEngine / decoder"]
+    PIPE --> PUNC["PunctuationRuntime"]
+    ASR --> PATH["ModelPathResolver"]
+    PUNC --> PPATH["PunctuationModelPathResolver"]
+    PATH --> REPO["ModelArtifactRepository"]
+    PPATH --> REPO
+    REPO --> INDEX["model-index.json + manifest v2"]
+    ASR --> PROVIDER["ONNX Runtime CPU / QNN HTP"]
+    PUNC --> PROVIDER
 ```
 
-Luật dependency quan trọng: UI không tự mở ONNX model; model layer không tự chọn bundle namespace; provider setup không suy ra backend từ tên thư mục.
+UI không mở model. Resolver không hardcode namespace. Provider assignment đọc `execution_target` của từng component trong manifest.
+
+## Canonical repository
+
+`model-index.json` ánh xạ model, configuration, artifact ID, representation, execution target và build surfaces. Manifest v2 sở hữu component role, relative path, SHA-256, precision, shape, provider, provenance và validation result.
+
+Bốn artifact được phép:
+
+- Zipformer FP32 CPU.
+- Zipformer AIMET signed 8-bit weight, signed 16-bit activation, encoder MatMul, AI Hub QNN HTP.
+- VPCD FP32 CPU.
+- VPCD AIMET signed 8-bit weight, signed 16-bit activation, encoder MatMul, AI Hub QNN HTP.
+
+Compiled ONNX phải đúng retained checksum:
+
+- Zipformer: `8568fdc6902679c5eda866c7ea5ce82a203a2d79a628c8d89d838e353539415d`.
+- VPCD: `c2886b67e06461ddb9d8ee311afa7ef7bf4c48dc17fc9b27b5f26102a2384cb4`.
 
 ## Runtime sequence
 
@@ -44,64 +62,48 @@ sequenceDiagram
     participant UI as MainActivity
     participant VM as AsrViewModel
     participant O as StreamingAsrOrchestrator
-    participant ASR as StreamingInferenceEngine
-    participant P as PunctuationRuntime
-    participant ORT as ONNX Runtime
-    UI->>VM: start sample/live session
-    VM->>O: configure + start
-    O->>ORT: create sessions from bundle/provider contract
-    loop audio chunks
-        O->>ASR: accept features / partial decode
-        ASR-->>O: partial tokens
-        O-->>VM: PartialResult
-    end
-    O->>ASR: finalize segment
-    ASR-->>O: raw text + token timestamps
-    O-->>VM: RawFinalResult
-    O->>P: punctuation promotion
-    P->>ORT: tokenizer/model invocations
-    P-->>O: restored text
-    O-->>VM: FinalResult
-    VM-->>UI: immutable UI state/effect
+    participant R as ModelArtifactRepository
+    participant ASR as Zipformer
+    participant P as VPCD
+    UI->>VM: chạy sample hoặc streaming
+    VM->>O: tạo session theo build surface
+    O->>R: resolve Zipformer và VPCD
+    R-->>O: descriptors + checksummed component files
+    O->>ASR: audio chunks / finalize
+    ASR-->>O: partial và raw final
+    O->>P: khôi phục dấu câu
+    P-->>O: final output
+    O-->>VM: immutable state/effect
+    VM-->>UI: render
 ```
 
-## Zipformer data flow
+QNN build dùng strict HTP và cấm CPU fallback cho primary NPU components. Lỗi Zipformer hoặc VPCD chặn session; không bỏ punctuation hoặc đổi provider ngầm.
 
-Audio PCM được chuyển thành log-Mel features, encoder chạy trên fixed-shape input, sau đó decoder/joiner thực hiện transducer beam/greedy decode. CPU bundle chạy toàn bộ components bằng CPU. Canonical clean-rebuild deployment quantize 278 encoder MatMul bằng AIMET INT8-weight/INT16-activation rồi đưa encoder lên QNN HTP; decoder và joiner vẫn là FP32 support components trên CPU. Tokenizer và transcript assembly cũng chạy CPU.
+## Model data flow
 
-`useEncoderOutputLength` chỉ quyết định decoder có tin output-length tensor từ encoder hay dùng fallback length. Incremental partial decode tái sử dụng checkpoint; partial-decode policy chọn beam/mode cho partial và final; coalescing quyết định chạy inline hay latest-only async.
+Zipformer nhận log-Mel fixed shape `1×2009×80`. CPU surface chạy encoder, decoder và joiner FP32. QNN surface chạy compiled encoder trên HTP; decoder, joiner và token assembly vẫn FP32 CPU. Graph source có 278 encoder `MatMul`.
 
-## VPCD data flow
+VPCD nhận source `1×384` và decoder `1×64`. QNN artifact quantize 96 encoder `MatMul`; 168 decoder `MatMul` và một language-model-head `MatMul` giữ FP32 trong source quantization contract. Android chạy compiled model invocation trên HTP, còn tokenizer và autoregressive loop trên CPU.
 
-Raw ASR text được tokenizer CPU biến thành fixed-shape IDs/masks. VPCD model thực hiện một invocation cho mỗi decoder step hoặc strategy call; autoregressive loop, tokenizer và restored-text assembly ở CPU. CPU options dùng FP32 hoặc QDQ ONNX. Compiled option dùng `EPContext` và `model.bin` trên QNN HTP nhưng vẫn cần CPU orchestration.
+## Representations
 
-Asynchronous final punctuation cho phép raw final xuất hiện trước, sau đó UI nhận punctuated final khi promotion hoàn tất. Strategy như `FULL_TRANSCRIPT`, `TAIL_WINDOW`, `OVERLAP_CHUNKS`, `FAST_PROMOTE_THEN_REFINE` thuộc punctuation runtime, không phải model artifact identity.
+| Representation | Surface | Nội dung |
+|---|---|---|
+| `onnx-fp32-fixed-shape` | CPU app, benchmark CPU | FP32 ONNX và CPU support |
+| `onnx-epcontext-external-binary` | QNN app, benchmark NPU | `EPContext` ONNX + `model.bin` và CPU support |
+| model repository | handoff | index, manifests, components, fixtures |
+| install-time asset pack | QNN release/debug bundle | filtered QNN repository |
 
-## Artifact representations
-
-| Representation | Được tạo ở đâu | Chạy ở đâu | Vai trò Android |
-|---|---|---|---|
-| FP32 fixed-shape ONNX | upstream prepare | CPU | control/reference |
-| AIMET QDQ ONNX | upstream quantize/export | CPU trong benchmark hiện tại | quantized pre-compile comparison |
-| `EPContext` ONNX + `model.bin` | AI Hub compile | QNN HTP trên target Snapdragon | post-compile deployment |
-| Android bundle | upstream materialize + BK package | app/modelassets | manifest, components, fixtures, provenance |
-
-`EPContext` ONNX chỉ là phần graph/context descriptor; external context bytes trong `model.bin` phải đi cùng đúng artifact. Decoder/joiner Zipformer và tokenizer/loop VPCD không biến mất sau compile.
-
-## Canonical artifact versus staged Android bytes
-
-`quantized-viet-asr-model` hiện sở hữu clean-rebuild artifacts: Zipformer target `mqep43d7m` với compiled ONNX checksum `8568fdc6902679c5eda866c7ea5ce82a203a2d79a628c8d89d838e353539415d`, và VPCD target `mqpyjggoq` với checksum `c2886b67e06461ddb9d8ee311afa7ef7bf4c48dc17fc9b27b5f26102a2384cb4`.
-
-BKMeeting production `modelassets` vẫn chứa compiled bytes cũ. Vì vậy architecture ở trên là target component contract; production bundle execution evidence hiện tại vẫn là legacy cho tới khi hoàn tất sync bảo toàn checksum và fresh strict-device validation. Xem [Bản ghi artifact model quantized hiện tại](evidence/2026-05-24-model-quantization-and-artifact-refresh.md).
+Không còn benchmark-only Quantize/Dequantize (QDQ) representation trong current workflow.
 
 ## Truth boundaries
 
-| Truth | Chứng minh được | Không chứng minh được |
-|---|---|---|
-| Local/model truth | graph, checksum, fixed shape, golden parity | Android provider placement |
-| Emulator/CPU truth | shared UI, lifecycle, config, CPU inference | Qualcomm HTP |
-| AI Hub compile/profile truth | target compatibility, compiled representation, hosted profile | live BKMeeting behavior |
-| Android Snapdragon truth | package load, strict QNN HTP, user-flow smoke cho đúng staged checksum | quality/provenance của upstream artifact khác |
-| QDC benchmark truth | model-level latency/memory cùng device | app end-to-end latency |
+| Truth | Chứng minh được |
+|---|---|
+| Model pipeline | graph, shape, checksum, provenance, fixture golden |
+| Gradle package | đúng artifact subset và không rò bytes sang surface khác |
+| Android CPU | shared app flow và CPU inference |
+| QDC benchmark | model invocation latency/memory và strict HTP placement |
+| Main app trên Snapdragon | artifact load, full decode/punctuation flow và UI output |
 
-Một claim “NPU hoạt động” cần strict session không CPU fallback và device evidence. Một claim “app tốt hơn” cần cả quality gate lẫn user-flow/performance evidence; profile một model invocation chưa đủ.
+AI Hub compile hoặc package name không tự chứng minh live NPU. Claim HTP cần strict session, không fallback và profiling/device evidence.

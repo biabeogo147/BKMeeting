@@ -1,73 +1,53 @@
 # Testing
 
-Chọn gate theo truth cần chứng minh. Không dùng test rẻ hơn để thay claim của test đắt hơn.
+Chọn gate theo truth cần chứng minh; không dùng host build để thay claim của physical NPU test.
 
 ## Test matrix
 
-| Lớp | Môi trường | Chứng minh chính | Ví dụ |
-|---|---|---|---|
-| JVM unit | local Gradle | pure logic, config, manifests, provider decisions | config/decoder/runtime tests |
-| Emulator instrumentation | `cpuCompat` | Android lifecycle, UI, sample timeline, CPU-safe integration | `CpuCompatLaneSmokeTest` |
-| Package verification | local Gradle | runtime libraries/assets có thể đóng gói | `verifyQnnRuntimePackageInputs` |
-| Snapdragon strict | physical/QDC device | QNN HTP session và không CPU fallback | strict ASR/VPCD tests |
-| App smoke | physical/QDC device | user-visible flow với artifact thật | precompiled lane smoke |
-| Model benchmark | QDC Automated Job | latency/memory/quality của một model invocation | Appium benchmark harness |
+| Gate | Chứng minh |
+|---|---|
+| JVM unit | config, manifest, resolver, provider và model logic |
+| Repository validation | index, manifest, safe path, checksum và canonical IDs |
+| APK/AAB inspection | đúng artifact subset theo surface |
+| Emulator CPU | lifecycle, UI và CPU-safe flow |
+| QDC Appium | model-level CPU/NPU timing, quality fixtures, HTP proof |
+| Snapdragon main app | full decode, punctuation và user-visible outputs |
 
-## Local baseline
+## Host baseline
 
 ```bash
 ./gradlew :app:testCpuCompatDebugUnitTest
 ./gradlew :app:testQnnOfficialArm64BenchmarkUnitTest
 ./gradlew :app:verifyQnnRuntimePackageInputs
+./gradlew :app:verifyModelRepository
+./gradlew :app:assembleCpuCompatDebug
 ./gradlew :app:assembleQnnOfficialArm64Benchmark
+./gradlew :app:bundleQnnOfficialArm64Debug
+cd tools/qdc-appium
+python -m pytest unit
 ```
 
-Chạy unit suite sở hữu vùng code trước, sau đó mới chạy baseline đầy đủ. `git diff --check` và docs integrity là gate bắt buộc cho mọi tracked change liên quan.
+Package inspection phải chứng minh:
 
-## Emulator truth
+- CPU APK không có `EPContext` hoặc NPU `model.bin`.
+- QNN AAB base không có model; install-time pack không có FP32 primary model.
+- benchmark APK không có ONNX/model.bin.
+- Appium ZIP có đúng hai artifact/checksum của một model.
 
-Emulator phù hợp để xác minh:
+## Physical acceptance
 
-- activity/ViewModel lifecycle;
-- selector/default config;
-- realtime partial xuất hiện trước final;
-- raw final và punctuated final theo đúng thứ tự;
-- CPU provider assignment và error handling.
+Strict NPU proof cần:
 
-Emulator không chứng minh QNN HTP, Hexagon version hay compiled artifact compatibility.
-
-## Physical Snapdragon truth
-
-Một strict proof hợp lệ cần đồng thời:
-
-- `QNN_HTP_STRICT` hoặc tương đương `session.disable_cpu_ep_fallback=1`;
-- artifact target đúng chipset/runtime;
+- `libQnnHtp.so` và CPU fallback disabled;
+- expected compiled checksum;
 - session creation thành công;
-- output quality fixture đạt;
-- diagnostics/profiling xác nhận component dự kiến chạy QNN HTP.
+- QNN Execution Provider profiling;
+- Zipformer transcript parity `5/5`;
+- VPCD first-five top-1 `25/25`, restored output parity `5/5`, không collapse;
+- main app exact raw/final golden cho 10 bundled samples.
 
-Provider registration một mình không đủ. Test “không crash” cũng không đủ nếu output rỗng/collapse hoặc fallback được phép.
+`CanonicalModelRepositoryDeviceTest` kiểm tra retained checksum, component placement và strict session load. Benchmark fixtures kiểm tra model-level output; main app smoke kiểm tra full orchestration.
 
-## Quality boundaries
+## Failure behavior
 
-- Zipformer strict/integration: transcript và token contract trên fixture đã pin; benchmark hiện chỉ timing encoder.
-- VPCD strict/integration: restored output/top-1 contract; benchmark hiện chỉ timing một model invocation, không tính toàn autoregressive loop.
-- App end-to-end: sample/audio scheduling, decode loop, punctuation và UI lifecycle đều nằm trong scope.
-
-Do đó không so trực tiếp model invocation latency với `finalTotalMs` rồi gọi là app speedup.
-
-## Khi sửa module
-
-| Vùng sửa | Gate tối thiểu | Gate bổ sung khi behavior/provider đổi |
-|---|---|---|
-| Config/catalog | config, loader, catalog unit tests | emulator selector smoke |
-| Audio/VAD/pipeline | focused unit + CPU suite | sample-flow instrumentation |
-| Decoder/inference | graph/I/O/decoder tests + CPU suite | golden fixture; strict device nếu compiled path đổi |
-| Punctuation | engine/runtime tests + quality fixture | strict VPCD và app smoke |
-| Bundle/packaging | manifest/checksum tests + package verification | install/split delivery smoke |
-| QNN provider | runtime unit + package verification | physical strict proof bắt buộc |
-| Benchmark | schema/statistics/fake-device tests | physical smoke trước Automated Job |
-
-## Evidence discipline
-
-Mỗi claim phải ghi command/test, artifact checksum, device/runtime và kết quả quan sát. Failed hoặc mixed-placement run vẫn được lưu để chẩn đoán nhưng không được dùng công bố NPU speedup. Evidence bền vững được chắt lọc vào [evidence](evidence/README.md); raw logs/generated results không commit.
+Missing index, manifest, role, file hoặc checksum làm build/resolution fail. QNN primary component failure chặn session. Không chấp nhận CPU fallback, punctuation bypass, output rỗng hoặc khác golden như một NPU pass.

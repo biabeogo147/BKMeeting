@@ -1,7 +1,7 @@
 package com.navis.bkacs.asr.decoder;
 
-import com.navis.bkacs.modelbundle.AiHubIoContract;
-import com.navis.bkacs.modelbundle.ModelBundleManifest;
+import com.navis.bkacs.modelartifact.AiHubIoContract;
+import com.navis.bkacs.modelartifact.ModelArtifactManifest;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -86,52 +86,32 @@ public class ZipformerEncoderInputPreparerTest {
     }
 
     @Test
-    public void resolveFixedEncoderFrames_prefersExplicitMetadataField() throws Exception {
-        ModelBundleManifest manifest = ModelBundleManifest.fromJson("{"
-                + "\"bundle_version\":1,"
-                + "\"project\":\"zipformer\","
-                + "\"model_family\":\"zipformer-rnnt\","
-                + "\"model_name\":\"zipformer/precompiled_qnn_onnx\","
-                + "\"model_variant\":\"precompiled_qnn_onnx\","
-                + "\"asset_namespace\":\"models/asr/zipformer/precompiled_qnn_onnx\","
-                + "\"runtime_kind\":\"onnx\","
-                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\",\"encoder_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
-                + "\"metadata\":{\"fixed_encoder_frames\":2009,\"fixed_input_shapes\":{\"encoder\":{\"x\":[1,999,80]}}}"
-                + "}");
+    public void resolveFixedEncoderFrames_readsCanonicalRuntimeMetadata() {
+        ModelArtifactManifest manifest = manifestWithRuntimeMetadata(
+                "\"fixed_encoder_frames\":2009"
+        );
 
         Assert.assertEquals(2009, ZipformerEncoderInputPreparer.resolveFixedEncoderFrames(manifest));
     }
 
     @Test
-    public void resolveFixedEncoderFrames_fallsBackToShapeMetadata() throws Exception {
-        ModelBundleManifest manifest = ModelBundleManifest.fromJson("{"
-                + "\"bundle_version\":1,"
-                + "\"project\":\"zipformer\","
-                + "\"model_family\":\"zipformer-rnnt\","
-                + "\"model_name\":\"zipformer/precompiled_qnn_onnx\","
-                + "\"model_variant\":\"precompiled_qnn_onnx\","
-                + "\"asset_namespace\":\"models/asr/zipformer/precompiled_qnn_onnx\","
-                + "\"runtime_kind\":\"onnx\","
-                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\",\"encoder_external_data\":\"model.bin\",\"io_contract\":\"io_contract.json\"},"
-                + "\"metadata\":{\"fixed_input_shapes\":{\"encoder\":{\"x\":[1,2009,80]}}}"
-                + "}");
-
-        Assert.assertEquals(2009, ZipformerEncoderInputPreparer.resolveFixedEncoderFrames(manifest));
-    }
-
-    @Test
-    public void resolveFixedEncoderFrames_missingMetadata_returnsDynamicSentinel() throws Exception {
-        ModelBundleManifest manifest = ModelBundleManifest.fromJson("{"
-                + "\"bundle_version\":1,"
-                + "\"project\":\"zipformer\","
-                + "\"model_family\":\"zipformer-rnnt\","
-                + "\"model_name\":\"zipformer/fp32\","
-                + "\"model_variant\":\"fp32\","
-                + "\"asset_namespace\":\"models/asr/zipformer/fp32\","
-                + "\"runtime_kind\":\"rnnt_greedy\","
-                + "\"artifacts\":{\"encoder\":\"encoder.onnx\",\"decoder\":\"decoder.onnx\",\"joiner\":\"joiner.onnx\",\"tokens\":\"tokens.txt\"}"
-                + "}");
+    public void resolveFixedEncoderFrames_missingRuntimeMetadataReturnsDynamicSentinel() {
+        ModelArtifactManifest manifest = manifestWithRuntimeMetadata("");
 
         Assert.assertEquals(-1, ZipformerEncoderInputPreparer.resolveFixedEncoderFrames(manifest));
+    }
+
+    private static ModelArtifactManifest manifestWithRuntimeMetadata(String metadata) {
+        return ModelArtifactManifest.fromJson("{"
+                + "\"schema_version\":2,"
+                + "\"artifact_id\":\"zipformer__canonical\","
+                + "\"components\":[{"
+                + "\"role\":\"encoder\","
+                + "\"file\":\"artifacts/zipformer/encoder.onnx\","
+                + "\"format\":\"onnx\",\"precision\":\"fp32\","
+                + "\"quantization_engine\":\"none\",\"quantization_scope\":\"none\","
+                + "\"execution_target\":\"cpu\","
+                + "\"checksum\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+                + "}],\"runtime_metadata\":{" + metadata + "}}");
     }
 }

@@ -1,7 +1,6 @@
 package com.navis.bkacs.asr.ui;
 
 import android.app.Application;
-import android.os.Bundle;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -15,13 +14,10 @@ import com.navis.bkacs.asr.api.RecognitionEvent;
 import com.navis.bkacs.asr.api.RecognitionSessionConfig;
 import com.navis.bkacs.asr.api.RecognizerState;
 import com.navis.bkacs.asr.api.SpeechRecognizerEngine;
-import com.navis.bkacs.asr.catalog.AsrModelCatalog;
 import com.navis.bkacs.asr.catalog.AsrSampleCatalog;
 import com.navis.bkacs.asr.pipeline.AsrEngineFactory;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
-import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
 import com.navis.bkacs.runtime.DefaultLaneSelector;
-import com.navis.bkacs.runtime.BenchmarkConfigOverrides;
 import com.navis.bkacs.runtime.RuntimeLaneDecision;
 import com.navis.bkacs.runtime.RuntimeTargetProfile;
 import com.navis.bkacs.runtime.RuntimeEnvironmentDetector;
@@ -45,18 +41,11 @@ public class AsrViewModel extends AndroidViewModel {
     private AsrUiState currentState = new AsrUiState();
 
     private final RecognitionSessionConfig baseConfig;
-    private final List<AsrModelCatalog.ModelOption> asrModelOptions;
-    private final List<PunctuationModelCatalog.ModelOption> punctuationModelOptions;
     private final RuntimeTargetProfile runtimeTargetProfile;
     private final RuntimeLaneDecision defaultLaneDecision;
     private List<AsrSampleCatalog.SampleOption> sampleOptions;
 
-    private AsrModelCatalog.ModelOption selectedAsrModel;
-    private PunctuationModelCatalog.ModelOption selectedPunctuationModel;
     private AsrSampleCatalog.SampleOption selectedSample;
-    private PostProcessConfig.ModelConfig benchmarkPostProcessModelOverride;
-    private PostProcessConfig.StrategyConfig benchmarkPostProcessStrategyOverride;
-    private String benchmarkPunctuationDisplayNameOverride;
 
     public AsrViewModel(@NonNull Application application) {
         super(application);
@@ -72,10 +61,6 @@ public class AsrViewModel extends AndroidViewModel {
         this.baseConfig = AsrConfigLoader.loadFromAssets(application, "asr_config.json", new RecognitionSessionConfig());
         this.runtimeTargetProfile = new RuntimeEnvironmentDetector().detect();
         this.defaultLaneDecision = DefaultLaneSelector.select(runtimeTargetProfile);
-        this.asrModelOptions = AsrModelCatalog.forTarget(runtimeTargetProfile);
-        this.punctuationModelOptions = PunctuationModelCatalog.forTarget(runtimeTargetProfile);
-        this.selectedAsrModel = resolveInitialAsrModel();
-        this.selectedPunctuationModel = resolveInitialPunctuationModel();
         this.sampleOptions = loadSampleOptions();
         this.selectedSample = resolveSelectedSample(null);
         publishSelectionState(false, false, false, null);
@@ -90,53 +75,8 @@ public class AsrViewModel extends AndroidViewModel {
         return uiEffect;
     }
 
-    public List<AsrModelCatalog.ModelOption> getAsrModelOptions() {
-        return asrModelOptions;
-    }
-
-    public List<PunctuationModelCatalog.ModelOption> getPunctuationModelOptions() {
-        return punctuationModelOptions;
-    }
-
     public List<AsrSampleCatalog.SampleOption> getSampleOptions() {
         return sampleOptions;
-    }
-
-    public void selectAsrModel(int position) {
-        if (isInteractionLocked(snapshotState())) {
-            return;
-        }
-        if (position < 0 || position >= asrModelOptions.size()) {
-            return;
-        }
-        AsrModelCatalog.ModelOption next = asrModelOptions.get(position);
-        if (selectedAsrModel != null && selectedAsrModel.name.equals(next.name)) {
-            return;
-        }
-        String previousSampleId = getSelectedSampleId();
-        selectedAsrModel = next;
-        sampleOptions = loadSampleOptions();
-        selectedSample = resolveSelectedSample(previousSampleId);
-        initializeEngine(true);
-    }
-
-    public void selectPunctuationModel(int position) {
-        if (isInteractionLocked(snapshotState())) {
-            return;
-        }
-        if (position < 0 || position >= punctuationModelOptions.size()) {
-            return;
-        }
-        PunctuationModelCatalog.ModelOption next = punctuationModelOptions.get(position);
-        if (selectedPunctuationModel != null && selectedPunctuationModel.displayName.equals(next.displayName)) {
-            return;
-        }
-        clearBenchmarkOverrides();
-        selectedPunctuationModel = next;
-        advanceEventGeneration();
-        updateState(current -> clearedOutputState(current, false, false, false, current.lastError));
-        emitEffect("Switched punctuation model: " + next.displayName);
-        engineExecutor.execute(() -> engine.updatePostProcessModel(next.config));
     }
 
     public void selectSample(int position) {
@@ -152,22 +92,6 @@ public class AsrViewModel extends AndroidViewModel {
         }
         selectedSample = next;
         publishSelectionState(false, false, false, null);
-    }
-
-    public void applyBenchmarkOverrides(Bundle arguments) {
-        if (!BenchmarkConfigOverrides.hasPostProcessOverrides(arguments)) {
-            return;
-        }
-
-        PostProcessConfig.ModelConfig fallbackModel = resolvePostProcessModelConfig();
-        PostProcessConfig.StrategyConfig fallbackStrategy = resolvePostProcessStrategyConfig();
-        benchmarkPostProcessModelOverride = BenchmarkConfigOverrides.readModelConfig(arguments, fallbackModel);
-        benchmarkPostProcessStrategyOverride = BenchmarkConfigOverrides.readStrategyConfig(arguments, fallbackStrategy);
-        benchmarkPunctuationDisplayNameOverride = BenchmarkConfigOverrides.readDisplayName(
-                arguments,
-                fallbackModel.modelName
-        );
-        initializeEngine(true);
     }
 
     public void startRecognition() {
@@ -252,9 +176,9 @@ public class AsrViewModel extends AndroidViewModel {
         PostProcessConfig postProcessConfig = new PostProcessConfig(
                 baseConfig.postProcess.enabled,
                 baseConfig.postProcess.windowTokenCount,
-                resolvePostProcessModelConfig(),
+                baseConfig.postProcess.model,
                 defaultLaneDecision.runtimeConfig,
-                resolvePostProcessStrategyConfig()
+                baseConfig.postProcess.strategy
         );
 
         return new RecognitionSessionConfig(
@@ -264,7 +188,7 @@ public class AsrViewModel extends AndroidViewModel {
                         baseConfig.asr.pipeline,
                         baseConfig.asr.vad,
                         baseConfig.asr.inference,
-                        selectedAsrModel != null ? selectedAsrModel.config : baseConfig.asr.model,
+                        baseConfig.asr.model,
                         defaultLaneDecision.runtimeConfig
                 ),
                 postProcessConfig,
@@ -477,14 +401,19 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     private String getSelectedAsrModelName() {
-        return selectedAsrModel == null ? "" : selectedAsrModel.name;
+        return baseConfig == null
+                || baseConfig.asr == null
+                || baseConfig.asr.model == null
+                ? "zipformer"
+                : baseConfig.asr.model.modelFamily;
     }
 
     private String getSelectedPunctuationModelName() {
-        if (benchmarkPunctuationDisplayNameOverride != null && !benchmarkPunctuationDisplayNameOverride.trim().isEmpty()) {
-            return benchmarkPunctuationDisplayNameOverride;
-        }
-        return selectedPunctuationModel == null ? "" : selectedPunctuationModel.displayName;
+        return baseConfig == null
+                || baseConfig.postProcess == null
+                || baseConfig.postProcess.model == null
+                ? "vpcd"
+                : baseConfig.postProcess.model.modelFamily;
     }
 
     private String getSelectedSampleAssetPath() {
@@ -511,65 +440,6 @@ public class AsrViewModel extends AndroidViewModel {
         return activeEventGeneration.incrementAndGet();
     }
 
-    private PostProcessConfig.ModelConfig resolvePostProcessModelConfig() {
-        if (benchmarkPostProcessModelOverride != null) {
-            return benchmarkPostProcessModelOverride;
-        }
-        return selectedPunctuationModel != null ? selectedPunctuationModel.config : baseConfig.postProcess.model;
-    }
-
-    private PostProcessConfig.StrategyConfig resolvePostProcessStrategyConfig() {
-        return benchmarkPostProcessStrategyOverride != null
-                ? benchmarkPostProcessStrategyOverride
-                : baseConfig.postProcess.strategy;
-    }
-
-    private void clearBenchmarkOverrides() {
-        benchmarkPostProcessModelOverride = null;
-        benchmarkPostProcessStrategyOverride = null;
-        benchmarkPunctuationDisplayNameOverride = null;
-    }
-
-    private AsrModelCatalog.ModelOption resolveInitialAsrModel() {
-        AsrModelCatalog.ModelOption preferred = findAsrModelOption(defaultLaneDecision.asrModelName);
-        if (preferred != null) {
-            return preferred;
-        }
-        return asrModelOptions.isEmpty() ? null : asrModelOptions.get(0);
-    }
-
-    private PunctuationModelCatalog.ModelOption resolveInitialPunctuationModel() {
-        PunctuationModelCatalog.ModelOption preferred = findPunctuationOption(defaultLaneDecision.punctuationNamespace);
-        if (preferred != null) {
-            return preferred;
-        }
-        return punctuationModelOptions.isEmpty() ? null : punctuationModelOptions.get(0);
-    }
-
-    private AsrModelCatalog.ModelOption findAsrModelOption(String modelName) {
-        if (modelName == null) {
-            return null;
-        }
-        for (AsrModelCatalog.ModelOption option : asrModelOptions) {
-            if (option.name.equals(modelName)) {
-                return option;
-            }
-        }
-        return null;
-    }
-
-    private PunctuationModelCatalog.ModelOption findPunctuationOption(String namespace) {
-        if (namespace == null) {
-            return null;
-        }
-        for (PunctuationModelCatalog.ModelOption option : punctuationModelOptions) {
-            if (option.config.assetsBundleDir.equals(namespace)) {
-                return option;
-            }
-        }
-        return null;
-    }
-
     private String buildLaneSummary() {
         return defaultLaneDecision.summary
                 + " | ASR=" + getSelectedAsrModelName()
@@ -578,7 +448,7 @@ public class AsrViewModel extends AndroidViewModel {
     }
 
     private List<AsrSampleCatalog.SampleOption> loadSampleOptions() {
-        return AsrSampleCatalog.load(getApplication(), selectedAsrModel == null ? null : selectedAsrModel.config);
+        return AsrSampleCatalog.load();
     }
 
     private AsrSampleCatalog.SampleOption resolveSelectedSample(String preferredSampleId) {

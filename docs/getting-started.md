@@ -1,80 +1,66 @@
 # Getting Started
 
-Tài liệu này đưa developer mới tới một control path có thể kiểm tra được, không cố thay thế kiến thức cơ bản về Git, Android Studio, Java hay Gradle.
+Mục tiêu local là kiểm chứng runtime và package contract; không cố giả lập Qualcomm HTP trên host.
 
-## Bức tranh workspace
+## Workspace boundary
 
-- `BKMeeting`: Android UI, streaming runtime, ONNX Runtime session, model bundle packaging và device truth.
-- `quantized-viet-asr-model`: export, fixed-shape preparation, quantization, AI Hub compile và host-side artifact verification.
-- `<QUANTIZED_MODEL_ROOT>`: checkout hoặc artifact root do team cung cấp; không hard-code vào config được track.
+- `BKMeeting`: Android UI/runtime, repository filtering, package và device truth.
+- `quantized-viet-asr-model`: model preparation, quantization, AI Hub compilation và repository materialization.
+- `<QUANTIZED_MODEL_ROOT>` và `<BKMEETING_ROOT>`: portable placeholders; không ghi path máy vào tracked files.
 
-Clean clone không tự có đầy đủ model binaries. Source code và fixture contract được track; model payload, APK, benchmark ZIP, raw logs và Gradle outputs là generated/ignored data.
+Model binary, APK, Appium ZIP, raw result và Gradle output là generated/ignored data.
 
-## Chọn lane theo mục tiêu
+## Prepare model repository
 
-| Lane | Dùng khi | Không chứng minh được |
-|---|---|---|
-| `cpuCompat` | phát triển chung, unit test, emulator, UI và CPU control | Qualcomm HTP placement |
-| `qnnOfficialArm64` | package/runtime validation trên thiết bị Snapdragon arm64 | tính đúng trên emulator |
-| `qnnOfficialArm64Benchmark` | model-level CPU–NPU benchmark có payload tách rời | app end-to-end latency |
+Từ model repo, materialize bốn artifact canonical:
 
-Không đưa QNN artifact vào emulator để “giả lập NPU”. Emulator chỉ là truth cho shared Android logic.
+```bash
+python -m model_pipeline android-model-repository \
+  --build-root build/android-integration \
+  --destination <BKMEETING_ROOT>/modelassets/src/main/assets/model-repository
+```
 
-## Asset preflight
+Sau đó xác minh index/manifests/checksums:
 
-Trước khi build, kiểm tra ba lớp contract:
+```bash
+./gradlew :app:verifyModelRepository
+```
 
-1. namespace bundle mà catalog đang trỏ tới tồn tại;
-2. manifest liệt kê đủ component, dtype, shape và relative path;
-3. checksum của từng component khớp bytes được stage.
+Không copy ONNX thủ công. `EPContext` và `model.bin` phải đến từ cùng compile output; fixtures phải giữ checksum từ upstream.
 
-Các bundle quan trọng nằm dưới `modelassets/src/main/assets/models/`. Mỗi bundle cần manifest và fixture tương ứng; compiled model có thể kèm `model.bin` và `io_contract.json`. Đọc [modelassets README](../modelassets/README.md) trước khi sync bằng tay.
-
-## Walkthrough local ở mức ý tưởng
-
-### CPU control
+## CPU development
 
 ```bash
 ./gradlew :app:testCpuCompatDebugUnitTest
 ./gradlew :app:assembleCpuCompatDebug
 ```
 
-Kết quả mong đợi: config/bundle/provider tests xanh và APK debug được tạo. Khi chạy smoke trên emulator, provider phải là CPU; realtime partial xuất hiện trước raw/final output.
+CPU APK chỉ chứa hai primary FP32 models. Emulator chứng minh UI/lifecycle/CPU logic, không chứng minh NPU.
 
-### QNN package preflight
+## QNN package preflight
 
 ```bash
 ./gradlew :app:verifyQnnRuntimePackageInputs
-./gradlew :app:assembleQnnOfficialArm64Debug
+./gradlew :app:bundleQnnOfficialArm64Debug
 ```
 
-Kết quả mong đợi: ONNX Runtime QNN và Qualcomm runtime 2.45 được đóng gói đủ cho arm64. Đây mới là package proof; chỉ strict test trên Snapdragon mới là execution proof.
+QNN AAB đặt repository đã filter trong install-time asset pack. Base module không chứa model. Package success chưa chứng minh HTP execution.
 
-### Benchmark harness
+## Benchmark harness
 
 ```bash
 ./gradlew :app:testQnnOfficialArm64BenchmarkUnitTest
 ./gradlew :app:assembleQnnOfficialArm64Benchmark
+cd tools/qdc-appium
+python -m pytest unit
 ```
 
-APK benchmark không chứa production model assets. Payload được sinh từ `quantized-viet-asr-model` và đưa vào QDC package sau build. Xem [QDC Appium benchmark](qdc-appium-benchmark.md).
+Benchmark APK không chứa model. Hai Appium ZIP lấy FP32, NPU và fixtures từ cùng repository; xem [QDC Appium benchmark](qdc-appium-benchmark.md).
 
-## Khi asset đến từ upstream
+## Common failures
 
-Chỉ chấp nhận handoff khi artifact provenance nối được:
-
-```text
-source checksum → preparation/quantization record → AI Hub compile record
-→ downloaded artifact checksum → Android bundle manifest → device evidence
-```
-
-Nếu local bundle và upstream record khác checksum hoặc I/O contract, dừng sync. Không ghép `EPContext` ONNX với `model.bin` từ hai compile output khác nhau.
-
-## Lỗi thường gặp
-
-- Thiếu model binary: lấy bundle đã materialize từ team hoặc chạy workflow upstream; không tạo file placeholder.
-- Manifest/checksum mismatch: xác định lại source artifact, không sửa checksum để “cho qua”.
-- CPU/GPU host không load được `EPContext`: bình thường; artifact này dành cho QNN HTP.
-- QNN provider đăng ký được nhưng strict test fail: kiểm tra runtime package, backend, artifact target và device chipset.
-- APK quá lớn hoặc release install fail: release offline dùng AAB và install-time asset pack; xem [Qualcomm NPU operations](qualcomm-npu-operations.md).
-- Unit test xanh nhưng app flow sai: chạy instrumentation phù hợp; unit truth không thay thế device/UI truth.
+- Thiếu repository: materialize từ upstream; không tạo placeholder bytes.
+- Checksum mismatch: dừng tại provenance boundary, không sửa checksum cho qua.
+- Host không load `EPContext`: bình thường; representation này dành cho QNN HTP.
+- QNN session fail: kiểm tra device/HTP, runtime 2.45, artifact target và external data.
+- Release quá lớn: dùng AAB + install-time asset pack, không ép single APK.

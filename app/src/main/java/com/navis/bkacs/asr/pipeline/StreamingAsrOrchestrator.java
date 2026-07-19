@@ -243,7 +243,7 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         try {
             ModelPathResolver.ResolvedModelPaths paths = modelPathResolver.resolveModelPaths();
             sessionManager.load(paths, config.asr.inference, config.asr.model, config.asr.runtime);
-            Log.i(TAG, "ONNX loaded from: " + config.asr.model.modelName);
+            Log.i(TAG, "Canonical ASR model family: " + config.asr.model.modelFamily);
             Log.i(TAG, "ASR_RUNTIME " + sessionManager.getDiagnostics().toLogLine());
             this.inference = new StreamingInferenceEngine(config.asr.inference, config.asr.model, paths, sessionManager.isLoaded(), sessionManager);
         } catch (Exception e) {
@@ -317,13 +317,6 @@ public class StreamingAsrOrchestrator implements SpeechRecognizerEngine {
         waitForFinalPromotion(flushFinalSegment(true));
         emit(new RecognitionEvent.StateChanged(RecognizerState.STOPPED));
         finishPerfRun();
-    }
-
-    @Override
-    public void updatePostProcessModel(PostProcessConfig.ModelConfig modelConfig) {
-        if (punctuationRuntime != null) {
-            punctuationRuntime.updateModel(modelConfig);
-        }
     }
 
     @Override

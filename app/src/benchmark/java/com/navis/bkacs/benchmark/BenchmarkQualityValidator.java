@@ -28,8 +28,8 @@ final class BenchmarkQualityValidator implements AutoCloseable {
     /** Create a model-specific validator and CPU support sessions when required. */
     BenchmarkQualityValidator(
             OrtEnvironment environment,
-            File payloadRoot,
-            BenchmarkManifest manifest
+            BenchmarkManifest manifest,
+            Map<String, File> componentFiles
     ) throws Exception {
         this.environment = environment;
         this.model = manifest.model;
@@ -38,17 +38,30 @@ final class BenchmarkQualityValidator implements AutoCloseable {
             options.setIntraOpNumThreads(2);
             options.setInterOpNumThreads(1);
             this.decoderSession = environment.createSession(
-                    manifest.componentFile(payloadRoot, "decoder").getAbsolutePath(),
+                    requireComponent(componentFiles, "decoder").getAbsolutePath(),
                     options
             );
             this.joinerSession = environment.createSession(
-                    manifest.componentFile(payloadRoot, "joiner").getAbsolutePath(),
+                    requireComponent(componentFiles, "joiner").getAbsolutePath(),
                     options
             );
         } else {
             this.decoderSession = null;
             this.joinerSession = null;
         }
+    }
+
+    private static File requireComponent(
+            Map<String, File> componentFiles,
+            String role
+    ) {
+        File component = componentFiles == null ? null : componentFiles.get(role);
+        if (component == null || !component.isFile()) {
+            throw new IllegalArgumentException(
+                    "Benchmark support component is missing: " + role
+            );
+        }
+        return component;
     }
 
     /** Compare one model invocation with the fixture's retained expected semantics. */

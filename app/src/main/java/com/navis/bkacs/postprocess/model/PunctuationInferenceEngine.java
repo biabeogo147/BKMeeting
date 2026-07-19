@@ -6,7 +6,7 @@ import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 
 import com.navis.bkacs.asr.model.DecodedTokensResult;
-import com.navis.bkacs.modelbundle.AiHubIoContract;
+import com.navis.bkacs.modelartifact.AiHubIoContract;
 import com.navis.bkacs.postprocess.api.PostProcessConfig;
 import com.navis.bkacs.postprocess.tokenizer.PunctuationTokenizer;
 

@@ -39,24 +39,24 @@ class AppiumDriver(Protocol):
 def run_model_benchmark(
     *,
     model: str,
-    payload_root: Path,
+    model_repository_root: Path,
     results_root: Path,
     adb: AdbClient,
     driver: AppiumDriver,
     app_package: str,
 ) -> tuple[Path, ...]:
-    """Execute nine fresh app processes and collect their JSON results.
+    """Execute six fresh app processes and collect their JSON results.
 
     Args:
         model: Canonical model family contained in the package.
-        payload_root: Extracted model payload directory.
+        model_repository_root: Extracted model-specific canonical repository.
         results_root: Host/QDC directory receiving raw result files.
         adb: Device command adapter.
         driver: Minimal Appium UI adapter.
         app_package: Installed benchmark application ID.
 
     Returns:
-        Nine local raw result paths in execution order.
+        Six local raw result paths in execution order.
 
     Raises:
         RuntimeError: If the activity reports failure or a result is not pulled.
@@ -64,25 +64,24 @@ def run_model_benchmark(
     device_root = f"/sdcard/Android/data/{app_package}/files/benchmark"
     adb.run("shell", "rm", "-rf", device_root)
     adb.run("shell", "mkdir", "-p", device_root)
-    adb.run("push", str(Path(payload_root).resolve()) + "/.", device_root + "/")
+    adb.run(
+        "push",
+        str(Path(model_repository_root).resolve()) + "/.",
+        device_root + "/model-repository/",
+    )
     collected = []
     activity = f"{app_package}/com.navis.bkacs.benchmark.BenchmarkActivity"
     with tempfile.TemporaryDirectory() as temporary:
         temporary_root = Path(temporary)
         for scheduled in balanced_runs():
-            artifact_directory = {
-                "fp32-onnx": "components/fp32",
-                "aimet-qdq-onnx": "components/qdq",
-                "epcontext": "components/compiled",
-            }[scheduled.representation]
             request = {
                 "schema_version": 1,
                 "model": model,
                 "configuration": scheduled.configuration,
                 "representation": scheduled.representation,
                 "provider": scheduled.provider,
-                "artifact_directory": artifact_directory,
-                "fixture_manifest": "benchmark-manifest.json",
+                "model_repository_directory": "model-repository",
+                "fixture_manifest": f"model-repository/fixtures/{model}/fixture-manifest.json",
                 "run_index": scheduled.round_index,
                 "warmup_iterations": 10,
                 "measurement_iterations": 100,
@@ -137,7 +136,7 @@ def _pull_npu_profiles(
 
     Args:
         model: Canonical model family used to namespace host logs.
-        rows: Validated nine-result set containing device-relative profile evidence.
+        rows: Validated six-result set containing device-relative profile evidence.
         results_root: Host/QDC root receiving the model evidence tree.
         device_root: Device payload root containing result and profile files.
         adb: Device adapter used to pull profile files.

@@ -3,7 +3,7 @@ package com.navis.bkacs.postprocess.tokenizer;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtSession;
 
-import com.navis.bkacs.modelbundle.ModelBundleManifest;
+import com.navis.bkacs.modelartifact.ModelArtifactManifest;
 
 import org.json.JSONArray;
 
@@ -30,7 +30,7 @@ public final class OrtPunctuationTokenizer implements PunctuationTokenizer {
     private final int[] modelToTokenizerIdMap;
     private final SessionRunner sessionRunner;
 
-    public OrtPunctuationTokenizer(ModelBundleManifest manifest,
+    public OrtPunctuationTokenizer(ModelArtifactManifest manifest,
                                    OrtTokenizerSessionManager sessionManager,
                                    String tokenizerToModelIdMapPath,
                                    String modelToTokenizerIdMapPath) throws Exception {
@@ -42,15 +42,15 @@ public final class OrtPunctuationTokenizer implements PunctuationTokenizer {
         );
     }
 
-    OrtPunctuationTokenizer(ModelBundleManifest manifest,
+    OrtPunctuationTokenizer(ModelArtifactManifest manifest,
                             int[] tokenizerToModelIdMap,
                             int[] modelToTokenizerIdMap,
                             SessionRunner sessionRunner) {
-        this.padTokenId = manifest == null ? 1 : manifest.metadataInt("pad_token_id", 1);
-        this.eosTokenId = manifest == null ? 2 : manifest.metadataInt("eos_token_id", 2);
-        this.decoderStartTokenId = manifest == null ? 2 : manifest.metadataInt("decoder_start_token_id", 2);
-        this.maxSourceLength = manifest == null ? 1024 : manifest.metadataInt("max_source_length", 1024);
-        this.inputTextCase = manifest == null ? "" : manifest.metadataString("input_text_case", "");
+        this.padTokenId = manifest == null ? 1 : manifest.padTokenId;
+        this.eosTokenId = manifest == null ? 2 : manifest.eosTokenId;
+        this.decoderStartTokenId = manifest == null ? 2 : manifest.decoderStartTokenId;
+        this.maxSourceLength = manifest == null ? 384 : manifest.maxSourceLength;
+        this.inputTextCase = manifest == null ? "lower" : manifest.inputTextCase;
         this.tokenizerToModelIdMap = tokenizerToModelIdMap;
         this.modelToTokenizerIdMap = modelToTokenizerIdMap;
         this.sessionRunner = sessionRunner;

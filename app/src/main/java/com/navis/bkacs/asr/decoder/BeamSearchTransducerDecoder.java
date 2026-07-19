@@ -8,7 +8,7 @@ import ai.onnxruntime.OrtSession;
 
 import com.navis.bkacs.asr.api.AsrConfig;
 import com.navis.bkacs.asr.model.OnnxModelInspector;
-import com.navis.bkacs.modelbundle.AiHubIoContract;
+import com.navis.bkacs.modelartifact.AiHubIoContract;
 
 import java.util.ArrayList;
 import java.util.Collections;

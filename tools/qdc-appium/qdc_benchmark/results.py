@@ -10,7 +10,7 @@ from qdc_benchmark import CONFIGURATIONS, NPU_CONFIGURATION
 
 
 def validate_result_set(model: str, rows: Sequence[Mapping[str, object]]) -> None:
-    """Require a complete same-device, same-payload nine-run result set.
+    """Require a complete same-device, same-repository six-run result set.
 
     Args:
         model: Canonical model family expected in every result.
@@ -24,7 +24,7 @@ def validate_result_set(model: str, rows: Sequence[Mapping[str, object]]) -> Non
     """
     normalized = [dict(row) for row in rows]
     counts = Counter(str(row.get("configuration")) for row in normalized)
-    if len(normalized) != 9 or any(counts[name] != 3 for name in CONFIGURATIONS):
+    if len(normalized) != 6 or any(counts[name] != 3 for name in CONFIGURATIONS):
         raise ValueError("Result set must contain three runs for every configuration")
     if any(row.get("schema_version") != 2 or row.get("model") != model for row in normalized):
         raise ValueError("Result schema or model does not match the Appium package")
@@ -37,10 +37,21 @@ def validate_result_set(model: str, rows: Sequence[Mapping[str, object]]) -> Non
     devices = {str(row.get("device_fingerprint", "")).strip() for row in normalized}
     if len(devices) != 1 or "" in devices:
         raise ValueError("All results must come from one physical device")
-    artifacts = {str(row.get("artifact_id", "")).strip() for row in normalized}
     payloads = {str(row.get("payload_manifest_checksum", "")).strip() for row in normalized}
-    if len(artifacts) != 1 or "" in artifacts or len(payloads) != 1 or "" in payloads:
-        raise ValueError("All results must use one artifact and payload manifest")
+    artifacts_by_configuration = {
+        configuration: {
+            str(row.get("artifact_id", "")).strip()
+            for row in normalized
+            if row.get("configuration") == configuration
+        }
+        for configuration in CONFIGURATIONS
+    }
+    if (
+        any(len(values) != 1 or "" in values for values in artifacts_by_configuration.values())
+        or len(payloads) != 1
+        or "" in payloads
+    ):
+        raise ValueError("Each configuration must use one artifact from one model repository")
     expected_quality_contract = {
         "zipformer": "zipformer-transcript-parity-5-of-5",
         "vpcd": "vpcd-teacher-forced-top1-25-of-25",

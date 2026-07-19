@@ -19,12 +19,10 @@ import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.navis.bkacs.asr.api.TokenTimestamp;
-import com.navis.bkacs.asr.catalog.AsrModelCatalog;
 import com.navis.bkacs.asr.catalog.AsrSampleCatalog;
 import com.navis.bkacs.asr.ui.AsrUiEffect;
 import com.navis.bkacs.asr.ui.AsrUiState;
 import com.navis.bkacs.asr.ui.AsrViewModel;
-import com.navis.bkacs.postprocess.catalog.PunctuationModelCatalog;
 
 import java.util.List;
 
@@ -44,8 +42,6 @@ public class MainActivity extends AppCompatActivity {
     private Button btnStop;
     private Button btnTestSample;
     private Button btnClearOutput;
-    private Spinner spinnerModel;
-    private Spinner spinnerPunctuationModel;
     private Spinner spinnerSample;
 
     @Override
@@ -55,16 +51,9 @@ public class MainActivity extends AppCompatActivity {
 
         initViews();
         viewModel = new ViewModelProvider(this).get(AsrViewModel.class);
-        setupModelSelector();
-        setupPunctuationModelSelector();
         setupSampleSelector();
         setupButtons();
-        applyBenchmarkOverrides(getIntent() == null ? null : getIntent().getExtras());
         observeUiState();
-    }
-
-    public void applyBenchmarkOverrides(Bundle arguments) {
-        viewModel.applyBenchmarkOverrides(arguments);
     }
 
     private void initViews() {
@@ -80,51 +69,7 @@ public class MainActivity extends AppCompatActivity {
         btnStop = findViewById(R.id.btn_stop);
         btnTestSample = findViewById(R.id.btn_test_sample);
         btnClearOutput = findViewById(R.id.btn_clear_output);
-        spinnerModel = findViewById(R.id.spinner_model);
-        spinnerPunctuationModel = findViewById(R.id.spinner_punctuation_model);
         spinnerSample = findViewById(R.id.spinner_sample);
-    }
-
-    private void setupModelSelector() {
-        ArrayAdapter<AsrModelCatalog.ModelOption> adapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_item,
-                viewModel.getAsrModelOptions()
-        );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerModel.setAdapter(adapter);
-        spinnerModel.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
-                viewModel.selectAsrModel(position);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-                // no-op
-            }
-        });
-    }
-
-    private void setupPunctuationModelSelector() {
-        ArrayAdapter<PunctuationModelCatalog.ModelOption> adapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_item,
-                viewModel.getPunctuationModelOptions()
-        );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerPunctuationModel.setAdapter(adapter);
-        spinnerPunctuationModel.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
-                viewModel.selectPunctuationModel(position);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-                // no-op
-            }
-        });
     }
 
     private void setupSampleSelector() {
@@ -177,8 +122,6 @@ public class MainActivity extends AppCompatActivity {
         displayWordTimestamps(state.tokens);
 
         refreshSampleSelectorIfNeeded();
-        syncSpinnerSelection(spinnerModel, findAsrModelIndex(state.selectedAsrModelName));
-        syncSpinnerSelection(spinnerPunctuationModel, findPunctuationModelIndex(state.selectedPunctuationModelName));
         syncSpinnerSelection(spinnerSample, findSampleIndex(state.selectedSampleId));
 
         if (layoutLiveControls != null) {
@@ -189,8 +132,6 @@ public class MainActivity extends AppCompatActivity {
         btnStop.setEnabled(state.liveControlsEnabled && state.state == com.navis.bkacs.asr.api.RecognizerState.RUNNING);
         btnTestSample.setEnabled(!interactionLocked);
         btnClearOutput.setEnabled(!interactionLocked);
-        spinnerModel.setEnabled(!interactionLocked);
-        spinnerPunctuationModel.setEnabled(!interactionLocked);
         spinnerSample.setEnabled(!interactionLocked);
     }
 
@@ -237,26 +178,6 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         spinner.setSelection(index);
-    }
-
-    private int findAsrModelIndex(String modelName) {
-        List<AsrModelCatalog.ModelOption> options = viewModel.getAsrModelOptions();
-        for (int i = 0; i < options.size(); i++) {
-            if (options.get(i).name.equals(modelName)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private int findPunctuationModelIndex(String modelName) {
-        List<PunctuationModelCatalog.ModelOption> options = viewModel.getPunctuationModelOptions();
-        for (int i = 0; i < options.size(); i++) {
-            if (options.get(i).displayName.equals(modelName)) {
-                return i;
-            }
-        }
-        return -1;
     }
 
     private int findSampleIndex(String sampleId) {

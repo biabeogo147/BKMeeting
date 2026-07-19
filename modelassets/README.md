@@ -1,70 +1,54 @@
-# modelassets
+# Canonical Model Repository
 
-`modelassets/` là install-time asset-pack source cho offline model surface của BKMeeting. Upstream `quantized-viet-asr-model` tạo model bytes, manifest và fixtures; BKMeeting package và kiểm chứng chúng trên Android.
+`modelassets/src/main/assets/model-repository/` là model source duy nhất của BKMeeting. `quantized-viet-asr-model` materialize repository; Android không nghiên cứu hoặc tái tạo quantization.
 
-## Delivery contract
-
-- Debug workflows có thể mirror assets vào base APK.
-- `qnnOfficialArm64` release được build bằng AAB.
-- Maintained offline delivery là AAB → install-time asset split → APKS/device install.
-- Single release APK không được hỗ trợ với payload hiện tại.
-
-## Current namespaces
+## Layout
 
 ```text
-models/asr/zipformer/fp32
-models/asr/zipformer/precompiled_qnn_onnx
-models/punctuation/vpcd/fp32
-models/punctuation/vpcd/vpcd_balanced
-models/punctuation/vpcd/precompiled_qnn_onnx
+model-repository/
+  model-index.json
+  manifests/
+  artifacts/
+    zipformer/
+    vpcd/
+  fixtures/
+    zipformer/
+    vpcd/
 ```
 
-Namespace là storage compatibility, không phải backend truth. Đọc component metadata trong manifest.
+Index khai báo model, configuration, artifact ID, manifest, representation, execution target và build surfaces. Manifest v2 khai báo component role, relative file, SHA-256, precision, shape, provider, provenance và validation.
 
-## Current staging status
+## Canonical artifacts
 
-Hai precompiled namespaces hiện là legacy staging inputs, không phải clean-rebuild artifacts mới nhất:
+- Zipformer FP32 CPU.
+- Zipformer compiled AIMET encoder-MatMul QNN HTP; decoder/joiner/tokens CPU.
+- VPCD FP32 CPU.
+- VPCD compiled AIMET encoder-MatMul QNN HTP; tokenizer/maps/autoregressive loop CPU.
 
-| Bundle | Staged target/checksum | Canonical upstream target/checksum | Trạng thái |
-|---|---|---|---|
-| Zipformer | `mmd24d33q` / `61cdf620…` | `mqep43d7m` / `8568fdc6…` | khác precision và bytes |
-| VPCD | `mnjd5v7xn` / `e3a317b5…` | `mqpyjggoq` / `c2886b67…` | khác compiled target và bytes |
+Không còn legacy catalog, namespace, bundle manifest hoặc display-name selection.
 
-Không dùng staged precompiled directories để báo cáo performance cho current models. Exact upstream fields nằm trong [Bản ghi artifact model quantized hiện tại](../docs/evidence/2026-05-24-model-quantization-and-artifact-refresh.md). Đồng bộ production bytes là deployment change riêng, yêu cầu bảo toàn manifest/fixture và có fresh strict-device evidence.
-
-## Bundle contract
-
-Mỗi bundle cần:
-
-- `bundle_manifest.json` hoặc `artifact-manifest.json` theo resolver contract;
-- mọi component file được manifest khai báo;
-- checksum khớp bytes;
-- fixed-shape/dtype/execution target rõ theo component;
-- ASR fixtures `sample_manifest.jsonl` và `expected_outputs.jsonl`, hoặc punctuation `golden_samples.jsonl`;
-- `io_contract.json` khi compiled I/O khác source;
-- `model.bin` nằm cạnh `EPContext` ONNX khi external data được khai báo.
-
-## Target provider boundaries
-
-- Zipformer canonical precompiled bundle: AIMET INT8/INT16 encoder MatMul chạy QNN HTP; decoder, joiner và tokens chạy CPU.
-- VPCD precompiled bundle: model QNN HTP; tokenizer, ID maps và autoregressive loop CPU.
-- FP32/QDQ control bundles: CPU.
-
-## Sync rule
-
-Materialize bundle ở `<QUANTIZED_MODEL_ROOT>` bằng canonical pipeline, sau đó sync theo manifest v2/checksum. Không dùng script hoặc variant label lịch sử; không copy riêng ONNX mà bỏ external context/fixtures.
-
-Sau sync:
+## Materialization
 
 ```bash
-./gradlew :app:testCpuCompatDebugUnitTest
-./gradlew :app:verifyQnnRuntimePackageInputs
+python -m model_pipeline android-model-repository \
+  --build-root build/android-integration \
+  --destination <BKMEETING_ROOT>/modelassets/src/main/assets/model-repository
 ```
 
-Nếu artifact/provider contract đổi, physical Snapdragon strict tests là bắt buộc trước promotion.
+Repository được promote nguyên tử. Model binary và generated repository không được commit.
+
+## Gradle consumption
+
+- `prepareCpuModelRepository`: chọn FP32 artifact cho hai model.
+- `prepareQnnDebugModelRepository`: chọn NPU artifact cho hai model.
+- `prepareQnnAssetPackRepository`: tạo install-time pack.
+- `verifyModelRepository`: kiểm tra exact IDs, retained checksums, relative paths và component bytes.
+- Appium package builder chọn hai benchmark representations của một model từ cùng root.
+
+Build phải fail khi index, manifest, role, component hoặc checksum thiếu/sai. Không sửa manifest để che mismatch và không copy riêng ONNX mà bỏ `model.bin` hoặc CPU support.
 
 ## Read next
 
 - [Architecture](../docs/architecture.md)
-- [Qualcomm NPU operations](../docs/qualcomm-npu-operations.md)
 - [Testing](../docs/testing.md)
+- [Qualcomm NPU operations](../docs/qualcomm-npu-operations.md)

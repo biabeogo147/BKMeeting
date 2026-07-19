@@ -1,10 +1,9 @@
 package com.navis.bkacs.asr.storage;
 
-import com.google.gson.JsonObject;
 import com.navis.bkacs.asr.api.AsrConfig;
-import com.navis.bkacs.modelbundle.AiHubIoContract;
-import com.navis.bkacs.modelbundle.ModelBundleManifest;
-import com.navis.bkacs.modelbundle.ModelBundlePaths;
+import com.navis.bkacs.modelartifact.ModelArtifactDescriptor;
+import com.navis.bkacs.modelartifact.ModelArtifactManifest;
+import com.navis.bkacs.modelartifact.ResolvedModelArtifact;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -12,132 +11,74 @@ import org.junit.Test;
 import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 public class ModelPathResolverJavaTest {
     @Test
-    public void installStampChangesWhenBundleIdentityChanges() {
-        AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
-                "zipformer/fp32",
-                "models/asr/zipformer/fp32",
-                "bundle_manifest.json",
-                "models/asr/zipformer/fp32"
-        );
-
-        String initial = ModelPathResolver.buildInstallStamp(100L, config);
-        String afterBuildUpdate = ModelPathResolver.buildInstallStamp(200L, config);
-        String afterModelUpdate = ModelPathResolver.buildInstallStamp(
-                100L,
-                new AsrConfig.ModelConfig(
-                        "zipformer/precompiled_qnn_onnx",
-                        "models/asr/zipformer/precompiled_qnn_onnx",
-                        "bundle_manifest.json",
-                        "models/asr/zipformer/precompiled_qnn_onnx"
-                )
-        );
-
-        Assert.assertNotEquals(initial, afterBuildUpdate);
-        Assert.assertNotEquals(initial, afterModelUpdate);
-    }
-
-    @Test
-    public void resolveModelPaths_mapsBundleArtifacts() throws Exception {
-        AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
-                "zipformer/fp32",
-                "models/asr/zipformer/fp32",
-                "bundle_manifest.json",
-                "models/asr/zipformer/fp32"
-        );
-        ModelBundlePaths bundlePaths = new ModelBundlePaths(
-                new File("runtime/asr/zipformer/fp32"),
-                "/tmp/asr/zipformer/bundle_manifest.json",
-                buildManifest(),
-                buildArtifactPaths()
-        );
-
+    public void resolvesCanonicalRolesAndArtifactIdentity() throws Exception {
+        ResolvedModelArtifact artifact = artifact();
         ModelPathResolver resolver = new ModelPathResolver(
-                null,
-                config,
-                () -> bundlePaths
+                new AsrConfig.ModelConfig("zipformer"),
+                model -> artifact
         );
-        ModelPathResolver.ResolvedModelPaths resolved = resolver.resolveModelPaths();
 
-        Assert.assertSame(bundlePaths.manifest, resolved.bundleManifest);
-        Assert.assertEquals("/tmp/asr/zipformer/bundle_manifest.json", resolved.bundleManifestPath);
-        Assert.assertEquals("/tmp/asr/zipformer/encoder.onnx", resolved.encoderPath);
-        Assert.assertEquals("/tmp/asr/zipformer/decoder.onnx", resolved.decoderPath);
-        Assert.assertEquals("/tmp/asr/zipformer/joiner.onnx", resolved.joinerPath);
-        Assert.assertEquals("/tmp/asr/zipformer/tokens.txt", resolved.tokensPath);
-        Assert.assertNull(resolved.encoderExternalDataPath);
-        Assert.assertNull(resolved.ioContractPath);
+        ModelPathResolver.ResolvedModelPaths paths = resolver.resolveModelPaths();
+
+        Assert.assertSame(artifact.descriptor, paths.descriptor);
+        Assert.assertSame(artifact.manifest, paths.artifactManifest);
+        Assert.assertTrue(paths.encoderPath.endsWith("encoder.onnx"));
+        Assert.assertTrue(paths.decoderPath.endsWith("decoder.onnx"));
+        Assert.assertTrue(paths.joinerPath.endsWith("joiner.onnx"));
+        Assert.assertTrue(paths.tokensPath.endsWith("tokens.txt"));
+        Assert.assertTrue(paths.encoderExternalDataPath.endsWith("model.bin"));
+        Assert.assertTrue(paths.aiHubIoContract.requiresInt32Input("x_lens"));
     }
 
-    @Test
-    public void resolveModelPaths_preservesAiHubArtifactsAndIoContract() throws Exception {
-        AsrConfig.ModelConfig config = new AsrConfig.ModelConfig(
-                "zipformer/precompiled_qnn_onnx",
-                "models/asr/zipformer/precompiled_qnn_onnx",
-                "bundle_manifest.json",
-                "models/asr/zipformer/precompiled_qnn_onnx"
-        );
-        Map<String, String> artifactPaths = buildArtifactPaths();
-        artifactPaths.put("encoder_external_data", "/tmp/asr/zipformer/model.bin");
-        artifactPaths.put("io_contract", "/tmp/asr/zipformer/io_contract.json");
-        ModelBundlePaths bundlePaths = new ModelBundlePaths(
-                new File("runtime/asr/zipformer/precompiled_qnn_onnx"),
-                "/tmp/asr/zipformer/precompiled_qnn_onnx/bundle_manifest.json",
-                buildManifest(),
-                artifactPaths,
-                AiHubIoContract.fromJson("{"
-                        + "\"target_runtime\":\"precompiled_qnn_onnx\","
-                        + "\"inputs\":[{\"name\":\"x_lens\",\"dtype\":\"int32\",\"source_dtype\":\"int64\"}],"
-                        + "\"special_handling\":[\"truncate_64bit_io required\"]"
-                        + "}")
-        );
-
-        ModelPathResolver.ResolvedModelPaths resolved = new ModelPathResolver(
-                null,
-                config,
-                () -> bundlePaths
-        ).resolveModelPaths();
-
-        Assert.assertEquals("/tmp/asr/zipformer/model.bin", resolved.encoderExternalDataPath);
-        Assert.assertEquals("/tmp/asr/zipformer/io_contract.json", resolved.ioContractPath);
-        Assert.assertTrue(resolved.aiHubIoContract.requiresInt32Input("x_lens"));
-    }
-
-    private static ModelBundleManifest buildManifest() {
-        JsonObject metadata = new JsonObject();
-        metadata.addProperty("sample_rate", 16000);
-        metadata.addProperty("feature_dim", 80);
-        metadata.addProperty("blank_id", 0);
-        metadata.addProperty("context_size", 2);
-
-        Map<String, String> artifacts = new LinkedHashMap<>();
-        artifacts.put("encoder", "encoder.onnx");
-        artifacts.put("decoder", "decoder.onnx");
-        artifacts.put("joiner", "joiner.onnx");
-        artifacts.put("tokens", "tokens.txt");
-
-        return new ModelBundleManifest(
-                1,
+    private static ResolvedModelArtifact artifact() {
+        ModelArtifactDescriptor descriptor = new ModelArtifactDescriptor(
                 "zipformer",
-                "zipformer-rnnt",
-                "zipformer/fp32",
-                "fp32",
-                "models/asr/zipformer/fp32",
-                "rnnt_greedy",
-                artifacts,
-                new LinkedHashMap<>(),
-                metadata
+                "aimet-int8-int16-encoder-matmul",
+                "zipformer__canonical",
+                "manifests/zipformer/qnn-htp.json",
+                "onnx-epcontext-external-binary",
+                "qnn-htp",
+                Set.of("qnnOfficialArm64")
         );
+        ModelArtifactManifest manifest = ModelArtifactManifest.fromJson("{"
+                + "\"schema_version\":2,"
+                + "\"artifact_id\":\"zipformer__canonical\","
+                + "\"components\":["
+                + component("encoder", "encoder.onnx") + ","
+                + component("decoder", "decoder.onnx") + ","
+                + component("joiner", "joiner.onnx") + ","
+                + component("tokens", "tokens.txt") + ","
+                + component("encoder_external_data", "model.bin")
+                + "],"
+                + "\"runtime_metadata\":{\"io_contract\":{"
+                + "\"target_runtime\":\"qnn-htp\","
+                + "\"inputs\":[{\"name\":\"x_lens\",\"dtype\":\"int32\","
+                + "\"source_dtype\":\"int64\",\"shape\":[1]}],"
+                + "\"outputs\":[],\"special_handling\":[\"truncate_64bit_io\"]"
+                + "}}}");
+        Map<String, File> files = new LinkedHashMap<>();
+        for (String role : manifest.components.keySet()) {
+            files.put(role, new File("build/test-models/" + role.replace("_external_data", "")
+                    + ("tokens".equals(role) ? ".txt" : "encoder_external_data".equals(role) ? ".bin" : ".onnx")));
+        }
+        files.put("encoder", new File("build/test-models/encoder.onnx"));
+        files.put("decoder", new File("build/test-models/decoder.onnx"));
+        files.put("joiner", new File("build/test-models/joiner.onnx"));
+        files.put("tokens", new File("build/test-models/tokens.txt"));
+        files.put("encoder_external_data", new File("build/test-models/model.bin"));
+        return new ResolvedModelArtifact(descriptor, manifest, files);
     }
 
-    private static Map<String, String> buildArtifactPaths() {
-        Map<String, String> artifactPaths = new LinkedHashMap<>();
-        artifactPaths.put("encoder", "/tmp/asr/zipformer/encoder.onnx");
-        artifactPaths.put("decoder", "/tmp/asr/zipformer/decoder.onnx");
-        artifactPaths.put("joiner", "/tmp/asr/zipformer/joiner.onnx");
-        artifactPaths.put("tokens", "/tmp/asr/zipformer/tokens.txt");
-        return artifactPaths;
+    private static String component(String role, String file) {
+        return "{\"role\":\"" + role + "\","
+                + "\"file\":\"artifacts/zipformer/" + file + "\","
+                + "\"format\":\"onnx\",\"precision\":\"fp32\","
+                + "\"quantization_engine\":\"none\",\"quantization_scope\":\"none\","
+                + "\"execution_target\":\"cpu\","
+                + "\"checksum\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}";
     }
 }

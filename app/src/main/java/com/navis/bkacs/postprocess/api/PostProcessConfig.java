@@ -91,42 +91,24 @@ public class PostProcessConfig {
     }
 
     public static class ModelConfig {
-        public final String modelName;
-        public final String assetsBundleDir;
-        public final String bundleManifestFileName;
-        public final String localModelSubdir;
+        public final String modelFamily;
         public final boolean isRealtime;
 
         public ModelConfig() {
-            this(
-                    "tourmii/vietnamese-punc-cap-denorm-v1",
-                    "models/punctuation/vpcd/vpcd_balanced",
-                    "bundle_manifest.json",
-                    "models/punctuation/vpcd/vpcd_balanced",
-                    false
-            );
+            this("vpcd", false);
+        }
+
+        public ModelConfig(String modelFamily) {
+            this(modelFamily, false);
         }
 
         public ModelConfig(
-                String modelName,
-                String assetsBundleDir,
-                String bundleManifestFileName,
-                String localModelSubdir
-        ) {
-            this(modelName, assetsBundleDir, bundleManifestFileName, localModelSubdir, false);
-        }
-
-        public ModelConfig(
-                String modelName,
-                String assetsBundleDir,
-                String bundleManifestFileName,
-                String localModelSubdir,
+                String modelFamily,
                 boolean isRealtime
         ) {
-            this.modelName = modelName;
-            this.assetsBundleDir = assetsBundleDir;
-            this.bundleManifestFileName = bundleManifestFileName;
-            this.localModelSubdir = localModelSubdir;
+            this.modelFamily = modelFamily == null || modelFamily.trim().isEmpty()
+                    ? "vpcd"
+                    : modelFamily.trim();
             this.isRealtime = isRealtime;
         }
     }

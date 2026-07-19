@@ -1,6 +1,0 @@
-{
-  "algorithm": "greedy-autoregressive",
-  "decoder_length": 64,
-  "execution_target": "cpu",
-  "source_length": 384
-}

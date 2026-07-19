@@ -15,7 +15,7 @@ import com.navis.bkacs.asr.decoder.ZipformerEncoderInputPreparer;
 import com.navis.bkacs.asr.perf.StreamingPerfTracker;
 import com.navis.bkacs.asr.storage.ModelPathResolver;
 import com.navis.bkacs.asr.tokenizer.BpeTokenizer;
-import com.navis.bkacs.modelbundle.AiHubIoContract;
+import com.navis.bkacs.modelartifact.AiHubIoContract;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -70,13 +70,13 @@ public class StreamingInferenceEngine {
         
         if (modelReady) {
             OnnxModelInspector.ModelIoSpec ioSpec = OnnxModelInspector.inspect(
-                    modelConfig.modelName,
+                    modelPaths.descriptor.artifactId,
                     sessionManager.getEncoderSession(),
                     sessionManager.getDecoderSession(),
                     sessionManager.getJoinerSession()
             );
             int fixedEncoderFrames = ZipformerEncoderInputPreparer.resolveFixedEncoderFrames(
-                    modelPaths == null ? null : modelPaths.bundleManifest
+                    modelPaths == null ? null : modelPaths.artifactManifest
             );
             AiHubIoContract encoderIoContract = modelPaths == null
                     ? AiHubIoContract.none()
@@ -95,7 +95,10 @@ public class StreamingInferenceEngine {
             );
 
             if (modelPaths == null || modelPaths.tokensPath == null || modelPaths.tokensPath.trim().isEmpty()) {
-                throw new IOException("Resolved tokens path is missing for model: " + modelConfig.modelName);
+                throw new IOException(
+                        "Resolved tokens path is missing for artifact: "
+                                + modelPaths.descriptor.artifactId
+                );
             }
             this.tokenizer = BpeTokenizer.loadFromFile(modelPaths.tokensPath);
         } else {

@@ -12,6 +12,8 @@ import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 
 import com.navis.bkacs.asr.api.AsrConfig;
+import com.navis.bkacs.modelartifact.ModelArtifactDirectoryRepository;
+import com.navis.bkacs.modelartifact.ResolvedModelArtifact;
 import com.navis.bkacs.runtime.ExecutionMode;
 import com.navis.bkacs.runtime.OrtSessionOptionsFactory;
 import com.navis.bkacs.runtime.QnnRuntimeBootstrap;
@@ -33,6 +35,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
     private final OrtSession session;
     private final File payloadRoot;
     private final BenchmarkManifest manifest;
+    private final ResolvedModelArtifact artifact;
     private final BenchmarkRequest request;
     private final String payloadManifestChecksum;
     private final double sessionCreationMs;
@@ -49,8 +52,20 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
     ) throws Exception {
         this.payloadRoot = payloadRoot.getCanonicalFile();
         this.request = request;
+        File repositoryRoot = resolveDirectory(request.modelRepositoryDirectory);
+        this.artifact = new ModelArtifactDirectoryRepository(repositoryRoot).resolve(
+                request.model,
+                BenchmarkConfiguration.artifactConfigurationFor(request.configuration)
+        );
+        if (!request.representation.equals(artifact.descriptor.representation)) {
+            throw new IllegalArgumentException(
+                    "Request representation does not match model repository"
+            );
+        }
         File manifestFile = resolveInsidePayload(request.fixtureManifest);
-        this.payloadManifestChecksum = PayloadDigest.sha256(manifestFile);
+        this.payloadManifestChecksum = PayloadDigest.sha256(
+                new File(repositoryRoot, "model-index.json")
+        );
         this.manifest = BenchmarkManifest.fromFile(manifestFile);
         this.manifest.verifyFiles(this.payloadRoot);
         if (!request.model.equals(manifest.model)) {
@@ -79,7 +94,9 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
         // Payload graphs are already prepared. Re-optimizing control-flow initializers on
         // ONNX Runtime Android 1.24.3 can make otherwise valid fixed-shape models unloadable.
         options.setOptimizationLevel(BenchmarkGraphOptimizationPolicy.level());
-        File modelPath = resolveInsidePayload(request.artifactDirectory + "/model.onnx");
+        File modelPath = artifact.requireComponent(
+                "zipformer".equals(request.model) ? "encoder" : "model"
+        );
         long sessionStarted = SystemClock.elapsedRealtimeNanos();
         this.session = environment.createSession(modelPath.getAbsolutePath(), options);
         this.sessionCreationMs = (
@@ -159,8 +176,8 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
         fixtureCursor = 0;
         try (BenchmarkQualityValidator validator = new BenchmarkQualityValidator(
                 environment,
-                payloadRoot,
-                manifest
+                manifest,
+                artifact.componentFiles
         )) {
             for (BenchmarkManifest.Fixture fixture : manifest.fixtures) {
                 prepare();
@@ -207,7 +224,9 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
              )) {
             options.setOptimizationLevel(BenchmarkGraphOptimizationPolicy.level());
             options.enableProfiling(prefix);
-            File modelPath = resolveInsidePayload(request.artifactDirectory + "/model.onnx");
+            File modelPath = artifact.requireComponent(
+                    "zipformer".equals(request.model) ? "encoder" : "model"
+            );
             try (OrtSession profiledSession = environment.createSession(
                          modelPath.getAbsolutePath(),
                          options
@@ -250,7 +269,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
     }
 
     public String artifactId() {
-        return manifest.artifactId;
+        return artifact.descriptor.artifactId;
     }
 
     public String payloadManifestChecksum() {
@@ -282,6 +301,16 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
         File resolved = new File(payloadRoot, relative).getCanonicalFile();
         if (!resolved.toPath().startsWith(payloadRoot.toPath()) || !resolved.isFile()) {
             throw new IllegalArgumentException("Payload path is missing or escapes its root: " + relative);
+        }
+        return resolved;
+    }
+
+    private File resolveDirectory(String relative) throws Exception {
+        File resolved = new File(payloadRoot, relative).getCanonicalFile();
+        if (!resolved.toPath().startsWith(payloadRoot.toPath()) || !resolved.isDirectory()) {
+            throw new IllegalArgumentException(
+                    "Payload directory is missing or escapes its root: " + relative
+            );
         }
         return resolved;
     }

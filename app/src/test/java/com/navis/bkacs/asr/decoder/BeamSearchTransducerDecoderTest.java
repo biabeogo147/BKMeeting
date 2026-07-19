@@ -1,6 +1,6 @@
 package com.navis.bkacs.asr.decoder;
 
-import com.navis.bkacs.modelbundle.AiHubIoContract;
+import com.navis.bkacs.modelartifact.AiHubIoContract;
 
 import org.junit.Assert;
 import org.junit.Test;

@@ -242,38 +242,16 @@ public class AsrConfig {
     }
 
     public static class ModelConfig {
-        public final String modelName;
-        public final String assetsBundleDir;
-        public final String bundleManifestFileName;
-        public final String localModelSubdir;
+        public final String modelFamily;
 
         public ModelConfig() {
-            this(
-                    "zipformer/fp32",
-                    "models/asr/zipformer/fp32",
-                    "bundle_manifest.json",
-                    "models/asr/zipformer/fp32"
-            );
+            this("zipformer");
         }
 
-        public ModelConfig(
-                String modelName,
-                String assetsBundleDir,
-                String bundleManifestFileName,
-                String localModelSubdir
-        ) {
-            this.modelName = modelName;
-            this.assetsBundleDir = assetsBundleDir;
-            this.bundleManifestFileName = bundleManifestFileName;
-            this.localModelSubdir = localModelSubdir;
-        }
-
-        public boolean isBundleBacked() {
-            return !isBlank(assetsBundleDir) && !isBlank(bundleManifestFileName);
-        }
-
-        private static boolean isBlank(String value) {
-            return value == null || value.trim().isEmpty();
+        public ModelConfig(String modelFamily) {
+            this.modelFamily = modelFamily == null || modelFamily.trim().isEmpty()
+                    ? "zipformer"
+                    : modelFamily.trim();
         }
     }
 }

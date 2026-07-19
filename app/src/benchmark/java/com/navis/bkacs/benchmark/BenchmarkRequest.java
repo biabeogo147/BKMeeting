@@ -13,8 +13,8 @@ public final class BenchmarkRequest {
     public String configuration;
     public String representation;
     public String provider;
-    @SerializedName("artifact_directory")
-    public String artifactDirectory;
+    @SerializedName("model_repository_directory")
+    public String modelRepositoryDirectory;
     @SerializedName("fixture_manifest")
     public String fixtureManifest;
     @SerializedName("run_index")
@@ -50,16 +50,13 @@ public final class BenchmarkRequest {
         if (!BenchmarkConfiguration.representationFor(configuration).equals(representation)) {
             throw new IllegalArgumentException("Configuration and representation do not match");
         }
-        if (!BenchmarkConfiguration.artifactDirectoryFor(configuration).equals(artifactDirectory)) {
-            throw new IllegalArgumentException("Configuration and artifact directory do not match");
-        }
         if (runIndex < 1 || runIndex > 3) {
             throw new IllegalArgumentException("run_index must be between 1 and 3");
         }
         if (warmupIterations != 10 || measurementIterations != 100) {
             throw new IllegalArgumentException("Benchmark requires exactly 10 warmups and 100 measurements");
         }
-        requireRelativePath(artifactDirectory, "artifact_directory");
+        requireRelativePath(modelRepositoryDirectory, "model_repository_directory");
         requireRelativePath(fixtureManifest, "fixture_manifest");
     }
 

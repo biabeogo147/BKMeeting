@@ -28,11 +28,7 @@ public class AsrConfigTest {
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.BEAM, config.inference.partialDecodeMode);
         Assert.assertEquals(200, config.inference.emitPartialIntervalMs);
         Assert.assertEquals(80, config.inference.maxBufferedChunks);
-        Assert.assertEquals("zipformer/fp32", config.model.modelName);
-        Assert.assertEquals("models/asr/zipformer/fp32", config.model.assetsBundleDir);
-        Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);
-        Assert.assertEquals("models/asr/zipformer/fp32", config.model.localModelSubdir);
-        Assert.assertTrue(config.model.isBundleBacked());
+        Assert.assertEquals("zipformer", config.model.modelFamily);
         Assert.assertFalse(config.preprocess.enableAec);
         Assert.assertFalse(config.preprocess.enableNs);
         Assert.assertFalse(config.preprocess.enableAgc);
@@ -61,12 +57,7 @@ public class AsrConfigTest {
                         6,
                         AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY
                 ),
-                new AsrConfig.ModelConfig(
-                        "custom/model",
-                        "models/asr/custom/fp32",
-                        "bundle_manifest.json",
-                        "models/asr/custom/fp32"
-                ),
+                new AsrConfig.ModelConfig("custom-asr"),
                 new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "burst", true)
         );
 
@@ -82,11 +73,7 @@ public class AsrConfigTest {
         Assert.assertEquals(2, config.inference.partialBeamSize);
         Assert.assertEquals(6, config.inference.finalBeamSize);
         Assert.assertEquals(AsrConfig.InferenceConfig.PartialDecodeMode.GREEDY, config.inference.partialDecodeMode);
-        Assert.assertEquals("custom/model", config.model.modelName);
-        Assert.assertEquals("models/asr/custom/fp32", config.model.assetsBundleDir);
-        Assert.assertEquals("bundle_manifest.json", config.model.bundleManifestFileName);
-        Assert.assertEquals("models/asr/custom/fp32", config.model.localModelSubdir);
-        Assert.assertTrue(config.model.isBundleBacked());
+        Assert.assertEquals("custom-asr", config.model.modelFamily);
         Assert.assertTrue(config.preprocess.enableAec);
         Assert.assertTrue(config.preprocess.enableNs);
         Assert.assertTrue(config.preprocess.enableAgc);
@@ -95,13 +82,17 @@ public class AsrConfigTest {
     }
 
     @Test
-    public void modelConfig_exposesOnlyBundleBackedShape() {
+    public void modelConfig_exposesOnlyCanonicalFamilySelection() {
+        assertNoField("modelName");
+        assertNoField("assetsBundleDir");
+        assertNoField("bundleManifestFileName");
+        assertNoField("localModelSubdir");
         assertNoField("assetsModelDir");
         assertNoField("encoderFileName");
         assertNoField("decoderFileName");
         assertNoField("joinerFileName");
         assertNoField("tokensFileName");
-        assertNoMethod("isLegacyAssetBacked");
+        assertNoMethod("isBundleBacked");
     }
 
     private static void assertNoField(String name) {

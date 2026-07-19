@@ -1,10 +1,11 @@
 package com.navis.bkacs.runtime;
 
-import com.navis.bkacs.modelbundle.ModelBundleManifest;
+import com.navis.bkacs.modelartifact.ModelArtifactComponent;
+import com.navis.bkacs.modelartifact.ModelArtifactManifest;
 
+/** Provider placement derived only from manifest-v2 component truth. */
 public final class AsrProviderAssignment {
     public final ExecutionMode requestedMode;
-    public final String modelName;
     public final RuntimeProvider encoderProvider;
     public final RuntimeProvider decoderProvider;
     public final RuntimeProvider joinerProvider;
@@ -12,81 +13,92 @@ public final class AsrProviderAssignment {
 
     private AsrProviderAssignment(
             ExecutionMode requestedMode,
-            String modelName,
             RuntimeProvider encoderProvider,
             RuntimeProvider decoderProvider,
             RuntimeProvider joinerProvider,
             boolean strictQnn
     ) {
-        this.requestedMode = requestedMode == null ? ExecutionMode.CPU_ONLY : requestedMode;
-        this.modelName = modelName;
-        this.encoderProvider = encoderProvider == null ? RuntimeProvider.CPU : encoderProvider;
-        this.decoderProvider = decoderProvider == null ? RuntimeProvider.CPU : decoderProvider;
-        this.joinerProvider = joinerProvider == null ? RuntimeProvider.CPU : joinerProvider;
+        this.requestedMode = requestedMode == null
+                ? ExecutionMode.CPU_ONLY
+                : requestedMode;
+        this.encoderProvider = encoderProvider == null
+                ? RuntimeProvider.CPU
+                : encoderProvider;
+        this.decoderProvider = decoderProvider == null
+                ? RuntimeProvider.CPU
+                : decoderProvider;
+        this.joinerProvider = joinerProvider == null
+                ? RuntimeProvider.CPU
+                : joinerProvider;
         this.strictQnn = strictQnn;
     }
 
-    public static AsrProviderAssignment cpuOnly(ExecutionMode requestedMode, String modelName) {
-        return new AsrProviderAssignment(
-                requestedMode,
-                modelName,
-                RuntimeProvider.CPU,
-                RuntimeProvider.CPU,
-                RuntimeProvider.CPU,
-                false
-        );
-    }
-
+    /**
+     * Resolves provider placement from execution targets declared by the manifest.
+     *
+     * @param manifest canonical Zipformer manifest
+     * @param runtimeConfig active runtime configuration
+     * @return provider placement for encoder, decoder, and joiner
+     */
     public static AsrProviderAssignment resolve(
-            String modelName,
-            ModelBundleManifest manifest,
+            ModelArtifactManifest manifest,
             RuntimeConfig runtimeConfig
     ) {
-        RuntimeConfig config = runtimeConfig == null ? new RuntimeConfig() : runtimeConfig;
-        ExecutionMode mode = config.executionMode;
-        RuntimeProvider encoderProvider = providerForComponent(mode, ModelBundleQnnCapability.isZipformerEncoderQnnCandidate(manifest));
-        RuntimeProvider decoderProvider = providerForComponent(mode, ModelBundleQnnCapability.isZipformerDecoderQnnCandidate(manifest));
-        RuntimeProvider joinerProvider = providerForComponent(mode, ModelBundleQnnCapability.isZipformerJoinerQnnCandidate(manifest));
-        boolean anyQnnCapable = encoderProvider.isQnn() || decoderProvider.isQnn() || joinerProvider.isQnn();
-        if (!anyQnnCapable || mode == ExecutionMode.CPU_ONLY) {
-            return cpuOnly(mode, modelName);
+        if (manifest == null) {
+            throw new IllegalArgumentException("ASR artifact manifest is missing");
+        }
+        RuntimeConfig config = runtimeConfig == null
+                ? new RuntimeConfig()
+                : runtimeConfig;
+        RuntimeProvider encoder = providerFor(
+                config.executionMode,
+                manifest.requireComponent("encoder")
+        );
+        RuntimeProvider decoder = providerFor(
+                config.executionMode,
+                manifest.requireComponent("decoder")
+        );
+        RuntimeProvider joiner = providerFor(
+                config.executionMode,
+                manifest.requireComponent("joiner")
+        );
+        boolean requestsQnn = encoder.isQnn() || decoder.isQnn() || joiner.isQnn();
+        if (config.executionMode == ExecutionMode.QNN_HTP_STRICT && !requestsQnn) {
+            throw new IllegalStateException(
+                    "Strict QNN runtime requires a qnn-htp ASR component"
+            );
         }
         return new AsrProviderAssignment(
-                mode,
-                modelName,
-                encoderProvider,
-                decoderProvider,
-                joinerProvider,
-                mode == ExecutionMode.QNN_HTP_STRICT
+                config.executionMode,
+                encoder,
+                decoder,
+                joiner,
+                requestsQnn && config.executionMode != ExecutionMode.QNN_CPU_TEST
         );
     }
 
-    private static RuntimeProvider providerForComponent(ExecutionMode mode, boolean qnnCapable) {
-        if (!qnnCapable || mode == null || mode == ExecutionMode.CPU_ONLY) {
+    /**
+     * Reports whether any ASR session uses a QNN execution provider.
+     *
+     * @return true when at least one component requests QNN
+     */
+    public boolean requestsQnn() {
+        return encoderProvider.isQnn()
+                || decoderProvider.isQnn()
+                || joinerProvider.isQnn();
+    }
+
+    private static RuntimeProvider providerFor(
+            ExecutionMode mode,
+            ModelArtifactComponent component
+    ) {
+        if (mode == null
+                || mode == ExecutionMode.CPU_ONLY
+                || !"qnn-htp".equals(component.executionTarget)) {
             return RuntimeProvider.CPU;
         }
-        if (mode == ExecutionMode.QNN_CPU_TEST) {
-            return RuntimeProvider.QNN_CPU;
-        }
-        return RuntimeProvider.QNN_HTP;
+        return mode == ExecutionMode.QNN_CPU_TEST
+                ? RuntimeProvider.QNN_CPU
+                : RuntimeProvider.QNN_HTP;
     }
-
-    public boolean requestsQnn() {
-        return encoderProvider.isQnn() || decoderProvider.isQnn() || joinerProvider.isQnn();
-    }
-
-    public AsrProviderAssignment forStrictProbe() {
-        if (!requestsQnn() || strictQnn) {
-            return this;
-        }
-        return new AsrProviderAssignment(
-                requestedMode,
-                modelName,
-                encoderProvider,
-                decoderProvider,
-                joinerProvider,
-                true
-        );
-    }
-
 }

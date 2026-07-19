@@ -1,10 +1,7 @@
 package com.navis.bkacs.asr.decoder;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.navis.bkacs.modelbundle.AiHubIoContract;
-import com.navis.bkacs.modelbundle.ModelBundleManifest;
+import com.navis.bkacs.modelartifact.AiHubIoContract;
+import com.navis.bkacs.modelartifact.ModelArtifactManifest;
 
 public final class ZipformerEncoderInputPreparer {
     private static final int DYNAMIC_SHAPE_SENTINEL = -1;
@@ -12,30 +9,13 @@ public final class ZipformerEncoderInputPreparer {
     private ZipformerEncoderInputPreparer() {
     }
 
-    public static int resolveFixedEncoderFrames(ModelBundleManifest manifest) {
+    public static int resolveFixedEncoderFrames(ModelArtifactManifest manifest) {
         if (manifest == null) {
             return DYNAMIC_SHAPE_SENTINEL;
         }
-
-        int explicitFrames = manifest.metadataInt("fixed_encoder_frames", DYNAMIC_SHAPE_SENTINEL);
-        if (explicitFrames > 0) {
-            return explicitFrames;
-        }
-
-        JsonObject metadata = manifest.metadataObject();
-        JsonObject fixedInputShapes = getObject(metadata, "fixed_input_shapes");
-        JsonObject encoder = getObject(fixedInputShapes, "encoder");
-        JsonArray encoderInputShape = getArray(encoder, "x");
-        if (encoderInputShape == null || encoderInputShape.size() < 2) {
-            return DYNAMIC_SHAPE_SENTINEL;
-        }
-
-        try {
-            int shapeFrames = encoderInputShape.get(1).getAsInt();
-            return shapeFrames > 0 ? shapeFrames : DYNAMIC_SHAPE_SENTINEL;
-        } catch (RuntimeException ignored) {
-            return DYNAMIC_SHAPE_SENTINEL;
-        }
+        return manifest.fixedEncoderFrames > 0
+                ? manifest.fixedEncoderFrames
+                : DYNAMIC_SHAPE_SENTINEL;
     }
 
     public static PreparedEncoderInput prepare(float[][] features, int fixedEncoderFrames) {
@@ -109,28 +89,6 @@ public final class ZipformerEncoderInputPreparer {
                 );
             }
         }
-    }
-
-    private static JsonObject getObject(JsonObject parent, String key) {
-        if (parent == null) {
-            return null;
-        }
-        JsonElement element = parent.get(key);
-        if (element == null || !element.isJsonObject()) {
-            return null;
-        }
-        return element.getAsJsonObject();
-    }
-
-    private static JsonArray getArray(JsonObject parent, String key) {
-        if (parent == null) {
-            return null;
-        }
-        JsonElement element = parent.get(key);
-        if (element == null || !element.isJsonArray()) {
-            return null;
-        }
-        return element.getAsJsonArray();
     }
 
     public static final class PreparedEncoderInput {

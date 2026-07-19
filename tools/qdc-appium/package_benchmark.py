@@ -20,12 +20,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", choices=("zipformer", "vpcd"), required=True)
-    parser.add_argument("--payload-root", required=True)
+    parser.add_argument("--model-repository", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args(argv)
     path = build_test_package(
         model=args.model,
-        payload_root=Path(args.payload_root),
+        model_repository_root=Path(args.model_repository),
         source_root=Path(__file__).resolve().parent,
         output_path=Path(args.output),
     )

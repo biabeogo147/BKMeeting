@@ -22,19 +22,27 @@ public class PunctuationRuntimeTest {
     }
 
     @Test
-    public void fallbackProcessor_returnsRawTextWhenAssetModelCannotBeLoaded() {
+    public void enabledRuntimeRejectsMissingProcessor() {
         PunctuationRuntime runtime = new PunctuationRuntime(
                 context,
                 new PostProcessConfig(
                         true,
                         24,
                         new PostProcessConfig.ModelConfig()
-                )
+                ),
+                config -> null
         );
 
-        String text = runtime.process(new DecodedTokensResult(Collections.emptyList(), "xin chao", Collections.emptyList()));
-
-        Assert.assertEquals("xin chao", text);
+        Assert.assertThrows(
+                IllegalStateException.class,
+                () -> runtime.process(
+                        new DecodedTokensResult(
+                                Collections.emptyList(),
+                                "xin chao",
+                                Collections.emptyList()
+                        )
+                )
+        );
     }
 
     @Test
@@ -47,34 +55,6 @@ public class PunctuationRuntimeTest {
         String text = runtime.process(new DecodedTokensResult(Collections.emptyList(), "du lieu goc", Collections.emptyList()));
 
         Assert.assertEquals("du lieu goc", text);
-    }
-
-    @Test
-    public void updateModel_releasesPreviousProcessorAndUsesNewOne() {
-        PunctuationProcessor first = Mockito.mock(PunctuationProcessor.class);
-        PunctuationProcessor second = Mockito.mock(PunctuationProcessor.class);
-        Mockito.when(second.process(Mockito.any())).thenReturn("second");
-        PunctuationProcessor[] processors = new PunctuationProcessor[]{first, second};
-        int[] index = new int[]{0};
-
-        PunctuationRuntime runtime = new PunctuationRuntime(
-                context,
-                new PostProcessConfig(),
-                config -> processors[Math.min(index[0]++, processors.length - 1)]
-        );
-
-        runtime.updateModel(new PostProcessConfig.ModelConfig(
-                "other",
-                "models/punctuation/other",
-                "bundle_manifest.json",
-                "models/punctuation/other",
-                false
-        ));
-
-        String text = runtime.process(new DecodedTokensResult(Collections.emptyList(), "du lieu goc", Collections.emptyList()));
-
-        Mockito.verify(first).release();
-        Assert.assertEquals("second", text);
     }
 
     @Test

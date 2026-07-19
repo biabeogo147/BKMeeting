@@ -27,8 +27,6 @@ val blockedQnnOfficialSingleApkReleaseTasks = setOf(
 val qnnOfficialReleaseRequiresSplitDelivery = requestedTaskNames.any { taskName ->
     blockedQnnOfficialSingleApkReleaseTasks.contains(taskName)
 }
-val includeModelAssetsInBaseDebugApk = !usesInstallTimeAssetPack
-
 val qnnOfficialReleaseDeliveryMessage = """
 qnnOfficialArm64 does not support strict single-APK release delivery.
 
@@ -51,6 +49,33 @@ if (qnnOfficialReleaseRequiresSplitDelivery) {
 
 val officialQnnOrtVersion = "1.24.3"
 val officialQnnRuntimeVersion = "2.45.0"
+val modelRepositoryRoot = rootProject.file(
+        "modelassets/src/main/assets/model-repository"
+)
+val modelRepositoryTool = rootProject.file("tools/model_repository_assets.py")
+val pythonCommandPrefix = providers.environmentVariable("PYTHON")
+        .orNull
+        ?.let { listOf(it) }
+        ?: if (System.getProperty("os.name").lowercase().contains("windows")) {
+            listOf(
+                    providers.environmentVariable("CONDA_EXE").orElse("conda").get(),
+                    "run",
+                    "-n",
+                    "speech2text",
+                    "python",
+            )
+        } else {
+            listOf("python3")
+        }
+val cpuModelAssetsRoot = layout.buildDirectory.dir(
+        "generated/modelRepository/cpuCompat/assets"
+)
+val qnnDebugModelAssetsRoot = layout.buildDirectory.dir(
+        "generated/modelRepository/qnnOfficialArm64/assets"
+)
+val qnnAssetPackRepository = rootProject.file(
+        "modelassetspack/src/main/assets/model-repository"
+)
 val officialQnnSupportLibraries = setOf(
         "libc++.so",
         "libcutils.so",
@@ -109,6 +134,77 @@ tasks.register("verifyQnnRuntimePackageInputs") {
     }
 }
 
+tasks.register<Exec>("verifyModelRepository") {
+    group = "verification"
+    description = "Validate canonical model index, manifests, paths, and checksums."
+    inputs.dir(modelRepositoryRoot)
+    commandLine(
+            pythonCommandPrefix + listOf(
+            modelRepositoryTool.absolutePath,
+            "verify",
+            "--repository",
+            modelRepositoryRoot.absolutePath,
+            )
+    )
+}
+
+tasks.register<Exec>("prepareCpuModelRepository") {
+    group = "model repository"
+    description = "Generate the CPU-only model repository used by main CPU builds."
+    inputs.dir(modelRepositoryRoot)
+    outputs.dir(cpuModelAssetsRoot)
+    commandLine(
+            pythonCommandPrefix + listOf(
+            modelRepositoryTool.absolutePath,
+            "filter",
+            "--repository",
+            modelRepositoryRoot.absolutePath,
+            "--destination",
+            cpuModelAssetsRoot.get().dir("model-repository").asFile.absolutePath,
+            "--surface",
+            "cpuCompat",
+            )
+    )
+}
+
+tasks.register<Exec>("prepareQnnDebugModelRepository") {
+    group = "model repository"
+    description = "Generate the NPU-only repository used by main QNN debug builds."
+    inputs.dir(modelRepositoryRoot)
+    outputs.dir(qnnDebugModelAssetsRoot)
+    commandLine(
+            pythonCommandPrefix + listOf(
+            modelRepositoryTool.absolutePath,
+            "filter",
+            "--repository",
+            modelRepositoryRoot.absolutePath,
+            "--destination",
+            qnnDebugModelAssetsRoot.get().dir("model-repository").asFile.absolutePath,
+            "--surface",
+            "qnnOfficialArm64",
+            )
+    )
+}
+
+tasks.register<Exec>("prepareQnnAssetPackRepository") {
+    group = "model repository"
+    description = "Generate the NPU-only install-time asset-pack repository."
+    inputs.dir(modelRepositoryRoot)
+    outputs.dir(qnnAssetPackRepository)
+    commandLine(
+            pythonCommandPrefix + listOf(
+            modelRepositoryTool.absolutePath,
+            "filter",
+            "--repository",
+            modelRepositoryRoot.absolutePath,
+            "--destination",
+            qnnAssetPackRepository.absolutePath,
+            "--surface",
+            "qnnOfficialArm64",
+            )
+    )
+}
+
 tasks.register("printQnnOfficialArm64ReleaseDeliveryTruth") {
     group = "help"
     description = "Print the supported qnnOfficialArm64 release delivery path and why a single APK is blocked."
@@ -122,7 +218,7 @@ android {
     compileSdk = 36
 
     if (usesInstallTimeAssetPack) {
-        assetPacks += listOf(":modelassets")
+        assetPacks += listOf(":modelassetspack")
     }
 
     buildFeatures {
@@ -189,10 +285,10 @@ android {
         getByName("qnnOfficialArm64") {
             jniLibs.setSrcDirs(listOf("src/qnnOfficialArm64/minimal-jniLibs"))
         }
-        getByName("debug") {
-            if (includeModelAssetsInBaseDebugApk) {
-                assets.srcDir("../modelassets/src/main/assets")
-            }
+        maybeCreate("cpuCompatDebug").assets.srcDir(cpuModelAssetsRoot)
+        maybeCreate("cpuCompatRelease").assets.srcDir(cpuModelAssetsRoot)
+        if (!usesInstallTimeAssetPack) {
+            maybeCreate("qnnOfficialArm64Debug").assets.srcDir(qnnDebugModelAssetsRoot)
         }
     }
 
@@ -206,6 +302,14 @@ android {
             it.jvmArgs("-Dnet.bytebuddy.experimental=true")
         }
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+tasks.configureEach {
+    when (name) {
+        "mergeCpuCompatDebugAssets",
+        "mergeCpuCompatReleaseAssets" -> dependsOn("prepareCpuModelRepository")
+        "mergeQnnOfficialArm64DebugAssets" -> dependsOn("prepareQnnDebugModelRepository")
     }
 }
 

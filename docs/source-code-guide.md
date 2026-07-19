@@ -1,103 +1,84 @@
 # Source-Code Guide
 
-Guide này chỉ dẫn call chain và public contracts cần hiểu. Không cố liệt kê mọi function.
+Guide này mô tả public contracts và call chain nên đọc; không liệt kê mọi function.
 
-## Call chain chuẩn
+## Reading order
 
 ```text
 MainActivity
 → AsrViewModel
 → AsrEngineFactory
 → StreamingAsrOrchestrator
-→ StreamingInferenceEngine
-→ BeamSearchTransducerDecoder
-→ PunctuationRuntime / PunctuationInferenceEngine
-→ OrtSessionOptionsFactory / QNN runtime
+→ ModelPathResolver / PunctuationModelPathResolver
+→ ModelArtifactRepository
+→ StreamingInferenceEngine / PunctuationRuntime
+→ ONNX Runtime CPU hoặc QNN HTP
 ```
 
-## Đọc code theo thứ tự
+## UI và session
 
-### UI và session ownership
+- `MainActivity.java`: bind controls và render state. Không sở hữu model selection.
+- `AsrViewModel.java`: session lifecycle, sample selection, state/effect mapping.
+- `RecognitionSessionConfig.java`: aggregate ASR, punctuation và UI config.
+- `DefaultLaneSelector.java`: build/device surface thành CPU hoặc strict HTP runtime.
 
-1. `MainActivity.java`: bind selector/buttons/output views, chuyển user action sang ViewModel, render state.
-2. `AsrViewModel.java`: giữ session config, catalogs, engine lifecycle và chuyển `RecognitionEvent` thành `AsrUiState`/`AsrUiEffect`.
-3. `RecognitionSessionConfig.java`, `AsrConfig.java`, `PostProcessConfig.java`: aggregate contract giữa UI và runtime.
+Khi UI báo sai model, kiểm tra resolved artifact diagnostics thay vì thêm selector hoặc display-name mapping.
 
-Debug ở đây khi state hoặc selector sai nhưng model chưa chắc đã chạy. Test gần nhất: `AsrViewModelTest`, catalog tests và instrumentation UI.
+## Artifact boundary
 
-### Streaming orchestration
+Đọc theo thứ tự:
 
-1. `AsrEngineFactory.java`: điểm tạo implementation của `SpeechRecognizerEngine`.
-2. `StreamingAsrOrchestrator.java`: audio queue, backpressure, VAD segment, partial scheduling, finalization và punctuation promotion.
-3. `MicrophoneCapturer.java` / `SampleAudioFrameExtractor.java`: hai nguồn audio có cùng `AudioFrame` contract.
-4. `WebRtcVadProcessor.java` / `SegmentAssembler.java`: quyết định và tích lũy segment.
+1. `ModelArtifactIndex`: parse index và tìm model/configuration.
+2. `RuntimeSurfaceModelPolicy`: chọn đúng artifact cho CPU hoặc QNN surface.
+3. `ModelArtifactManifest`: component roles và I/O/runtime metadata.
+4. `ModelArtifactRepository`: copy asset theo checksum và trả `ResolvedModelArtifact`.
+5. Hai path resolver: chuyển role thành typed paths cho ASR/VPCD.
 
-Debug ở đây khi partial bị trễ, sample timeline sai, state không kết thúc hoặc punctuation future không được drain. Test gần nhất: `StreamingAsrOrchestratorTest`, sample-flow instrumentation và perf contract tests.
+Test tương ứng nằm trong `app/src/test/java/com/navis/bkacs/modelartifact/` và path-resolver tests. Khi thêm component role, sửa manifest producer upstream, parser/test Android và tài liệu repository trong cùng task.
 
-### Zipformer inference
+## Zipformer
 
-1. `StreamingInferenceEngine.java`: feature buffering, snapshot/reuse, encoder invocation và decode metrics.
-2. `ZipformerEncoderInputPreparer.java`: fixed-shape padding/mask/input contract.
-3. `BeamSearchTransducerDecoder.java`: encoder output length, beam state, decoder/joiner loop và checkpoints.
-4. `BpeTokenizer.java`: token ID thành text.
-5. `OnnxSessionManager.java`: mở/đóng ba sessions theo resolved bundle.
+- `StreamingInferenceEngine`: feature buffer, fixed-shape encoder invocation và decode metrics.
+- `ZipformerEncoderInputPreparer`: pad input và dtype theo I/O contract.
+- `BeamSearchTransducerDecoder`: decoder/joiner loop và beam checkpoints.
+- `OnnxSessionManager`: tạo encoder/decoder/joiner sessions theo provider của component.
 
-Debug graph/I/O mismatch ở preparer/inspector trước; debug transcript ở decoder/tokenizer; debug provider ở session manager/runtime. Test gần nhất mang cùng tên class hoặc `StreamingInferencePerfContractTest`.
+Debug theo thứ tự: manifest shape/dtype → prepared tensor → encoder output → decoder/joiner → token text.
 
-### Punctuation inference
+## VPCD
 
-1. `PunctuationRuntime.java`: strategy-level contract và public processing API.
-2. `PunctuationProcessor.java`: fast candidate/refine orchestration.
-3. `PunctuationInferenceEngine.java`: autoregressive model invocation và restored output.
-4. `OrtPunctuationTokenizer.java`, `OrtTokenizerSessionManager.java`: tokenizer sessions luôn thuộc CPU orchestration.
-5. `PunctuationOnnxSessionManager.java`: model session/provider boundary.
+- `PunctuationRuntime`: public behavior và fail-fast lifecycle.
+- `PunctuationProcessor`: strategy orchestration.
+- `PunctuationInferenceEngine`: model invocation và autoregressive restore.
+- `OrtPunctuationTokenizer` / `OrtTokenizerSessionManager`: CPU tokenizer.
+- `PunctuationOnnxSessionManager`: VPCD model provider.
 
-Debug punctuation collapse/early end ở engine; debug latency/strategy ở processor/runtime; debug provider ở session manager. Test gần nhất: `PunctuationInferenceEngineTest`, `PunctuationRuntimeTest` và strict-device VPCD test.
+Debug theo thứ tự: tokenizer IDs/masks → fixed shapes → first decoder steps → end token → restored text.
 
-### Bundle và provider
-
-1. `AsrModelCatalog.java`, `PunctuationModelCatalog.java`: lựa chọn nào xuất hiện theo target profile.
-2. `ModelPathResolver.java`, `PunctuationModelPathResolver.java`: namespace → model paths.
-3. `ModelBundleAssetResolver.java`, `ModelBundleManifest.java`, `AiHubIoContract.java`: manifest/I/O/checksum contract.
-4. `DefaultLaneSelector.java`, provider-assignment classes: component nào CPU hoặc QNN.
-5. `OrtSessionOptionsFactory.java`, `QnnProviderOptions.java`, `QnnRuntimeBootstrap.java`: session options, strict fallback policy và runtime bootstrap.
-
-Không sửa catalog để che bundle lỗi. Không sửa provider assignment dựa trên display name. Test manifest/checksum trước, rồi session options, cuối cùng strict device placement.
-
-## Benchmark call chain
+## Benchmark
 
 ```text
-Appium request JSON
+package_benchmark.py
+→ filter shared model repository by model + benchmark surface
+→ Appium run_model_benchmark
 → BenchmarkActivity
-→ BenchmarkRequest / BenchmarkConfiguration
+→ ModelArtifactDirectoryRepository
 → OrtModelBenchmarkSession
-→ fresh ONNX Runtime session
-→ warm-up
-→ 100 timed OrtSession.run calls
-→ quality validation ngoài timing
-→ BenchmarkResult JSON
+→ 10 warm-up + 100 timed runs
+→ quality validation + profile evidence
 ```
 
-Code ở `app/src/benchmark/` không được import production UI và APK benchmark không chứa `modelassets`. `tools/qdc-appium/` chỉ điều phối device, schedule và result collection.
+Benchmark APK không chứa model. Mỗi Appium ZIP chứa hai representations của đúng một model từ cùng canonical repository.
 
-## Trình tự debug khuyến nghị
+## Where to change
 
-```text
-config/catalog
-→ bundle manifest + checksum
-→ I/O shape/dtype
-→ provider/session creation
-→ single model invocation
-→ decode/strategy loop
-→ orchestrator lifecycle
-→ UI rendering
-```
+| Mục tiêu | Source chính | Test bắt buộc |
+|---|---|---|
+| model/configuration mới | upstream repository producer + `RuntimeSurfaceModelPolicy` | index/manifest/package/device |
+| provider behavior | session managers + runtime | provider unit + strict Snapdragon |
+| ASR decode | inference/decoder | decoder, perf contract, fixture parity |
+| punctuation | postprocess runtime/model | tokenizer, inference, restored output |
+| packaging | app Gradle + `tools/model_repository_assets.py` | APK/AAB inventory |
+| benchmark | benchmark source set + `tools/qdc-appium` | schema, schedule, fake adb, physical smoke |
 
-Đi từ contract tĩnh tới runtime động giúp tránh sửa UI khi lỗi thực sự là artifact hoặc gán “NPU” cho session đã fallback CPU.
-
-## Thêm extension đúng boundary
-
-- Model option mới: upstream artifact + manifest trước; sau đó catalog/resolver/provider tests và docs operations.
-- Runtime strategy mới: `postprocess` hoặc `asr/pipeline`, quality/perf contract tests và [Architecture](architecture.md).
-- Execution mode/provider mới: `runtime`, package validation, physical-device proof và [Qualcomm NPU operations](qualcomm-npu-operations.md).
-- Benchmark metric mới: request/result schema, statistics tests, Appium parser và [QDC Appium benchmark](qdc-appium-benchmark.md).
+Không thêm path compatibility hoặc alias cho artifact cũ; Git history và historical evidence là nơi tra cứu.

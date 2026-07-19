@@ -37,11 +37,11 @@ Refactor BKMeeting so the main app and benchmark consume one manifest-v2 canonic
 
 ## Tasks
 
-- [ ] Snapshot `docs/report/**` hashes and add failing runtime, manifest, packaging, UI, and benchmark contracts.
-- [ ] Implement manifest-v2-only artifact index, repository, descriptors, runtime-surface policy, and component resolver.
-- [ ] Remove legacy catalogs, paths, manifests, model selectors, and silent fallback behavior.
-- [ ] Filter model assets per build surface and keep benchmark APK model-free.
-- [ ] Refactor Appium packaging and benchmark scheduling to consume the shared repository without QDQ.
+- [x] Snapshot `docs/report/**` hashes and add failing runtime, manifest, packaging, UI, and benchmark contracts.
+- [x] Implement manifest-v2-only artifact index, repository, descriptors, runtime-surface policy, and component resolver.
+- [x] Remove legacy catalogs, paths, manifests, model selectors, and silent fallback behavior.
+- [x] Filter model assets per build surface and keep benchmark APK model-free.
+- [x] Refactor Appium packaging and benchmark scheduling to consume only the shared FP32/NPU repository artifacts.
 - [ ] Run host unit, integration, Gradle, package, documentation, naming, and secret gates.
 - [ ] Open QDC only after host-ready; run strict component, app-flow, fail-fast, and benchmark smoke validation.
 - [ ] Record evidence, verify report hashes, and move this plan to `completed/`.
@@ -65,6 +65,11 @@ Device acceptance requires strict HTP placement, fixture parity `5/5` for both m
 ## Progress Log
 
 - 2026-07-19: Created the active plan before other tracked changes.
+- 2026-07-19: Snapshotted 11 `docs/report/**` files at aggregate SHA-256 `64bc7515deaabca4c461e2329a216ffce52184b85399b8bcf4e340e21e90a9d3`; added manifest, policy, resolver, UI, packaging, and benchmark contracts.
+- 2026-07-19: Replaced model catalogs and bundle namespaces with `ModelArtifactRepository`, manifest v2, build-surface policy, and component-level provider truth. CPU and QNN unit gates passed.
+- 2026-07-19: Removed model selectors and silent punctuation fallback; QNN failures now block the session with artifact/component diagnostics.
+- 2026-07-19: Verified CPU APK contains two FP32 primary models and no NPU external data; QNN AAB base contains no models while the install-time pack contains two compiled primary models and two `model.bin` files; benchmark APK contains no model bytes.
+- 2026-07-19: Appium packages now filter the shared repository to FP32 CPU and EPContext NPU only, execute six fresh processes/model, and pass 8 host unit tests. Generated ZIP sizes are approximately 185 MB for Zipformer and 2.51 GB for VPCD.
 
 ## Completion Evidence
 

@@ -12,10 +12,8 @@ public final class DefaultLaneSelector {
             case ARM64_QNN_PACKAGED:
                 return new RuntimeLaneDecision(
                         profile,
-                        "zipformer/precompiled_qnn_onnx",
-                        "models/punctuation/vpcd/vpcd_balanced",
-                        new RuntimeConfig(ExecutionMode.AUTO_QNN_HTP_THEN_CPU, "htp", "balanced", false),
-                        "Detected target: arm64 qnn packaged -> AI Hub precompiled ASR lane + CPU punctuation"
+                        new RuntimeConfig(ExecutionMode.QNN_HTP_STRICT, "htp", "balanced", false),
+                        "Detected target: arm64 qnn packaged -> strict canonical QNN HTP models"
                 );
             case EMULATOR_TRANSLATED_ARM64:
                 return cpuCompatDecision(
@@ -42,10 +40,8 @@ public final class DefaultLaneSelector {
     ) {
         return new RuntimeLaneDecision(
                 targetProfile,
-                "zipformer/fp32",
-                "models/punctuation/vpcd/vpcd_balanced",
                 new RuntimeConfig(),
-                summary
+                summary + " with canonical FP32 models"
         );
     }
 }
