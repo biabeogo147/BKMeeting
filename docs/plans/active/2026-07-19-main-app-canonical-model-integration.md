@@ -42,7 +42,7 @@ Refactor BKMeeting so the main app and benchmark consume one manifest-v2 canonic
 - [x] Remove legacy catalogs, paths, manifests, model selectors, and silent fallback behavior.
 - [x] Filter model assets per build surface and keep benchmark APK model-free.
 - [x] Refactor Appium packaging and benchmark scheduling to consume only the shared FP32/NPU repository artifacts.
-- [ ] Run host unit, integration, Gradle, package, documentation, naming, and secret gates.
+- [x] Run host unit, integration, Gradle, package, documentation, naming, and secret gates.
 - [ ] Open QDC only after host-ready; run strict component, app-flow, fail-fast, and benchmark smoke validation.
 - [ ] Record evidence, verify report hashes, and move this plan to `completed/`.
 
@@ -70,6 +70,8 @@ Device acceptance requires strict HTP placement, fixture parity `5/5` for both m
 - 2026-07-19: Removed model selectors and silent punctuation fallback; QNN failures now block the session with artifact/component diagnostics.
 - 2026-07-19: Verified CPU APK contains two FP32 primary models and no NPU external data; QNN AAB base contains no models while the install-time pack contains two compiled primary models and two `model.bin` files; benchmark APK contains no model bytes.
 - 2026-07-19: Appium packages now filter the shared repository to FP32 CPU and EPContext NPU only, execute six fresh processes/model, and pass 8 host unit tests. Generated ZIP sizes are approximately 185 MB for Zipformer and 2.51 GB for VPCD.
+- 2026-07-19: Added reproducible main-application evidence for all ten bundled audio samples. CPU and QNN instrumentation emit raw/final JSON with exact canonical artifact IDs and primary checksums; the host comparator rejects any character-level output mismatch.
+- 2026-07-19: Re-ran every host Gradle/package gate, both Android-test APK builds, 10 Appium host tests, documentation integrity, current-identity scan, `docs/report/**` diff protection, and `git diff --check`; all passed. Prepared the signed QNN split archive locally without opening a device session.
 
 ## Completion Evidence
 

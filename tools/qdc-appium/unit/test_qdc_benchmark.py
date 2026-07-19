@@ -10,9 +10,57 @@ import zipfile
 from pathlib import Path
 
 from qdc_benchmark import CONFIGURATIONS, balanced_runs
+from qdc_benchmark.app_samples import (
+    compare_application_samples,
+    parse_application_sample_log,
+)
 from qdc_benchmark.orchestrator import run_model_benchmark
 from qdc_benchmark.package import build_test_package
 from qdc_benchmark.results import validate_result_set
+
+
+class ApplicationSampleParityTest(unittest.TestCase):
+    """Validate exact CPU-to-NPU output comparison for the main application."""
+
+    def test_requires_exact_ten_sample_parity(self) -> None:
+        """Accept all ten samples only when raw and final outputs are byte-identical."""
+        cpu_lines = _application_sample_lines("cpu")
+        npu_lines = _application_sample_lines("npu")
+
+        comparison = compare_application_samples(
+            parse_application_sample_log(cpu_lines),
+            parse_application_sample_log(npu_lines),
+        )
+
+        self.assertTrue(comparison["valid"])
+        self.assertEqual(10, comparison["raw_exact"])
+        self.assertEqual(10, comparison["final_exact"])
+        self.assertEqual(10, comparison["sample_count"])
+
+    def test_reports_one_character_regression(self) -> None:
+        """Reject a changed final output without normalizing punctuation or casing."""
+        cpu_lines = _application_sample_lines("cpu")
+        npu_lines = _application_sample_lines("npu")
+        npu_lines[-1] = npu_lines[-1].replace("Final 10.", "Final 10!")
+
+        comparison = compare_application_samples(
+            parse_application_sample_log(cpu_lines),
+            parse_application_sample_log(npu_lines),
+        )
+
+        self.assertFalse(comparison["valid"])
+        self.assertEqual(10, comparison["raw_exact"])
+        self.assertEqual(9, comparison["final_exact"])
+        self.assertEqual(
+            [
+                {
+                    "sample_id": "sample-10",
+                    "raw_equal": True,
+                    "final_equal": False,
+                }
+            ],
+            comparison["mismatches"],
+        )
 
 
 class ScheduleTest(unittest.TestCase):
@@ -285,6 +333,65 @@ def _fake_result(configuration: str, run_index: int) -> dict[str, object]:
         "artifact_id": "artifact",
         "payload_manifest_checksum": "a" * 64,
     }
+
+
+def _application_sample_lines(runtime: str) -> list[str]:
+    """Create canonical CPU or NPU application records for parity tests.
+
+    Args:
+        runtime: Runtime surface represented by the synthetic log lines.
+
+    Returns:
+        Ten ordered application result lines.
+    """
+    if runtime == "cpu":
+        artifact_fields = {
+            "zipformer_artifact_id": (
+                "zipformer__q-none-fp32-fp32-none__s-enc1x2009x80-dec1x2-"
+                "join1x512__c-none-cpu-none"
+            ),
+            "zipformer_primary_checksum": (
+                "8a843d422adb4e5d44e2c897f173277c28da36e897e0e77f021d8b084ebd9d42"
+            ),
+            "vpcd_artifact_id": (
+                "vpcd__q-none-fp32-fp32-none__s-src1x384-dec1x64__c-none-cpu-none"
+            ),
+            "vpcd_primary_checksum": (
+                "edc771657c346a02573d0be351dfa6bbff0b48d42820be4cbe13e338574e7e5d"
+            ),
+        }
+    elif runtime == "npu":
+        artifact_fields = {
+            "zipformer_artifact_id": (
+                "zipformer__q-aimet-int8-int16-encoder-matmul__s-"
+                "enc1x2009x80-dec1x2-join1x512__c-aihub-qnn-htp-encoder"
+            ),
+            "zipformer_primary_checksum": (
+                "8568fdc6902679c5eda866c7ea5ce82a203a2d79a628c8d89d838e353539415d"
+            ),
+            "vpcd_artifact_id": (
+                "vpcd__q-aimet-int8-int16-encoder-matmul__s-src1x384-dec1x64__"
+                "c-aihub-qnn-htp-model"
+            ),
+            "vpcd_primary_checksum": (
+                "c2886b67e06461ddb9d8ee311afa7ef7bf4c48dc17fc9b27b5f26102a2384cb4"
+            ),
+        }
+    else:
+        raise ValueError(f"Unknown application runtime: {runtime}")
+    return [
+        "APP_SAMPLE_RESULT "
+        + json.dumps(
+            {
+                "sample_id": f"sample-{index}",
+                "raw_text": f"RAW {index}",
+                "final_text": f"Final {index}.",
+                **artifact_fields,
+            },
+            separators=(",", ":"),
+        )
+        for index in range(1, 11)
+    ]
 
 
 def _fake_repository(root: Path, *, model: str) -> Path:
