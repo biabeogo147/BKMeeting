@@ -14,14 +14,140 @@ Lệnh stage toàn bộ output rồi promote nguyên tử. Mismatch retained che
 
 ## Package surfaces
 
+Ba package surface phục vụ ba mục đích khác nhau; không dùng lẫn artifact giữa
+chúng:
+
+| Mục đích | Build output | Model bytes | Cách dùng trên QDC |
+|---|---|---|---|
+| CPU control của app chính | `app-cpuCompat-debug.apk` | FP32 trong APK | cài trực tiếp trong Interactive Session |
+| Automated model benchmark | `app-qnnOfficialArm64-benchmark.apk` | không có model | upload cùng một Appium ZIP |
+| App chính chạy NPU | `app-qnnOfficialArm64-debug.apks` | NPU repository trong install-time asset split | cài bằng Bundletool trong Interactive Session |
+
+Chạy repository/runtime gates trước khi tạo package:
+
 ```bash
 ./gradlew :app:verifyModelRepository
-./gradlew :app:assembleCpuCompatDebug
-./gradlew :app:assembleQnnOfficialArm64Benchmark
-./gradlew :app:bundleQnnOfficialArm64Debug
+./gradlew :app:verifyQnnRuntimePackageInputs
 ```
 
-CPU debug lấy filtered repository vào base APK. QNN bundle đặt filtered repository trong install-time asset pack. Benchmark APK luôn model-free.
+### Automated Job benchmark
+
+Build APK mỏng một lần:
+
+```bash
+./gradlew :app:assembleQnnOfficialArm64Benchmark
+```
+
+Output cần upload:
+
+```text
+app/build/outputs/apk/qnnOfficialArm64/benchmark/app-qnnOfficialArm64-benchmark.apk
+```
+
+Đóng Appium ZIP cho từng model từ cùng canonical repository:
+
+```bash
+python tools/qdc-appium/package_benchmark.py \
+  --model zipformer \
+  --model-repository modelassets/src/main/assets/model-repository \
+  --output build/qdc-appium/zipformer-appium.zip
+
+python tools/qdc-appium/package_benchmark.py \
+  --model vpcd \
+  --model-repository modelassets/src/main/assets/model-repository \
+  --output build/qdc-appium/vpcd-appium.zip
+```
+
+Trong QDC **New Automated Job**, chọn `Appium (Python)` rồi upload:
+
+- trường application: `app-qnnOfficialArm64-benchmark.apk`;
+- trường test package: chỉ một trong hai Appium ZIP;
+- chạy Zipformer và VPCD thành hai jobs riêng.
+
+APK benchmark chỉ chứa Android runtime/QNN libraries. FP32, `EPContext`,
+`model.bin` và fixtures nằm trong Appium ZIP, được Appium đẩy vào external files
+trước khi activity chạy.
+
+### CPU control của app chính
+
+```bash
+./gradlew :app:assembleCpuCompatDebug \
+  :app:assembleCpuCompatDebugAndroidTest
+```
+
+Outputs:
+
+```text
+app/build/outputs/apk/cpuCompat/debug/app-cpuCompat-debug.apk
+app/build/outputs/apk/androidTest/cpuCompat/debug/app-cpuCompat-debug-androidTest.apk
+```
+
+CPU APK chứa filtered FP32 repository và có thể cài trực tiếp trong Interactive
+Session. Instrumentation APK chỉ cần khi chạy device contract tests.
+
+### App chính QNN HTP
+
+App chính dùng Android App Bundle (AAB) vì model repository được giao qua
+install-time asset pack. Không upload AAB như APK và không lấy benchmark APK để
+thay thế app chính.
+
+```bash
+./gradlew :app:bundleQnnOfficialArm64Debug \
+  :app:assembleQnnOfficialArm64DebugAndroidTest
+
+"$JAVA_HOME/bin/java" -jar <BUNDLETOOL_JAR> build-apks \
+  --bundle=app/build/outputs/bundle/qnnOfficialArm64Debug/app-qnnOfficialArm64-debug.aab \
+  --output=build/qdc-device/app-qnnOfficialArm64-debug.apks \
+  --overwrite
+```
+
+`JAVA_HOME` phải trỏ tới JDK 21 đang chạy Gradle. Không gọi Java 8 còn sót trên
+system `PATH`; Bundletool sẽ dừng trước khi tạo split set.
+
+Outputs:
+
+```text
+build/qdc-device/app-qnnOfficialArm64-debug.apks
+app/build/outputs/apk/androidTest/qnnOfficialArm64/debug/app-qnnOfficialArm64-debug-androidTest.apk
+```
+
+Khi Interactive Session đã có ADB tunnel, cài toàn bộ split set và instrumentation:
+
+```bash
+"$JAVA_HOME/bin/java" -jar <BUNDLETOOL_JAR> install-apks \
+  --apks=build/qdc-device/app-qnnOfficialArm64-debug.apks
+
+adb install -r \
+  app/build/outputs/apk/androidTest/qnnOfficialArm64/debug/app-qnnOfficialArm64-debug-androidTest.apk
+```
+
+`build-apks` ở trên dùng debug signing cho device validation. Release delivery
+phải đi qua signing configuration được quản lý ngoài repository; không đưa
+keystore hoặc secret vào command/documentation.
+
+### Package inventory trước khi cấp phát device
+
+```bash
+unzip -l \
+  app/build/outputs/apk/cpuCompat/debug/app-cpuCompat-debug.apk \
+  | rg 'assets/model-repository/'
+
+unzip -l \
+  app/build/outputs/apk/qnnOfficialArm64/benchmark/app-qnnOfficialArm64-benchmark.apk \
+  | rg 'assets/model-repository/'
+
+unzip -l build/qdc-device/app-qnnOfficialArm64-debug.apks \
+  | rg 'asset-slices/modelassets-master.apk|splits/base-arm64_v8a.apk'
+```
+
+Kết quả mong đợi:
+
+- CPU APK có FP32 model repository;
+- benchmark APK không trả về model-repository entry;
+- APKS có `asset-slices/modelassets-master.apk` và ARM64 split.
+
+QNN bundle đặt NPU repository trong install-time asset pack. Base split không
+được dùng để suy luận rằng model đã được package; phải kiểm tra cả APKS.
 
 ## Device workflow
 

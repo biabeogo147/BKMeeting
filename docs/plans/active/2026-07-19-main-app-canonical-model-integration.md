@@ -43,6 +43,7 @@ Refactor BKMeeting so the main app and benchmark consume one manifest-v2 canonic
 - [x] Filter model assets per build surface and keep benchmark APK model-free.
 - [x] Refactor Appium packaging and benchmark scheduling to consume only the shared FP32/NPU repository artifacts.
 - [x] Run host unit, integration, Gradle, package, documentation, naming, and secret gates.
+- [x] Document and verify the distinct QDC build/upload workflows for CPU APK, model-free benchmark APK plus Appium ZIP, and main-app QNN bundle splits.
 - [ ] Open QDC only after host-ready; run strict component, app-flow, fail-fast, and benchmark smoke validation.
 - [ ] Record evidence, verify report hashes, and move this plan to `completed/`.
 
@@ -78,6 +79,7 @@ Device acceptance requires strict HTP placement, fixture parity `5/5` for both m
 - 2026-07-19: Canonical model-level median CPU/NPU speedups are `1.255×` for the Zipformer encoder and `3.780×` for one VPCD invocation. Main-app exact-output `10/10` and fail-fast physical-device gates remain open.
 - 2026-07-19: Interactive Session `704755` passed strict HTP load with retained checksums and CDSP/HTP v73 proof. CPU completed ten app samples in `1126.091 s`; NPU completed them in `385.502 s` and repeated in `393.335 s`.
 - 2026-07-19: NPU repeats matched each other `10/10`, but CPU versus NPU exact raw/final parity was `8/10`. Deterministic mismatches occurred on samples 1 and 8, so the artifact is not promoted and this plan remains active.
+- 2026-07-20: Documented separate QDC package lanes for CPU control, the model-free benchmark APK plus one model-specific Appium ZIP, and the main-app QNN AAB converted to installable APKS. All seven documented Gradle tasks passed; Bundletool recreated the split set using JDK 21; inventory found 45 model-repository entries in the CPU APK, zero in the benchmark APK, and both the modelassets/ARM64 splits in the APKS. Appium package unit tests passed `10/10`.
 
 ## Completion Evidence
 

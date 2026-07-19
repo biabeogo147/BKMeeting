@@ -50,6 +50,22 @@ Comparison chỉ valid khi đủ ba repetitions/configuration, mỗi repetition 
 
 ## Package
 
+Build model-free benchmark APK:
+
+```bash
+./gradlew :app:verifyModelRepository \
+  :app:verifyQnnRuntimePackageInputs \
+  :app:assembleQnnOfficialArm64Benchmark
+```
+
+APK upload vào trường application của QDC Automated Job:
+
+```text
+app/build/outputs/apk/qnnOfficialArm64/benchmark/app-qnnOfficialArm64-benchmark.apk
+```
+
+Sau đó tạo một Appium ZIP cho mỗi job:
+
 ```bash
 python tools/qdc-appium/package_benchmark.py \
   --model zipformer \
@@ -62,7 +78,13 @@ python tools/qdc-appium/package_benchmark.py \
   --output build/qdc-appium/vpcd-appium.zip
 ```
 
-Generated APK/ZIP/results nằm trong ignored `build/`.
+Trong QDC chọn `Appium (Python)`. Mỗi job nhận cùng benchmark APK nhưng chỉ một
+test ZIP: Zipformer hoặc VPCD. Không upload CPU app APK, QNN main-app AAB/APKS
+hoặc cả hai model ZIP trong cùng job.
+
+Generated APK/ZIP/results nằm trong ignored `build/`. Xem
+[Qualcomm NPU operations](qualcomm-npu-operations.md#package-surfaces) để phân
+biệt Automated Job package với CPU APK và QNN main-app split package.
 
 Nếu activity báo `FAILED`, kiểm tra `ModelBenchmark` trong Android log trước khi gửi lại job. Lỗi path hoặc checksum là host-contract failure và phải được sửa, rebuild rồi repackage; không được coi là lỗi model/NPU.
 
