@@ -74,6 +74,8 @@ Device acceptance requires strict HTP placement, fixture parity `5/5` for both m
 - 2026-07-19: Re-ran every host Gradle/package gate, both Android-test APK builds, 10 Appium host tests, documentation integrity, current-identity scan, `docs/report/**` diff protection, and `git diff --check`; all passed. Prepared the signed QNN split archive locally without opening a device session.
 - 2026-07-19: QDC Automated Job `704739` stopped at the first Zipformer CPU launch. Device log proved the request was present but fixture tensor paths were resolved from the outer benchmark directory instead of the canonical repository root. Added a regression contract and corrected fixture verification/loading without changing model bytes or runtime policy; VPCD was intentionally not submitted.
 - 2026-07-19: Rebuilt the model-free benchmark APK after the fixture-root fix. Focused/full benchmark unit gates, model/QNN package verification, 10 Appium host tests, documentation integrity, report protection, and diff checks passed.
+- 2026-07-19: QDC Automated Jobs `704740` and `704742` passed on Snapdragon 8 Gen 2 HDK8550. Both comparisons contain three FP32 CPU and three strict QNN HTP processes with 100 timed inferences/process, passed model quality contracts, disabled NPU CPU fallback, and observed HTP execution.
+- 2026-07-19: Canonical model-level median CPU/NPU speedups are `1.255×` for the Zipformer encoder and `3.780×` for one VPCD invocation. Main-app exact-output `10/10` and fail-fast physical-device gates remain open.
 
 ## Completion Evidence
 

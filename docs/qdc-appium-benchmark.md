@@ -82,3 +82,17 @@ Historical three-configuration benchmark vẫn nằm trong evidence cũ và khô
 - VPCD timing chỉ bao một model invocation, không bao toàn autoregressive loop.
 - Fixtures là fixed-shape canonical inputs, không phải 100 VLSP audio samples.
 - Zipformer và VPCD có thể được QDC cấp hai handset khác nhau; không so latency chéo model như cùng máy.
+
+## Canonical QDC results
+
+Kết quả mới nhất từ shared model repository:
+
+- Zipformer encoder: job `704740`, FP32 CPU median `536.321 ms`, strict QNN HTP median `427.413 ms`, speedup `1.255×`.
+- VPCD một model invocation: job `704742`, FP32 CPU median `2,335.588 ms`, strict QNN HTP median `617.943 ms`, speedup `3.780×`.
+
+Mỗi representation có ba fresh processes và 100 timed inferences/process. CPU và
+NPU có canonical artifact ID riêng; provenance yêu cầu một identity ổn định trong
+ba repetitions của từng representation, một payload checksum chung, một device
+fingerprint, quality contract đạt và strict HTP placement.
+
+Xem [canonical integration evidence](evidence/2026-07-19-canonical-model-main-app-integration.md).

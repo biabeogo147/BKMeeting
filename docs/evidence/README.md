@@ -4,10 +4,11 @@ Thư mục này giữ các số đo, kết luận và quyết định còn hữu
 
 ## Reading order
 
-1. [Bản ghi artifact model quantized hiện tại](2026-05-24-model-quantization-and-artifact-refresh.md): canonical upstream IDs/checksums, VLSP100 quality và exact Android staging delta.
-2. [Các quyết định hành vi của Streaming ASR](2026-05-23-streaming-asr-latency.md): giữ behavior decisions và retire latency values cũ.
-3. [Contract Realtime Pipeline và Final Output](2026-05-24-realtime-pipeline-and-final-output.md): event/lifecycle contract không phụ thuộc model.
-4. [Loại bỏ evidence hiệu năng Android VPCD legacy](2026-05-25-vpcd-realtime-acceleration.md): giải thích vì sao không reuse performance của model cũ.
-5. [Xác minh QNN Runtime và Packaging](2026-06-22-qnn-runtime-validation.md): integration truth so với current-model device truth.
+1. [Canonical model main-app integration](2026-07-19-canonical-model-main-app-integration.md): shared repository contract, current CPU–NPU benchmark và các physical-device gate còn mở.
+2. [Bản ghi artifact model quantized hiện tại](2026-05-24-model-quantization-and-artifact-refresh.md): canonical upstream IDs/checksums, VLSP100 quality và exact Android staging delta.
+3. [Các quyết định hành vi của Streaming ASR](2026-05-23-streaming-asr-latency.md): giữ behavior decisions và retire latency values cũ.
+4. [Contract Realtime Pipeline và Final Output](2026-05-24-realtime-pipeline-and-final-output.md): event/lifecycle contract không phụ thuộc model.
+5. [Loại bỏ evidence hiệu năng Android VPCD legacy](2026-05-25-vpcd-realtime-acceleration.md): giải thích vì sao không reuse performance của model cũ.
+6. [Xác minh QNN Runtime và Packaging](2026-06-22-qnn-runtime-validation.md): integration truth so với current-model device truth.
 
 Model truth thuộc `<QUANTIZED_MODEL_ROOT>/docs/evidence/retained-artifacts.json` và current VLSP100 report. BKMeeting evidence sở hữu Android staging, runtime và device truth. Nếu hai nguồn không khớp, dừng tại checksum mismatch; tuyệt đối không ghép các số thành một kết quả.
