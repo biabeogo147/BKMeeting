@@ -34,7 +34,7 @@ Mỗi model có sáu fresh processes. Mỗi process chạy 10 warm-up và 100 ti
 
 ## Request và result
 
-Request ghi model, configuration, representation, provider, `model_repository_directory`, fixture manifest, run index và iteration counts.
+Request ghi model, configuration, representation, provider, `model_repository_directory`, fixture manifest, run index và iteration counts. Đường dẫn fixture manifest được resolve từ benchmark payload; các tensor path bên trong manifest luôn được resolve từ canonical model-repository root. Hai boundary này không được nhập làm một vì package Appium đặt repository dưới `benchmark/model-repository`.
 
 Result ghi artifact ID, model-index checksum, provider, strict fallback state, profile checksum, quality contract, 100 latency observations, session creation time, Proportional Set Size memory và device fingerprint.
 
@@ -63,6 +63,8 @@ python tools/qdc-appium/package_benchmark.py \
 ```
 
 Generated APK/ZIP/results nằm trong ignored `build/`.
+
+Nếu activity báo `FAILED`, kiểm tra `ModelBenchmark` trong Android log trước khi gửi lại job. Lỗi path hoặc checksum là host-contract failure và phải được sửa, rebuild rồi repackage; không được coi là lỗi model/NPU.
 
 ## Metrics
 

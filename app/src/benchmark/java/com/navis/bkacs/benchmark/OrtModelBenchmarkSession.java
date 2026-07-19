@@ -34,6 +34,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
     private final OrtEnvironment environment;
     private final OrtSession session;
     private final File payloadRoot;
+    private final File repositoryRoot;
     private final BenchmarkManifest manifest;
     private final ResolvedModelArtifact artifact;
     private final BenchmarkRequest request;
@@ -52,7 +53,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
     ) throws Exception {
         this.payloadRoot = payloadRoot.getCanonicalFile();
         this.request = request;
-        File repositoryRoot = resolveDirectory(request.modelRepositoryDirectory);
+        this.repositoryRoot = resolveFixtureRoot(this.payloadRoot, request);
         this.artifact = new ModelArtifactDirectoryRepository(repositoryRoot).resolve(
                 request.model,
                 BenchmarkConfiguration.artifactConfigurationFor(request.configuration)
@@ -67,7 +68,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
                 new File(repositoryRoot, "model-index.json")
         );
         this.manifest = BenchmarkManifest.fromFile(manifestFile);
-        this.manifest.verifyFiles(this.payloadRoot);
+        this.manifest.verifyFiles(this.repositoryRoot);
         if (!request.model.equals(manifest.model)) {
             throw new IllegalArgumentException("Request model does not match benchmark manifest");
         }
@@ -123,7 +124,7 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
             String name = entry.getKey();
             BenchmarkManifest.Tensor tensor = entry.getValue();
             RawTensorFixtureReader.TensorData data = RawTensorFixtureReader.read(
-                    payloadRoot,
+                    repositoryRoot,
                     new RawTensorFixtureReader.TensorRecord(tensor.file, tensor.dtype, tensor.shape)
             );
             NodeInfo nodeInfo = targetSession.getInputInfo().get(name);
@@ -305,11 +306,23 @@ public final class OrtModelBenchmarkSession implements BenchmarkEngine.Session, 
         return resolved;
     }
 
-    private File resolveDirectory(String relative) throws Exception {
-        File resolved = new File(payloadRoot, relative).getCanonicalFile();
-        if (!resolved.toPath().startsWith(payloadRoot.toPath()) || !resolved.isDirectory()) {
+    /**
+     * Resolve the canonical repository root used by manifest-relative fixture paths.
+     *
+     * @param payloadRoot App-owned benchmark directory containing the repository.
+     * @param request Validated benchmark request naming the repository directory.
+     * @return Canonical repository directory inside the benchmark payload.
+     * @throws Exception If canonical resolution fails or the directory is unavailable.
+     */
+    static File resolveFixtureRoot(File payloadRoot, BenchmarkRequest request) throws Exception {
+        File canonicalPayload = payloadRoot.getCanonicalFile();
+        File resolved = new File(
+                canonicalPayload,
+                request.modelRepositoryDirectory
+        ).getCanonicalFile();
+        if (!resolved.toPath().startsWith(canonicalPayload.toPath()) || !resolved.isDirectory()) {
             throw new IllegalArgumentException(
-                    "Payload directory is missing or escapes its root: " + relative
+                    "Model repository is missing or escapes the benchmark payload"
             );
         }
         return resolved;

@@ -72,6 +72,8 @@ Device acceptance requires strict HTP placement, fixture parity `5/5` for both m
 - 2026-07-19: Appium packages now filter the shared repository to FP32 CPU and EPContext NPU only, execute six fresh processes/model, and pass 8 host unit tests. Generated ZIP sizes are approximately 185 MB for Zipformer and 2.51 GB for VPCD.
 - 2026-07-19: Added reproducible main-application evidence for all ten bundled audio samples. CPU and QNN instrumentation emit raw/final JSON with exact canonical artifact IDs and primary checksums; the host comparator rejects any character-level output mismatch.
 - 2026-07-19: Re-ran every host Gradle/package gate, both Android-test APK builds, 10 Appium host tests, documentation integrity, current-identity scan, `docs/report/**` diff protection, and `git diff --check`; all passed. Prepared the signed QNN split archive locally without opening a device session.
+- 2026-07-19: QDC Automated Job `704739` stopped at the first Zipformer CPU launch. Device log proved the request was present but fixture tensor paths were resolved from the outer benchmark directory instead of the canonical repository root. Added a regression contract and corrected fixture verification/loading without changing model bytes or runtime policy; VPCD was intentionally not submitted.
+- 2026-07-19: Rebuilt the model-free benchmark APK after the fixture-root fix. Focused/full benchmark unit gates, model/QNN package verification, 10 Appium host tests, documentation integrity, report protection, and diff checks passed.
 
 ## Completion Evidence
 
