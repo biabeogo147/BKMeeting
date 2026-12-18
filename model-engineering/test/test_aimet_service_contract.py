@@ -9,14 +9,14 @@ import onnx
 import pytest
 from onnx import TensorProto, helper
 
-from model_pipeline.models import get_recipe
-from model_pipeline.models.aimet_service import (
+from model_engineering.models import get_recipe
+from model_engineering.models.aimet_service import (
     AimetServiceClient,
     _enable_only_allowlisted_ops,
     export_qdq_with_aimet,
 )
-from model_pipeline.models.vpcd.adapter import VpcdAdapter
-from model_pipeline.models.vpcd.quantization import CalibrationBatch
+from model_engineering.models.vpcd.adapter import VpcdAdapter
+from model_engineering.models.vpcd.quantization import CalibrationBatch
 
 
 def test_generic_aimet_client_translates_only_repository_paths(
@@ -490,11 +490,11 @@ def test_vpcd_adapter_exports_384_64_encoder_matmul_package(
         }
     )
     monkeypatch.setattr(
-        "model_pipeline.models.vpcd.adapter.build_calibration_batches",
+        "model_engineering.models.vpcd.adapter.build_calibration_batches",
         lambda **_kwargs: ([batch], {"text_samples": 24, "batches": 24}),
     )
     monkeypatch.setattr(
-        "model_pipeline.models.vpcd.adapter.build_encoder_matmul_policy",
+        "model_engineering.models.vpcd.adapter.build_encoder_matmul_policy",
         lambda _path: {
             "coverage": {"quantized": 96, "total_matmul": 265},
             "disable_op_names": ["node"] * 169,

@@ -30,7 +30,7 @@ README.md, AGENTS.md, modelassets/README.md, docs/README.md, kiến trúc và h�
 
 - [x] 0. Hai nhánh main sạch, 118 file nguồn, hơn 190 GB trống. Không thu thập cache.
 - [x] 1. Nhập phiên bản Python và đối chiếu danh sách tệp.
-- [ ] 2. Đồng bộ tên package, CLI, Docker và test.
+- [x] 2. Đồng bộ tên package, CLI, Docker và test.
 - [ ] 3. Sửa đường dẫn model và kiểm tra với cây giả.
 - [ ] 4. Sao chép dữ liệu chọn lọc và đối chiếu SHA-256.
 - [ ] 5. Hợp nhất tài liệu, quy tắc và kiểm tra liên kết.
@@ -46,3 +46,5 @@ Theo yêu cầu chỉ chạy smoke. Không chạy full pytest, Gradle, Docker bu
 Quay lại nhánh gốc hoặc đảo từng commit. Cách ly riêng dữ liệu đã sao chép theo danh sách SHA-256 cục bộ. Giữ nguyên nguồn.
 
 - 1. Đã đối chiếu đủ 118 tệp từ git archive, gồm 12 tệp fixture.
+
+- 2. Import từ src/model_engineering và CLI --help đã đạt trong speech2text.

@@ -34,4 +34,4 @@ EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5).read()"
 
-CMD ["python3", "-m", "model_pipeline.models.aimet_service", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["python3", "-m", "model_engineering.models.aimet_service", "--host", "0.0.0.0", "--port", "8080"]

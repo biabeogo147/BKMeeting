@@ -7,16 +7,16 @@ import onnx
 from onnx import TensorProto, helper
 from onnxruntime.quantization import CalibrationMethod, QuantFormat, QuantType
 
-from model_pipeline.models.zipformer.quantization import (
+from model_engineering.models.zipformer.quantization import (
     TranscriptQualitySummary,
     assess_zipformer_quality,
     inspect_zipformer_qdq_coverage,
     quantize_zipformer_encoder_ortqnn,
     select_zipformer_quantization_engine,
 )
-from model_pipeline.models import get_recipe
-from model_pipeline.models.zipformer.adapter import ZipformerAdapter
-from model_pipeline.models.zipformer.graph import ORT_DISABLED_OPTIMIZERS
+from model_engineering.models import get_recipe
+from model_engineering.models.zipformer.adapter import ZipformerAdapter
+from model_engineering.models.zipformer.graph import ORT_DISABLED_OPTIMIZERS
 
 
 def test_zipformer_prepare_preserves_matmul_operator_scope() -> None:
@@ -59,7 +59,7 @@ def test_ortqnn_static_quantization_uses_unsigned_8bit_16bit_matmul_only(
         Path(kwargs["model_output"]).write_bytes(b"quantized")
 
     monkeypatch.setattr(
-        "model_pipeline.models.zipformer.quantization.quantize_static",
+        "model_engineering.models.zipformer.quantization.quantize_static",
         fake_quantize_static,
     )
     calibration_inputs = [
@@ -203,7 +203,7 @@ def test_zipformer_adapter_quantizes_only_encoder_and_preserves_cpu_components(
         return destination
 
     monkeypatch.setattr(
-        "model_pipeline.models.zipformer.adapter.quantize_zipformer_encoder_ortqnn",
+        "model_engineering.models.zipformer.adapter.quantize_zipformer_encoder_ortqnn",
         fake_quantize,
     )
     adapter = ZipformerAdapter(tmp_path, calibration_inputs=calibration_inputs)
@@ -285,7 +285,7 @@ def test_zipformer_adapter_executes_aimet_fallback_with_same_calibration(
 
     service = FakeAimetService()
     monkeypatch.setattr(
-        "model_pipeline.models.zipformer.adapter.build_zipformer_encoder_matmul_policy",
+        "model_engineering.models.zipformer.adapter.build_zipformer_encoder_matmul_policy",
         lambda _path: {
             "quantization_scope": "encoder-matmul",
             "quantize_op_types": ["MatMul"],

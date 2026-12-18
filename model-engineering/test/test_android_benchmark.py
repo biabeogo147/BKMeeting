@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from model_pipeline.benchmarks import (
+from model_engineering.benchmarks import (
     BENCHMARK_CONFIGURATIONS,
     balanced_run_schedule,
     build_comparison,

@@ -8,7 +8,7 @@ import pytest
 import onnx
 from onnx import TensorProto, helper
 
-from model_pipeline.benchmarks.vlsp import (
+from model_engineering.benchmarks.vlsp import (
     BenchmarkStepRunner,
     VlspBenchmarkRequest,
     build_benchmark_plan,
@@ -16,11 +16,11 @@ from model_pipeline.benchmarks.vlsp import (
     evaluate_zipformer_quality_gate,
     run_vlsp_benchmark,
 )
-from model_pipeline.benchmarks.qdq import inspect_benchmark_qdq
-from model_pipeline.benchmarks.vlsp_runtime import ProductionVlspBenchmarkBackend
-from model_pipeline.datasets.selection import AudioInfo
-from model_pipeline.datasets.vlsp import VlspRow
-from model_pipeline.cli import main
+from model_engineering.benchmarks.qdq import inspect_benchmark_qdq
+from model_engineering.benchmarks.vlsp_runtime import ProductionVlspBenchmarkBackend
+from model_engineering.datasets.selection import AudioInfo
+from model_engineering.datasets.vlsp import VlspRow
+from model_engineering.cli import main
 
 
 def test_benchmark_request_requires_explicit_cloud_opt_in() -> None:
@@ -417,11 +417,11 @@ def test_production_backend_materializes_canonical_24_100_split(
         for index in range(100)
     ]
     monkeypatch.setattr(
-        "model_pipeline.benchmarks.vlsp_runtime.iter_vlsp_rows",
+        "model_engineering.benchmarks.vlsp_runtime.iter_vlsp_rows",
         lambda _root: iter((*calibration, *evaluation)),
     )
     monkeypatch.setattr(
-        "model_pipeline.benchmarks.vlsp_runtime.probe_audio",
+        "model_engineering.benchmarks.vlsp_runtime.probe_audio",
         lambda _row: AudioInfo(3.0, 16_000),
     )
     request = VlspBenchmarkRequest(

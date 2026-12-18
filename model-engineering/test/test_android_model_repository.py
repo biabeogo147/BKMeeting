@@ -7,17 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from model_pipeline.core import sha256_file
-from model_pipeline.integrations.android.repository import (
+from model_engineering.core import sha256_file
+from model_engineering.integrations.android.repository import (
     AndroidArtifactInput,
     AndroidComponentInput,
     load_model_index,
     materialize_model_repository,
 )
-from model_pipeline.integrations.android.repository_runtime import (
+from model_engineering.integrations.android.repository_runtime import (
     resolve_retained_repository_inputs,
 )
-from model_pipeline.models import get_recipe
+from model_engineering.models import get_recipe
 
 
 def _write(path: Path, content: bytes) -> Path:

@@ -6,18 +6,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from model_pipeline.models.aimet import (
+from model_engineering.models.aimet import (
     build_matmul_only_aimet_config,
     load_aimet_calibration_inputs,
     write_aimet_calibration_inputs,
 )
-from model_pipeline.models.vpcd.quantization import (
+from model_engineering.models.vpcd.quantization import (
     CalibrationBatch,
     build_encoder_matmul_policy,
     inspect_encoder_matmul_aimet_encodings,
     pad_calibration_batch,
 )
-from model_pipeline.models.vpcd.graph import (
+from model_engineering.models.vpcd.graph import (
     rewrite_encoder_attention_mask_boolean_casts_for_qnn,
 )
 
@@ -87,8 +87,8 @@ def test_encoder_policy_excludes_decoder_and_lm_head_matmuls(monkeypatch: pytest
     Returns:
         None.
     """
-    from model_pipeline.models.vpcd import quantization
-    from model_pipeline.models.vpcd.graph import VpcdMatmulInventory
+    from model_engineering.models.vpcd import quantization
+    from model_engineering.models.vpcd.graph import VpcdMatmulInventory
 
     inventory = VpcdMatmulInventory(
         encoder=("/encoder/a/MatMul", "/encoder/b/MatMul"),
@@ -117,8 +117,8 @@ def test_encoder_policy_rejects_noncanonical_graph(monkeypatch: pytest.MonkeyPat
     Returns:
         None.
     """
-    from model_pipeline.models.vpcd import quantization
-    from model_pipeline.models.vpcd.graph import VpcdMatmulInventory
+    from model_engineering.models.vpcd import quantization
+    from model_engineering.models.vpcd.graph import VpcdMatmulInventory
 
     monkeypatch.setattr(
         quantization,
