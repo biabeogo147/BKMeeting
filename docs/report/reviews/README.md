@@ -14,3 +14,7 @@ Mỗi chương được một reviewer riêng đọc từ bản render. Số tra
 | 8 | Cần nêu rõ thời gian sau warm-up và loại dữ liệu cần bổ sung. Sửa mục 8.1 và Bảng 8.2. | So với chương 1 và 7, kiểm tra lại hai trang. |
 
 Bước cuối kiểm tra trang ghép, mục lục, danh mục hình và bảng, font, liên kết mã nguồn và khả năng dựng PDF từ gói nguồn. Review tập trung vào tài liệu và bằng chứng lưu sẵn. Không chạy lại mô hình.
+
+## Cập nhật sơ đồ và thuật ngữ
+
+Đã kiểm tra 15 sơ đồ ở thang xám và xem lại 49 trang sau khi ghép. Hình 8.1 thể hiện hai mẫu khác CPU trước và sau VPCD. Các liên kết tới 10 đoạn mã giữ nguyên. Nguồn draw.io được tạo trực tiếp bằng XML, bản PDF vector được dựng từ các đối tượng trong XML. Chưa kiểm tra giao diện trình soạn thảo draw.io trên máy này.

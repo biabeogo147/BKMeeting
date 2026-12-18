@@ -11,8 +11,8 @@ VPCD & Nguồn $1\times384$, đích $1\times64$ & Kiểm tra mask, vị trí đ�
 
 \tb{lYY}{Tham số & Giá trị & Ý nghĩa khi đọc kết quả\\\midrule
 VAD & 50 ms tiếng nói, 300 ms im lặng & Hai điều kiện dùng để xác định đoạn.\\
-Partial & Beam size 1, chu kỳ 200 ms & Văn bản tạm có thể được sửa khi chốt đoạn.\\
-Final & Beam size 5 & So kết quả sau tìm kiếm với trường văn bản trước VPCD.\\}{Các tham số ở phía ứng dụng trong chương 5.}
+Văn bản tạm & Beam size 1, chu kỳ 200 ms & Văn bản tạm có thể được sửa khi chốt đoạn.\\
+Bản chốt & Beam size 5 & So kết quả sau tìm kiếm với trường văn bản trước VPCD.\\}{Các tham số ở phía ứng dụng trong chương 5.}
 
 \term{Ví dụ kiểm tra.} Nếu cùng một câu nhưng hai bản có số frame hợp lệ khác nhau, cần so điểm cắt audio trước. Khi kích thước tensor cố định, phần padding có thể che khuất khác biệt này nếu chỉ nhìn vào shape.
 
@@ -21,17 +21,17 @@ Final & Beam size 5 & So kết quả sau tìm kiếm với trường văn bản 
 
 \tb{lYY}{Giai đoạn & Môi trường & Giới hạn đối chiếu\\\midrule
 Lượng tử hóa & AIMET 2.31.0 trong Docker & Đối chiếu cấu hình trong \texttt{model-engineering} khi thay đổi image.\\
-Biên dịch & Qualcomm AI Hub, QAIRT 2.45, Samsung Galaxy S23 (Family) & Tên đích trong hồ sơ compile \cite{bk3}.\\
+Biên dịch & Qualcomm AI Hub, QAIRT 2.45, Samsung Galaxy S23 (Family) & Tên đích trong hồ sơ biên dịch \cite{bk3}.\\
 Đo trên thiết bị & HDK8550, Snapdragon 8 Gen 2, QDC & Đối chiếu fingerprint trước khi gộp lượt đo \cite{bk1,bk2}.\\
 Android & minSdk 33, targetSdk 36 & Đây là cấu hình build của dự án.\\
 CPU & ONNX Runtime Android 1.19.2 & Dùng để nhận diện biến thể CPU tương thích.\\
 QNN & ORT Android QNN 1.24.3 và QNN Runtime 2.45.0 & Cần kiểm tra thêm thư viện thực tế trong APK khi so với một bản build khác.\\}{Môi trường được ghi trong mã nguồn và hồ sơ thử nghiệm.}
 
 \section*{Cách hiểu phiên bản}
-Target của job compile mô tả thiết bị mà trình biên dịch nhắm đến. Tên đó không đủ để xác nhận model đã chạy trên một điện thoại Galaxy S23 thương mại. Dùng ID của phiên QDC để tra nơi thu số liệu.
+Target của job biên dịch mô tả thiết bị mà trình biên dịch nhắm đến. Tên đó không đủ để xác nhận mô hình đã chạy trên một điện thoại Galaxy S23 thương mại. Dùng ID của phiên QDC để tra nơi thu số liệu.
 
 \section*{Môi trường dựng báo cáo}
-Bản này dùng XeLaTeX của TeX Live 2025, Biber, TikZ và PGFPlots. Ba họ font là TeX Gyre Termes, Heros và Cursor. Dữ liệu dựng biểu đồ được lưu dưới dạng văn bản. Người đọc có thể sửa hình và dựng PDF mà không cần Android SDK hoặc model.
+Bản này dùng XeLaTeX của TeX Live 2025, Biber, TikZ và PGFPlots. Ba họ font là TeX Gyre Termes, Heros và Cursor. Dữ liệu dựng biểu đồ được lưu dưới dạng văn bản. Người đọc có thể sửa hình và dựng PDF mà không cần Android SDK hoặc mô hình.
 
 \chapter{Phạm vi có thể tái lập}
 \section*{Dựng báo cáo từ gói nguồn}
@@ -52,11 +52,11 @@ Chạy \texttt{python -B audit.py} tại \path{docs/report/} trong repository c�
 \end{itemize}
 Kết quả mong đợi gồm bốn hàng thống kê như Phụ lục D và hai danh sách cùng chứa \texttt{sample-1}, \texttt{sample-8}. Nếu checksum khác, cần tra nguồn file trước khi thay số liệu.
 
-\section*{Dựng lại kho model}
+\section*{Dựng lại kho mô hình}
 Đây là công việc riêng. Đường dẫn tương đối trong module là \path{build/qdc-benchmark/payload/<model>/benchmark-manifest.json}. Máy hiện tại thiếu bộ payload đầy đủ. Hai gói nguồn riêng lẻ chưa thay thế được manifest và các file mà manifest tham chiếu. Cần khôi phục đúng bộ, kiểm tra checksum và ghi lại phiên bản checkpoint trước khi thử tái tạo kết quả.
 
 \chapter{Thống kê theo tiến trình}
-\lead{Mỗi cột ở ba lượt đầu là median của 100 lần đo sau warm-up. Cột cuối tính trực tiếp trên 300 giá trị của cùng cấu hình.}
+\lead{Mỗi cột ở ba lượt đầu là trung vị của 100 lần đo sau warm-up. Cột cuối tính trực tiếp trên 300 giá trị của cùng cấu hình.}
 \tb{llrrrr}{Khối & Thiết bị xử lý & Lượt 1 & Lượt 2 & Lượt 3 & Gộp\\\midrule
 Encoder & CPU & 519,271 & 536,219 & 561,033 & 536,321\\
 Encoder & HTP & 436,201 & 427,018 & 426,940 & 427,413\\
@@ -70,9 +70,9 @@ VPCD & CPU & 2.502,086 & 134,864 & 1.994,540 & 1.840.516\\
 VPCD & HTP & 620,136 & 1,127 & 954,723 & 116.695\\}{p95 và độ lệch chuẩn tổng thể lấy trên 300 giá trị. Thời gian tạo phiên và PSS sau chạy lấy trung vị của ba tiến trình.}
 
 \section*{Ví dụ đối chiếu}
-Với encoder CPU, trung vị của ba median riêng là 536,219 ms. Nếu gộp đủ 300 lượt rồi lấy trung bình hai giá trị đứng thứ 150 và 151, kết quả là 536,321 ms. Báo cáo dùng cách thứ hai để mỗi lần gọi có một quan sát.
+Với encoder CPU, trung vị của ba trung vị riêng là 536,219 ms. Nếu gộp đủ 300 lượt rồi lấy trung bình hai giá trị đứng thứ 150 và 151, kết quả là 536,321 ms. Báo cáo dùng cách thứ hai để mỗi lần gọi có một quan sát.
 
-Ở VPCD CPU, median tăng qua ba lượt. Muốn xác định nguyên nhân cần thêm dữ liệu về tải và nhiệt độ theo thời gian. Ba giá trị này tự chúng chưa chứng minh thiết bị đã giảm xung.
+Ở VPCD CPU, trung vị tăng qua ba lượt. Muốn xác định nguyên nhân cần thêm dữ liệu về tải và nhiệt độ theo thời gian. Ba giá trị này tự chúng chưa chứng minh thiết bị đã giảm xung.
 
 \note{Độ chính xác hiển thị}{Các bảng làm tròn đến ba chữ số thập phân với thời gian. Khi tính tỷ số hoặc mức giảm, dùng số gốc trước khi làm tròn.}
 
@@ -90,7 +90,7 @@ Mỗi dòng dưới đây là SHA-256 của một đối tượng riêng. Khi đ
 \par\term{VPCD · ONNX đã biên dịch}\par\nopagebreak{\small\texttt{c2886b67e06461ddb9d8ee311afa7ef7bf4c48dc17fc9b27b5f26102a2384cb4}}
 \par\term{Zipformer · payload benchmark}\par\nopagebreak{\small\texttt{1d92ca2cf2db32b8a0c45598155177e1b6c5b5dda46cd23d7117145e1ddad0ee}}
 \par\term{VPCD · payload benchmark}\par\nopagebreak{\small\texttt{ea66d997b41f1a3ea83e7d20e08dbef40de8c378004922213fe27c7f5ea80026}}
-\par\term{APK benchmark không kèm model}\par\nopagebreak{\small\texttt{0bd419a17a8f7162d06e8e131879de9fc9a538a0de58b60b52f10abf359db4e7}}
+\par\term{APK benchmark không kèm mô hình}\par\nopagebreak{\small\texttt{0bd419a17a8f7162d06e8e131879de9fc9a538a0de58b60b52f10abf359db4e7}}
 \par\term{Ứng dụng · cpu.json}\par\nopagebreak{\small\texttt{ac28e9788b6b92e8587ed6ad56f44171967c3608d68c1428818c4397e12c0d68}}
 \par\term{Ứng dụng · npu.json và npu-repeat.json}\par\nopagebreak{\small\texttt{4b2ee7f7fe3524e106a90cdf552dca2edd9f889899977a7c3e660f08e015fe94}}
 \par\term{Ứng dụng · comparison.json}\par\nopagebreak{\small\texttt{b16dc7896df297c5be1860dfa8c1f3267ece557ee429d7176748306b9223a265}}

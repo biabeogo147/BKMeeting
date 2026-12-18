@@ -1,24 +1,21 @@
 \chapter{Cơ sở kỹ thuật và công trình liên quan}
-\lead{Một khối âm thanh, một frame đặc trưng và một token là ba đơn vị khác nhau. Phân biệt chúng giúp hiểu tại sao nhận audio liên tục vẫn có thể tạo ra văn bản theo từng đợt.}
+\lead{Một khối âm thanh, một frame đặc trưng và một token là ba đơn vị khác nhau. Phân biệt chúng giúp hiểu tại sao nhận âm thanh liên tục vẫn có thể tạo ra văn bản theo từng đợt.}
 \section{Nhận dạng tiếng nói}
 Automatic Speech Recognition (ASR) tìm chuỗi ký hiệu phù hợp với âm thanh. Với cách xử lý offline, toàn bộ đoạn nói đã có trước khi giải mã. Trong streaming, hệ thống phải đưa ra giả thuyết từ phần âm thanh hiện có. Khi xuất hiện thêm ngữ cảnh, từ vừa hiển thị có thể thay đổi.
 
-Một mô hình end-to-end học quan hệ giữa đặc trưng âm học và chuỗi đầu ra. Ứng dụng vẫn cần quyết định khi nào có tiếng nói, khi nào chốt đoạn và khi nào hiển thị câu. Khả năng đưa audio vào liên tục thuộc về hệ thống. Muốn khẳng định encoder tính toán gia tăng, cần kiểm tra dữ liệu và trạng thái được truyền qua các lần gọi.
+Một mô hình end-to-end học quan hệ giữa đặc trưng âm học và chuỗi đầu ra. Ứng dụng vẫn cần quyết định khi nào có tiếng nói, khi nào chốt đoạn và khi nào hiển thị câu. Khả năng đưa âm thanh vào liên tục thuộc về hệ thống. Muốn khẳng định encoder tính toán gia tăng, cần kiểm tra dữ liệu và trạng thái được truyền qua các lần gọi.
 
 \section{Từ tín hiệu đến log-Mel}
 Pulse-code modulation (PCM) biểu diễn biên độ bằng các mẫu rời rạc. Ở 16 kHz, khối 20 ms có 320 mẫu. Voice Activity Detection (VAD) quyết định khối nào có tiếng nói. Bộ trích đặc trưng nhìn tín hiệu qua cửa sổ dài hơn một khối và giữ phần giao nhau.
 
-\pic{\foreach \x in {0,10,20,30,40,50,60}{\draw[gray!40](\x*.22,0)--(\x*.22,2.35);\node[lab,below] at (\x*.22,0){\x};}
-\foreach \x in {0,20,40}{\filldraw[fill=mist,draw=ink](\x*.22,1.8) rectangle ++(4.4,.55);\node[lab] at (\x*.22+2.2,2.075){20 ms};}
-\foreach \i in {0,1,2}{\filldraw[fill=sea,draw=teal](2.2*\i,1.22-.53*\i) rectangle ++(5.5,.44);\node[lab] at (2.2*\i+2.75,1.44-.53*\i){25 ms};}
-\node[lab,fill=white] at (11.65,.78){Bước 10 ms};\draw[arr](0,0)--(13.9,0)node[right,lab]{ms};}{Các khối audio ở hàng trên và ba cửa sổ phổ liên tiếp ở dưới.}
+\diagram{windows}{Các khối âm thanh ở hàng trên và ba cửa sổ phổ liên tiếp ở dưới.}
 
 Short-time Fourier transform (STFT) phân tích phổ trong từng cửa sổ. Mã Android dùng Fast Fourier Transform (FFT) 400 điểm, dịch 160 mẫu, tính năng lượng phổ rồi gom qua 80 bộ lọc Mel từ 20 đến 8.000 Hz. Lấy log nén dải biến thiên năng lượng. Mỗi frame đặc trưng là một hàng ứng với một cửa sổ. Token là đơn vị đầu ra của bộ giải mã.
 \newpage
 \section{Zipformer trong mô hình Transducer}
 Zipformer là kiến trúc encoder. Yao và cộng sự dùng nhiều độ phân giải theo thời gian, giảm số bước phải xử lý ở các tầng bên trong và tái sử dụng trọng số attention \cite{zip}. Đó là một lựa chọn cho phần biểu diễn âm thanh trong kiến trúc Transducer \cite{graves}. Để hiểu đầu ra, cần xét thêm hai khối.
 
-\pic{\node[block,text width=32mm](x) at(0,1.1){Âm thanh\\đến frame $t$};\node[alt,text width=32mm](y)at(0,-1.1){Token đã phát\\đến bước $u$};\node[block,text width=30mm](e)at(4.5,1.1){Encoder\\$h_t$};\node[alt,text width=30mm](d)at(4.5,-1.1){Decoder\\$g_u$};\node[block,text width=23mm](j)at(8.4,0){Joiner};\node[alt,text width=26mm](z)at(12,0){Token\\hoặc blank};\draw[arr](x)--(e);\draw[arr](y)--(d);\draw[arr](e)-|(j);\draw[arr](d)-|(j);\draw[arr](j)--(z);}{Hai nguồn thông tin để dự đoán ký hiệu tiếp theo ở vị trí $(t,u)$.}
+\diagram{transducer}{Hai nguồn thông tin để dự đoán ký hiệu tiếp theo ở vị trí $(t,u)$.}
 
 \term{Decoder} biểu diễn lịch sử nhãn. Trong bản triển khai đang xét, đầu vào của decoder chứa hai token gần nhất. \term{Joiner} kết hợp lịch sử này với vector âm học để tạo logits, tức các điểm số trước bước chuẩn hóa xác suất. Gọi $t$ là bước sau encoder, $u$ là số token đã phát và $k$ là ký hiệu ứng viên. Bước $t$ không nhất thiết cách nhau 10 ms. Khi đó
 \[
@@ -40,7 +37,7 @@ Tiền tố là dãy token đã có trước bước hiện tại. Encoder nhậ
 \]
 Một bước phải biết token trước, vì thế tăng tốc một lần gọi mô hình không tự loại bỏ sự phụ thuộc giữa các bước.
 
-\pic{\node[block,text width=29mm](a){Nguồn và\\tiền tố};\node[alt,text width=30mm](b)at(4,0){Tính logits};\node[block,text width=25mm](c)at(7.9,0){Chọn token};\node[alt,text width=26mm](d)at(12,0){Dừng và\\ghép chữ};\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--node[above=7mm,lab]{EOS hoặc đạt giới hạn}(d);\draw[arr](c.south)--++(0,-1.05)-| (a.south);\node[lab,below] at(4,-1.7){Chưa kết thúc và còn chỗ trong decoder};}{Sinh tự hồi quy. EOS là ký hiệu kết thúc chuỗi. Giới hạn độ dài cũng có thể dừng vòng lặp.}
+\diagram{generation}{Sinh tự hồi quy. EOS là ký hiệu kết thúc chuỗi. Giới hạn độ dài cũng có thể dừng vòng lặp.}
 
 \tb{lYY}{Cách kiểm tra & Tiền tố đưa vào & Điều quan sát được\\\midrule
 Teacher forcing & Lấy từ chuỗi cố định của bộ kiểm tra. & Hai bản có chọn cùng token tại vị trí đang xét hay không.\\
@@ -69,7 +66,7 @@ Mixed precision & Chọn nhiều kiểu biểu diễn trong cùng hệ thống �
 \section{Từ đồ thị đến phần cứng}
 CPU linh hoạt với nhánh điều kiện và điều phối. GPU phù hợp với nhiều phép toán song song. NPU có đường tính chuyên dụng cho các phép toán tensor đáp ứng ràng buộc về shape và kiểu dữ liệu. Một mô hình có thể cần cả tính toán tensor lẫn điều khiển tuần tự.
 
-\flow{ONNX\\đồ thị}{ONNX Runtime\\phiên chạy}{QNN provider\\giao tác vụ}{HTP\\thực thi}{Đường gọi phần tính toán được chỉ định cho HTP trên Android.}
+\diagram{runtime}{Đường gọi phần tính toán được chỉ định cho HTP trên Android.}
 
 Open Neural Network Exchange (ONNX) mô tả đồ thị và tensor. ONNX Runtime (ORT) quản lý phiên chạy. Execution Provider là thành phần giao phần việc cho backend tương ứng. QNN Execution Provider có thể dùng HTP và nạp context đã biên dịch \cite{qnn}. AIMET phục vụ khâu tối ưu trước khi triển khai. AI Hub cung cấp quy trình biên dịch hoặc kiểm tra trên thiết bị đích \cite{hub}. Khi ứng dụng dùng context đã đóng gói, nó không cần gọi AI Hub cho mỗi câu.
 

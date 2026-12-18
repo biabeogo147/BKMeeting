@@ -1,14 +1,14 @@
 \chapter{Tối ưu và biên dịch mô hình}
 \lead{Có hai điều kiện riêng cần thỏa mãn. Mô hình phải giữ được đầu ra mong đợi và đồ thị phải biên dịch được cho HTP. Cả hai đều có thể thất bại sau một thay đổi nhỏ.}
 \section{Quy trình từ nguồn đến artifact}
-Trong \texttt{pipeline.py}, recipe là cấu hình xử lý cho một mô hình. Nó mô tả model, shape đầu vào, hành động lượng tử hóa và đích compile. Pipeline nhận các file theo vai trò thay vì dựa vào tên đặt tùy ý. Ở bước đầu, adapter cung cấp ánh xạ giữa vai trò và đường dẫn.
+Trong \texttt{pipeline.py}, recipe là cấu hình xử lý cho một mô hình. Nó mô tả mô hình, shape đầu vào, hành động lượng tử hóa và đích biên dịch. Pipeline nhận các file theo vai trò thay vì dựa vào tên đặt tùy ý. Ở bước đầu, adapter cung cấp ánh xạ giữa vai trò và đường dẫn.
 
 \input{snippets/guard}
 Nếu thiếu file, hàm dừng trước khi chuẩn bị đồ thị. Khi đầu vào đủ, SHA-256 được tính theo từng vai trò. Sắp xếp theo tên vai trò giúp kết quả ổn định khi thứ tự khai báo thay đổi. Đây là cơ sở để kiểm tra liệu dữ liệu đã dùng ở một bước còn tương ứng với nguồn hiện tại.
 
-\pic{\node[alt,text width=30mm](s){Nguồn ONNX\\và metadata};\node[block,text width=31mm](p)at(4.4,0){Cố định shape\\và kiểm tra};\node[alt,text width=30mm](f)at(9.8,0){FP32\\đối chứng};\node[block,text width=31mm](q)at(4.4,-2.2){AIMET\\và calibration};\node[alt,text width=30mm](v)at(9.8,-2.2){Đối chiếu\\đầu ra};\node[block,text width=30mm](c)at(9.8,-4.4){AI Hub\\compile};\node[alt,text width=31mm](r)at(4.4,-4.4){Kiểm tra và\\đóng gói};\draw[arr](s)--(p);\draw[arr](p)--(f);\draw[arr](p)--(q);\draw[arr](q)--(v);\draw[arr](f)--(v);\draw[arr](v)--node[right,lab]{Đạt yêu cầu}(c);\draw[arr](c)--(r);}{Đường đối chứng FP32 và đường AIMET gặp nhau ở bước kiểm tra đầu ra.}
+\diagram{compile}{Đường đối chứng FP32 và đường AIMET gặp nhau ở bước kiểm tra đầu ra.}
 
-Ở nhánh FP32, bước quantize được đánh dấu bỏ qua. Ở nhánh AIMET, nhóm kiểm tra mô hình trước khi gửi gói lên AI Hub. Sau compile, nhóm kiểm tra lại trên đầu vào đã giữ và ghi thông tin nhận diện artifact \cite{bk0,bk3}.
+Ở nhánh FP32, bước quantize được đánh dấu bỏ qua. Ở nhánh AIMET, nhóm kiểm tra mô hình trước khi gửi gói lên AI Hub. Sau biên dịch, nhóm kiểm tra lại trên đầu vào đã giữ và ghi thông tin nhận diện artifact \cite{bk0,bk3}.
 \newpage
 \section{Phân tích mô hình gốc}
 Bản Zipformer có encoder, decoder, joiner và bảng token. Tên file nguồn của encoder có hậu tố \texttt{epoch-20-avg-1}. Tên đó không đủ để xác định duy nhất tác giả, tập huấn luyện hay revision của checkpoint. Vì vậy, báo cáo dùng checksum triển khai để định danh phiên bản đã đo.
@@ -18,7 +18,7 @@ Zipformer encoder & 278 & 278 & Khối xử lý chuỗi đặc trưng.\\
 Decoder và joiner & 0 & 0 & Còn phép Gemm, giữ FP32 trên CPU.\\\midrule
 VPCD encoder & 96 & 96 & Phạm vi lựa chọn của AIMET.\\
 VPCD decoder & 168 & 0 & Giữ ngoài chính sách W8A16.\\
-VPCD LM head & 1 & 0 & Chiếu sang điểm số từ vựng.\\}{Kiểm kê MatMul theo đồ thị nguồn được ghi lại trước compile \cite{bk0}.}
+VPCD LM head & 1 & 0 & Chiếu sang điểm số từ vựng.\\}{Kiểm kê MatMul theo đồ thị nguồn được ghi lại trước biên dịch \cite{bk0}.}
 
 Với VPCD, $96/265=36{,}23\%$ theo số MatMul. Kích thước hai toán hạng và số lần gọi quyết định chi phí của một phép nhân ma trận. Không thể suy ra phần trăm thời gian được tăng tốc chỉ từ tỷ lệ này.
 
@@ -31,21 +31,21 @@ Zipformer \texttt{x\_lens} & INT32, $[1]$ & Số frame hữu ích.\\
 VPCD source & Hai INT32, $1\times384$ & ID và attention mask.\\
 VPCD decoder & Hai INT32, $1\times64$ & Tiền tố và mask của nó.\\}{Đọc tĩnh metadata ONNX sau biên dịch trên máy hiện tại.}
 
-Hai file ONNX sau compile đều có một node \texttt{com.microsoft::EPContext}. Node này đại diện cho phần đã biên dịch. Muốn kiểm kê MatMul phải quay về đồ thị trước compile hoặc hồ sơ tương ứng, thay vì đếm node trong file bao ngoài.
+Hai file ONNX sau biên dịch đều có một node \texttt{com.microsoft::EPContext}. Node này đại diện cho phần đã biên dịch. Muốn kiểm kê MatMul phải quay về đồ thị trước biên dịch hoặc hồ sơ tương ứng, thay vì đếm node trong file bao ngoài.
 \newpage
 \section{Lượng tử hóa sau huấn luyện}
 \subsection*{Chọn phạm vi trước khi hiệu chuẩn}
-W8A16 dành nhiều mức biểu diễn cho activation hơn cấu hình 8 bit ở cả hai phía. Nhóm giới hạn thay đổi trong encoder để giữ nguyên các phần còn lại khi đánh giá. Cấu hình này đáp ứng điều kiện compile và các kiểm tra cục bộ được ghi nhận. Chưa có ma trận thí nghiệm đầy đủ so W8A8, W8A16 và các cách chia lớp khác trên cùng đích.
+W8A16 dành nhiều mức biểu diễn cho activation hơn cấu hình 8 bit ở cả hai phía. Nhóm giới hạn thay đổi trong encoder để giữ nguyên các phần còn lại khi đánh giá. Cấu hình này đáp ứng điều kiện biên dịch và các kiểm tra cục bộ được ghi nhận. Chưa có ma trận thí nghiệm đầy đủ so W8A8, W8A16 và các cách chia lớp khác trên cùng đích.
 
 \subsection*{Dữ liệu đi qua khâu calibration}
-Với Zipformer, adapter đọc audio calibration và tạo đặc trưng cho encoder. Với VPCD, nhóm dùng văn bản tương ứng, chạy giải mã tham chiếu FP32 trong đợt thử nghiệm gốc để tạo tiền tố decoder. Tiền tố và mask được đệm đến shape cố định. Chỉ đưa câu nguồn mà bỏ tiền tố sẽ không mô tả đủ bốn đầu vào của đồ thị VPCD.
+Với Zipformer, adapter đọc âm thanh calibration và tạo đặc trưng cho encoder. Với VPCD, nhóm dùng văn bản tương ứng, chạy giải mã tham chiếu FP32 trong đợt thử nghiệm gốc để tạo tiền tố decoder. Tiền tố và mask được đệm đến shape cố định. Chỉ đưa câu nguồn mà bỏ tiền tố sẽ không mô tả đủ bốn đầu vào của đồ thị VPCD.
 
-Cấu hình MinMax quan sát các cực trị để thiết lập dải giá trị. Recipe dùng trọng số INT8 có dấu và activation INT16 có dấu, tắt chế độ per-channel. Tệp encoding lưu tham số lượng tử hóa. Nhóm xuất mô hình và encoding cho bước compile. Kiểm tra chất lượng local dùng mô phỏng trước khi đánh giá lại artifact đã biên dịch \cite{bk0}.
+Cấu hình MinMax quan sát các cực trị để thiết lập dải giá trị. Recipe dùng trọng số INT8 có dấu và activation INT16 có dấu, tắt chế độ per-channel. Tệp encoding lưu tham số lượng tử hóa. Nhóm xuất mô hình và encoding cho bước biên dịch. Kiểm tra chất lượng local dùng mô phỏng trước khi đánh giá lại artifact đã biên dịch \cite{bk0}.
 
 \section{Zipformer và các phép biến đổi encoder}
 Trình tối ưu có thể gộp MatMul và phép cộng thành Gemm. Nếu đếm hoặc chọn theo loại operator sau khi gộp, danh sách đích sẽ thay đổi. Hàm \texttt{prepare\_encoder\_for\_aihub} dùng tối ưu ORT mức extended và vô hiệu hóa \texttt{MatMulAddFusion} để giữ tám MatMul có nguy cơ bị đổi. Tiếp theo, mã suy luận shape và xử lý các biên boolean của mask.
 
-\flow{Mask BOOL\\Cast UINT8}{3 nhánh Slice}{\ldots\\3 Unsqueeze}{Cast BOOL}{Các biên của mask. Dấu ba chấm chỉ các bước trung gian đã lược.}
+\diagram{mask}{Các biên của mask. Dấu ba chấm chỉ các bước trung gian đã lược.}
 
 Ba Slice đọc từ một Cast chung. Ba đầu ra Unsqueeze được chuyển về BOOL ở vị trí phù hợp. Những thay đổi kiểu dữ liệu này phục vụ tính tương thích. Chính sách W8A16 được áp dụng riêng ở bước tiếp theo. Decoder có đầu vào $1\times2$ và joiner nhận hai vector $1\times512$. Cả hai vẫn dùng FP32 trên CPU.
 \newpage
@@ -82,15 +82,15 @@ Trong hàm \path{rewrite_encoder_attention_mask_boolean_casts_for_qnn}, \texttt{
 \section{Biên dịch và bàn giao cho Android}
 AI Hub nhận gói đầu vào đã định danh. Đợt biên dịch dùng Samsung Galaxy S23 Family làm đích và Qualcomm AI Runtime (QAIRT) 2.45. Tùy chọn \texttt{truncate\_64bit\_io} đưa đầu vào số nguyên 64 bit về 32 bit. Ở phía Java, việc chỉ kiểm tra số chiều sẽ bỏ sót trường hợp tensor đúng shape nhưng sai kiểu.
 
-\flow{ONNX và\\encoding}{Compile\\AI Hub}{EPContext\\và model.bin}{Hosted test\\và manifest}{Chuỗi bàn giao. Kiểm tra ID và checksum tại mỗi lần thay đổi biểu diễn.}
+\diagram{handoff}{Chuỗi bàn giao. Kiểm tra ID và checksum tại mỗi lần thay đổi biểu diễn.}
 
 Đọc metadata tại máy báo cáo cho thấy đầu ra encoder Zipformer là FP32 $1\times501\times512$ cùng độ dài INT32. VPCD có hai đầu ra FP32, $1\times64\times40030$ và $1\times384\times1024$. Vòng giải mã chọn vị trí còn hiệu lực của logits. Kích thước lớn của tensor không cho biết thời gian thực thi.
 
 \tb{lrrr}{Thành phần & ONNX FP32 & ONNX HTP & Binary HTP\\\midrule
 Zipformer encoder & 92\,031\,058 & 429 & 80\,879\,616\\
-VPCD model & 1\,747\,976\,415 & 700 & 749\,129\,728\\}{Số byte của file chính trong kho hiện có, chưa cộng các file CPU hỗ trợ.}
+Mô hình VPCD & 1\,747\,976\,415 & 700 & 749\,129\,728\\}{Số byte của file chính trong kho hiện có, chưa cộng các file CPU hỗ trợ.}
 
-File ONNX vài trăm byte chủ yếu mô tả giao diện với context ngoài. So riêng 700 byte với bản FP32 của VPCD sẽ bỏ qua gần 750 MB. Để đóng gói, phải lấy ONNX và binary từ cùng một kết quả compile. Dung lượng file khác với bộ nhớ tiến trình đo ở chương 7.
+File ONNX vài trăm byte chủ yếu mô tả giao diện với context ngoài. So riêng 700 byte với bản FP32 của VPCD sẽ bỏ qua gần 750 MB. Để đóng gói, phải lấy ONNX và binary từ cùng một kết quả biên dịch. Dung lượng file khác với bộ nhớ tiến trình đo ở chương 7.
 
 \section{Kết quả của giai đoạn tối ưu}
-Zipformer tách riêng encoder để biên dịch. VPCD chọn operator trong encoder nhưng biên dịch đồ thị mô hình. Khâu hosted validation kiểm tra năm đầu vào mỗi model. Sau đó mới ghép file CPU, fixture và metadata cho Android. Bằng chứng nhận diện ở phụ lục E cho phép phân biệt hai gói này với các thử nghiệm trước \cite{bk3}. Kiểm tra thiết bị Android dùng HDK8550, không gộp với đích AI Hub.
+Zipformer tách riêng encoder để biên dịch. VPCD chọn operator trong encoder nhưng biên dịch đồ thị mô hình. Khâu hosted validation kiểm tra năm đầu vào mỗi mô hình. Sau đó mới ghép file CPU, fixture và metadata cho Android. Bằng chứng nhận diện ở phụ lục E cho phép phân biệt hai gói này với các thử nghiệm trước \cite{bk3}. Kiểm tra thiết bị Android dùng HDK8550, không gộp với đích AI Hub.

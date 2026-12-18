@@ -20,8 +20,10 @@ Sau khi kiểm tra bản dựng trong `build/main.pdf`, dùng `Copy-Item -Litera
 
 ## Chỉnh sửa
 
+Đọc [quy tắc biên tập](AGENTS.md) và [từ điển](DICTIONARY.md) trước khi sửa nội dung.
+
 - [main.tex](main.tex) ghép bìa, phần đầu, tám chương, tài liệu tham khảo và năm phụ lục.
-- [style/base.tex](style/base.tex) quy định font, lề, màu, bảng và hình. Sơ đồ TikZ nằm ngay trong từng chương.
+- [style/base.tex](style/base.tex) quy định font, lề, màu, bảng và hình. Sơ đồ trong diagrams/ có nguồn draw.io và bản xuất PDF cùng tên. Khi sửa bằng draw.io, xuất PDF với Crop, giữ cùng tỷ lệ và kiểm tra bản ghép.
 - [figures/ecdf.tex](figures/ecdf.tex) dùng bốn file .dat có hai cột thời gian (ms) và tỷ lệ tích lũy (%).
 - snippets/ chứa trích đoạn Python và Java cùng liên kết về đúng dòng trong Git. Khi cập nhật phiên bản, đối chiếu lại cả nội dung và số dòng.
 - [references.bib](references.bib) lưu nguồn tham khảo. [Nhật ký review](reviews/README.md) ghi các điểm đã sửa theo chương.

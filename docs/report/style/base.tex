@@ -49,7 +49,7 @@
 \newcommand{\tb}[3]{\par\medskip\begin{minipage}{\linewidth}\small\renewcommand{\arraystretch}{1.22}\begin{tabularx}{\linewidth}{@{}#1@{}}\toprule #2\bottomrule\end{tabularx}\captionof{table}{#3}\end{minipage}\par\medskip}
 \tikzset{block/.style={draw=teal,fill=sea,rounded corners=2pt,inner sep=5pt,align=center,font=\small\sffamily,text=ink,minimum height=12mm},alt/.style={block,fill=mist,draw=ink},arr/.style={-{Stealth[length=2mm]},thick,ink},lab/.style={font=\small\sffamily,align=center,text=ink}}
 \newcommand{\pic}[2]{\par\medskip\begin{minipage}{\linewidth}\centering\begin{tikzpicture}#1\end{tikzpicture}\captionof{figure}{#2}\end{minipage}\par\medskip}
-\newcommand{\flow}[5]{\pic{\node[block,text width=29mm](a){#1};\node[alt,text width=29mm](b) at (4,0){#2};\node[block,text width=29mm](c) at (8,0){#3};\node[alt,text width=29mm](d) at (12,0){#4};\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);}{#5}}
+\newcommand{\diagram}[2]{\par\medskip\begin{minipage}{\linewidth}\centering\includegraphics[width=.98\linewidth]{diagrams/#1.pdf}\captionof{figure}{#2}\end{minipage}\par\medskip}
 \newcommand{\gitroot}{https://github.com/biabeogo147/BKMeeting/blob/98dfdbb53c7e3771b96f329345878efae915bdf6/}
 \lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{mist},frame=none,breaklines=true,breakatwhitespace=true,columns=fullflexible,keepspaces=true,showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt,aboveskip=5pt,belowskip=3pt}
 \newcommand{\src}[3]{\par\medskip\begin{minipage}{\linewidth}\raggedright\small\sffamily\href{\gitroot#1}{\textbf{#2}}\lstinputlisting{snippets/#3.txt}\end{minipage}\par}

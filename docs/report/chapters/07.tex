@@ -1,5 +1,5 @@
 \chapter{Kết quả và thảo luận}
-\lead{Hai phép đo cho hai góc nhìn. QNN HTP làm giảm thời gian gọi model trên HDK8550. Khi chuyển từ tensor sang audio, hai cấu hình vẫn cho văn bản khác nhau ở hai mẫu.}
+\lead{Hai phép đo cho hai góc nhìn. QNN HTP làm giảm thời gian gọi mô hình trên HDK8550. Khi chuyển từ tensor sang âm thanh, hai cấu hình vẫn cho văn bản khác nhau ở hai mẫu.}
 \section{Chất lượng trước khi biên dịch}
 \subsection{Zipformer}
 \tb{lrrY}{Cấu hình & CER & WER & Khớp FP32\\\midrule
@@ -19,13 +19,13 @@ Trên AI Hub, năm đầu ra encoder được giải mã bằng decoder và join
 
 \tb{lYY}{Tầng & Zipformer & VPCD\\\midrule
 AI Hub & 5/5 chuỗi sau giải mã & 5/5 tiền tố có cùng top-1\\
-Android model & 5/5 chuỗi token & 25/25 vị trí top-1 trên 5 fixture\\
+Mô hình trên Android & 5/5 chuỗi token & 25/25 vị trí top-1 trên 5 fixture\\
 Engine Android & 8/10 văn bản thô & 8/10 văn bản cuối của cả pipeline\\}{Đối tượng so sánh thay đổi theo từng hàng. Hàng cuối không phải điểm riêng của VPCD.}
 
-Sáu lượt NPU trong bộ benchmark đều có cờ strict, tắt CPU fallback và ghi nhận thực thi HTP. Các lần chạy của mỗi model dùng cùng fingerprint và checksum payload. Việc so sánh lại trên máy hiện tại sử dụng JSON đã lưu trong đợt đo \cite{bk1}.
+Sáu lượt NPU trong bộ benchmark đều có cờ strict, tắt CPU fallback và ghi nhận thực thi HTP. Các lần chạy của mỗi mô hình dùng cùng fingerprint và checksum payload. Việc so sánh lại trên máy hiện tại sử dụng JSON đã lưu trong đợt đo \cite{bk1}.
 
 \section{Thời gian gọi mô hình}
-\tb{Yrrr}{Model và backend & Median & p95 & Độ lệch chuẩn\\\midrule
+\tb{Yrrr}{Model và backend & Trung vị & p95 & Độ lệch chuẩn\\\midrule
 Zipformer CPU & 536,321 & 566,940 & 21,674\\
 Zipformer HTP & 427,413 & 437,070 & 4,391\\\midrule
 VPCD CPU & 2\,335,588 & 2\,502,086 & 134,864\\
@@ -38,31 +38,31 @@ Encoder Zipformer có tỷ số $536{,}321/427{,}413\approx1{,}255$ lần. Thờ
 
 Với một ngưỡng trên trục ngang, chiều cao của đường cho biết phần trăm lượt hoàn tất trong ngưỡng đó. Đường càng dốc thì các quan sát càng tập trung trong một dải hẹp. Với Zipformer, toàn bộ thời gian HTP quan sát được nhỏ hơn 440 ms, trong khi không có lượt CPU nào dưới 480 ms. Mốc này mô tả dữ liệu đã ghi, không phải giới hạn cam kết.
 
-Đường VPCD HTP gần như thẳng đứng trên thang đo chung. Có thể kiểm tra độ phân tán nhỏ này bằng p95 là 620,136 ms, chỉ cao hơn median khoảng 2,2 ms. Đường CPU có các vùng tăng rõ rệt. Bảng theo từng tiến trình ở phụ lục D cho thấy ba median CPU cách nhau đáng kể. Chưa có dữ liệu nhiệt và xung nhịp để quy hiện tượng này cho một nguyên nhân.
+Đường VPCD HTP gần như thẳng đứng trên thang đo chung. Có thể kiểm tra độ phân tán nhỏ này bằng p95 là 620,136 ms, chỉ cao hơn trung vị khoảng 2,2 ms. Đường CPU có các vùng tăng rõ rệt. Bảng theo từng tiến trình ở phụ lục D cho thấy ba trung vị CPU cách nhau đáng kể. Chưa có dữ liệu nhiệt và xung nhịp để quy hiện tượng này cho một nguyên nhân.
 \newpage
 \section{Bộ nhớ sau khi chạy}
 \tb{Yrrr}{Thành phần & CPU (KiB) & HTP (KiB) & Giảm\\\midrule
 Zipformer encoder & 235\,116 & 119\,446 & 49,20\%\\
-VPCD model & 1\,840\,516 & 116\,695 & 93,66\%\\}{Median PSS sau chạy. Mỗi ô CPU hoặc HTP lấy từ ba tiến trình.}
+Mô hình VPCD & 1\,840\,516 & 116\,695 & 93,66\%\\}{Trung vị PSS sau chạy. Mỗi ô CPU hoặc HTP lấy từ ba tiến trình.}
 
 \pic{\foreach \y/\a/\b/\label in {2.1/5.08/10/Zipformer,0/0.634/10/VPCD}{
 \node[lab,anchor=east] at(-.2,\y+.23){\label};
 \fill[ink](0,\y+.27)rectangle++(\b,.43);
 \fill[teal](0,\y-.33)rectangle++(\a,.43);
 \node[lab,anchor=west]at(10.1,\y+.49){CPU};
-\node[lab,anchor=west]at(\a+.1,\y-.11){HTP};}}{PSS tương đối so với CPU của chính model đó. Thanh CPU ở mỗi nhóm bằng 100\%.}
+\node[lab,anchor=west]at(\a+.1,\y-.11){HTP};}}{PSS tương đối so với CPU của chính mô hình đó. Thanh CPU ở mỗi nhóm bằng 100\%.}
 
 PSS của tiến trình đo VPCD giảm khoảng 1,72 triệu KiB. Khác biệt này đáng quan tâm khi ứng dụng phải chia sẻ RAM với các tiến trình khác. Tuy nhiên, không thể lấy chênh lệch PSS để suy ra số byte bộ nhớ vật lý mà HTP đã tiết kiệm. Cần phép đo riêng cho bộ nhớ thiết bị và giá trị đỉnh.
 
 \section{Chi phí tạo phiên}
 \tb{Yrr}{Model & CPU (ms) & HTP (ms)\\\midrule
 Zipformer encoder & 325,146 & 612,405\\
-VPCD model & 1\,994,540 & 954,723\\}{Thời gian tạo phiên trung vị, tách khỏi thời gian gọi model.}
+Mô hình VPCD & 1\,994,540 & 954,723\\}{Thời gian tạo phiên trung vị, tách khỏi thời gian gọi mô hình.}
 
 Hai mô hình có kết quả trái chiều. Tạo phiên Zipformer trên HTP tốn thêm 287,259 ms. Với VPCD, khởi tạo trên HTP giảm khoảng 1,04 giây. Một ứng dụng thường xuyên mở rồi đóng phiên có thể không tận dụng hết lợi ích thu được khi đo sau warm-up.
 \newpage
 \subsection*{Ước lượng khi tái sử dụng phiên Zipformer}
-Giả sử một phiên chỉ được tạo một lần và mỗi lần gọi tốn đúng median đã đo. Bỏ qua chi phí khác và gọi $n$ là số lần chạy encoder. Tổng chi phí tính theo ms:
+Giả sử một phiên chỉ được tạo một lần và mỗi lần gọi tốn đúng trung vị đã đo. Bỏ qua chi phí khác và gọi $n$ là số lần chạy encoder. Tổng chi phí tính theo ms:
 \[
  T_C(n)=325{,}146+536{,}321n,\qquad
  T_H(n)=612{,}405+427{,}413n.
@@ -74,11 +74,11 @@ Hai đường gặp nhau tại $n\approx2{,}64$. Theo mô hình đơn giản nà
 \addplot[teal,very thick,domain=0:6]{612.405+427.413*x};
 \legend{CPU,HTP}
 \draw[densely dotted,thick](axis cs:2.638,0)--(axis cs:2.638,1740);
-\end{axis}}{Ước lượng từ các median, không phải chuỗi thời gian đã đo khi mở ứng dụng.}
+\end{axis}}{Ước lượng từ các trung vị, không phải chuỗi thời gian đã đo khi mở ứng dụng.}
 
-Cộng median của hai phân phối không cho ta median thực của tổng trong trường hợp chung. Chi phí gọi lần đầu cũng có thể khác các lần sau. Vì vậy nên dùng phép tính để hình thành giả thuyết về tái sử dụng session, sau đó kiểm tra bằng một phép đo bao gồm cả khởi tạo.
+Cộng trung vị của hai phân phối không cho ta trung vị thực của tổng trong trường hợp chung. Chi phí gọi lần đầu cũng có thể khác các lần sau. Vì vậy nên dùng phép tính để hình thành giả thuyết về tái sử dụng phiên, sau đó kiểm tra bằng một phép đo bao gồm cả khởi tạo.
 
-\note{Trả lời RQ2}{Trên HDK8550, QNN HTP giảm median, p95 và PSS sau chạy ở cả hai phép đo. Riêng khởi tạo Zipformer chậm hơn. Mức 3,780 lần chỉ áp dụng cho một lần gọi VPCD. Chưa có số đo riêng cho toàn bộ quá trình sinh một câu trên Android.}
+\note{Trả lời RQ2}{Trên HDK8550, QNN HTP giảm trung vị, p95 và PSS sau chạy ở cả hai phép đo. Riêng khởi tạo Zipformer chậm hơn. Mức 3,780 lần chỉ áp dụng cho một lần gọi VPCD. Chưa có số đo riêng cho toàn bộ quá trình sinh một câu trên Android.}
 \newpage
 \section{Khi engine nhận file âm thanh}
 Trong phiên QDC 704755, bài kiểm thử tạo engine của ứng dụng, nạp cấu hình và lần lượt đưa vào mười mẫu. Bảng dưới lấy tổng thời gian từ báo cáo instrumentation \cite{bk2}. Hai cột bên phải được kiểm tra lại bằng so sánh các trường văn bản trong JSON theo ID.
@@ -88,21 +88,21 @@ FP32 CPU & 1\,126,091 & Đối chứng & Đối chứng\\
 QNN lần 1 & 385,502 & 8/10 & 8/10\\
 QNN lần 2 & 393,335 & 8/10 & 8/10\\}{Hai lượt QNN cho cùng văn bản ở cả 10 mẫu. Thời gian giữa hai lượt khác nhau.}
 
-Tỷ số giữa thời gian CPU và lượt QNN đầu là 2,921 lần. Tỷ số với lượt QNN thứ hai xấp xỉ 2,863 lần. Chỉ có một lượt CPU nên chưa đủ thông tin để mô tả phân phối tổng thời gian của bài kiểm thử instrumentation. Không chia tổng này cho thời lượng audio để tuyên bố Real-Time Factor (RTF) khi còn thời gian chờ phát mẫu.
+Tỷ số giữa thời gian CPU và lượt QNN đầu là 2,921 lần. Tỷ số với lượt QNN thứ hai xấp xỉ 2,863 lần. Chỉ có một lượt CPU nên chưa đủ thông tin để mô tả phân phối tổng thời gian của bài kiểm thử instrumentation. Không chia tổng này cho thời lượng âm thanh để tuyên bố Real-Time Factor (RTF) khi còn thời gian chờ phát mẫu.
 
 \section{Vì sao kết quả kiểm tra khác nhau?}
 \subsection{Điều kiện giải mã}
-Benchmark dùng tensor dựng trước. Ứng dụng tạo chúng từ audio qua tiền xử lý và VAD. Ngoài ra, hai bộ giải mã dùng hai chính sách tìm kiếm khác nhau.
+Benchmark dùng tensor dựng trước. Ứng dụng tạo chúng từ âm thanh qua tiền xử lý và VAD. Ngoài ra, hai bộ giải mã dùng hai chính sách tìm kiếm khác nhau.
 
 \input{snippets/greedy}
 Trong benchmark, \texttt{argmax} chọn một token. Token 0 là blank và kết thúc vòng phát nhãn của frame đó. Ứng dụng có thể giữ nhiều giả thuyết ở lần giải mã cuối. Với VPCD, năm vị trí có sẵn tiền tố và cả chuỗi tự sinh trả lời hai câu hỏi khác nhau. Những khác biệt này giải thích vì sao kết quả 5/5 không bảo đảm 10/10. Chúng chưa xác định nguyên nhân hai bản ứng dụng khác nhau.
 \newpage
 \subsection{Hai mẫu cần kiểm tra lại}
 \tb{lYY}{Mẫu và bước & CPU & HTP\\\midrule
-1 · raw & HAI MƯƠI \textbf{NĂM} & HAI MƯƠI \textbf{LĂM}\\
-1 · final & 21/12/\textbf{2020}, năm & 21/12/\textbf{2025}\\\midrule
-8 · raw & \textbf{MỘT} SỐ TIỀN & SỐ TIỀN\\
-8 · final & \textbf{Một} số tiền không được tiết lộ & Số tiền không được tiết lộ\\}{Trích các vùng khác nhau của sample-1 và sample-8. Phần đậm giúp định vị từ hoặc chữ số cần nghe lại.}
+1 · bản thô & HAI MƯƠI \textbf{NĂM} & HAI MƯƠI \textbf{LĂM}\\
+1 · sau VPCD & 21/12/\textbf{2020}, năm & 21/12/\textbf{2025}\\\midrule
+8 · bản thô & \textbf{MỘT} SỐ TIỀN & SỐ TIỀN\\
+8 · sau VPCD & \textbf{Một} số tiền không được tiết lộ & Số tiền không được tiết lộ\\}{Trích các vùng khác nhau của sample-1 và sample-8. Phần đậm giúp định vị từ hoặc chữ số cần nghe lại.}
 
 Ở mẫu 1, khác biệt một từ đi kèm hai cách diễn giải ngày tháng. Ở mẫu 8, chữ “MỘT” đã vắng trong chuỗi thô của QNN. Cả hai khác biệt đều xuất hiện trước khi VPCD xử lý. Không có bản chép lời độc lập ở đây để xác định cấu hình nào đúng.
 
@@ -110,15 +110,15 @@ Trong benchmark, \texttt{argmax} chọn một token. Token 0 là blank và kết
 Sai số số học ở encoder có thể đổi thứ tự điểm số của hai token gần nhau. Beam search có thể khuếch đại thay đổi đó. Nếu VAD xác định điểm bắt đầu hoặc kết thúc đoạn khác nhau, ngữ cảnh đầu câu cũng có thể thay đổi. Đây đều là giả thuyết. Việc NPU lặp lại kết quả hai lần làm hai mẫu phù hợp cho kiểm tra có kiểm soát, chưa chứng minh mọi lần chạy sẽ giống nhau.
 
 \subsection{Cách cô lập nguyên nhân}
-\flow{Cố định\\audio và VAD}{So tensor\\log-Mel}{So đầu ra\\encoder}{Tìm token đầu\\tiên khác nhau}{Thứ tự đề xuất để tìm nơi bắt đầu sai khác. Thí nghiệm này chưa thực hiện.}
+\diagram{trace}{Thứ tự đề xuất để tìm nơi bắt đầu sai khác. Thí nghiệm này chưa thực hiện.}
 
-Trước tiên, người nghe độc lập xác nhận từ và năm trong audio. Nếu hai bên có cùng tensor đầu vào, so vector encoder của FP32, AIMET trước compile và HTP bằng cùng quy tắc cắt theo độ dài. Dùng chung decoder và joiner rồi thay lần lượt greedy bằng beam 5. Lưu điểm số ở bước đầu tiên phát token khác. Cuối cùng, đưa cùng chuỗi thô vào hai bản VPCD để tách ảnh hưởng của hậu xử lý. Chỉ so văn bản cuối sẽ không đủ để xác định bước thời gian phân kỳ.
+Trước tiên, người nghe độc lập xác nhận từ và năm trong âm thanh. Nếu hai bên có cùng tensor đầu vào, so vector encoder của FP32, AIMET trước biên dịch và HTP bằng cùng quy tắc cắt theo độ dài. Dùng chung decoder và joiner rồi thay lần lượt greedy bằng beam 5. Lưu điểm số ở bước đầu tiên phát token khác. Cuối cùng, đưa cùng chuỗi thô vào hai bản VPCD để tách ảnh hưởng của hậu xử lý. Chỉ so văn bản cuối sẽ không đủ để xác định bước thời gian phân kỳ.
 \newpage
 \section{Tổng hợp theo câu hỏi nghiên cứu}
 \tb{lYY}{Câu hỏi & Điều có thể kết luận & Điều còn thiếu\\\midrule
-RQ1 & Trên 100 mẫu local, Zipformer giữ WER và CER. VPCD khớp đầu ra FP32. & Nhãn chuẩn dấu câu, viết hoa và đánh giá toàn tập sau compile.\\
-RQ2 & Hai phép đo HTP nhanh hơn sau warm-up và có PSS thấp hơn. & Đối chứng cô lập riêng backend, precision và thời gian từ audio đến UI.\\
-RQ3 & 8/10 raw và 8/10 final khớp CPU. Hai lượt QNN khớp nhau 10/10. & Nhãn thật của hai mẫu và phân tích từng bước giải mã.\\}{Phạm vi kết luận phụ thuộc vào dữ liệu và cách thiết kế phép thử.}
+RQ1 & Trên 100 mẫu local, Zipformer giữ WER và CER. VPCD khớp đầu ra FP32. & Nhãn chuẩn dấu câu, viết hoa và đánh giá toàn tập sau biên dịch.\\
+RQ2 & Hai phép đo HTP nhanh hơn sau warm-up và có PSS thấp hơn. & Đối chứng cô lập riêng backend, precision và thời gian từ âm thanh đến UI.\\
+RQ3 & 8/10 bản thô và 8/10 văn bản sau VPCD khớp CPU. Hai lượt QNN khớp nhau 10/10. & Nhãn thật của hai mẫu và phân tích từng bước giải mã.\\}{Phạm vi kết luận phụ thuộc vào dữ liệu và cách thiết kế phép thử.}
 
 \section{Hạn chế và tác động đến quyết định}
 \term{Tính đại diện.} File ngắn được lọc theo thời lượng và số từ. Một cuộc họp có thể có đoạn nói dài, giọng địa phương, nhiều người cùng nói và tiếng ồn. Cần kiểm thử trên dữ liệu phù hợp trước khi dự báo chất lượng cho bối cảnh này.

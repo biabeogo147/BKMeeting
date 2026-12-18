@@ -1,17 +1,17 @@
 \chapter{Phương pháp thực nghiệm}
 \lead{Một phép so sánh cần nêu rõ thứ được giữ cố định, thứ thay đổi và mẫu số. Một trăm lần đo thời gian trên cùng input không cung cấp một trăm bản chép lời độc lập.}
 \section{Mục tiêu và đối chứng}
-RQ1 kiểm tra thay đổi khi dùng mô hình đã lượng tử hóa trước compile. RQ2 kiểm tra hai phương án triển khai trên cùng thiết bị. RQ3 kiểm tra văn bản cuối từ cùng danh sách file âm thanh. Mỗi kết luận ở chương 7 chỉ áp dụng trong phạm vi của phép so sánh tương ứng.
+RQ1 kiểm tra thay đổi khi dùng mô hình đã lượng tử hóa trước biên dịch. RQ2 kiểm tra hai phương án triển khai trên cùng thiết bị. RQ3 kiểm tra văn bản cuối từ cùng danh sách file âm thanh. Mỗi kết luận ở chương 7 chỉ áp dụng trong phạm vi của phép so sánh tương ứng.
 
 \section{Dữ liệu và cách chọn mẫu}
 Theo báo cáo đợt 15–16/07/2026, nhóm lấy dữ liệu tiếng Việt từ VLSP. Hai phần đầu dưới đây đến từ hai shard, tức hai tệp thành phần khác nhau của tập train \cite{bk0}. Dữ liệu được dùng để kiểm tra nội bộ, chưa đại diện cho điểm trên tập test chính thức.
 
 \tb{p{32mm}rY}{Tập & Cỡ mẫu & Vai trò và giới hạn\\\midrule
-Calibration & 24 & Shard đầu. Dùng audio cho nhận dạng và văn bản tương ứng cho khôi phục.\\
+Calibration & 24 & Shard đầu. Dùng âm thanh cho nhận dạng và văn bản tương ứng cho khôi phục.\\
 Evaluation & 100 & Shard thứ hai. File dài 2–12 giây, bản chép lời có 4–40 đơn vị tách theo khoảng trắng.\\
-AI Hub Hosted & 5/model & Zipformer dùng năm input, VPCD dùng năm tiền tố cố định.\\
-Fixture Android & 5/model & Tensor đã chuẩn bị kèm đầu ra kỳ vọng. Giữ input ổn định để so hai cấu hình.\\
-Ứng dụng & 10 & File đóng gói sẵn, phải đi qua bước đọc và xử lý audio của engine.\\}{Cỡ mẫu tính theo vai trò. Không cộng các hàng thành số người nói.}
+AI Hub Hosted & 5/mô hình & Zipformer dùng năm đầu vào, VPCD dùng năm tiền tố cố định.\\
+Fixture Android & 5/mô hình & Tensor đã chuẩn bị kèm đầu ra kỳ vọng. Giữ đầu vào ổn định để so hai cấu hình.\\
+Ứng dụng & 10 & File đóng gói sẵn, phải đi qua bước đọc và xử lý âm thanh của engine.\\}{Cỡ mẫu tính theo vai trò. Không cộng các hàng thành số người nói.}
 
 Báo cáo nguồn ghi hai phần calibration và evaluation không trùng shard, hàng hay bản chép lời. Lần tổng hợp này không đọc lại toàn bộ parquet để kiểm định độc lập. Việc tách bản chép lời chưa chứng minh hai tập không trùng người nói. Cũng không giả định năm fixture hosted và năm fixture Android là cùng một bộ nếu chưa đối chiếu từng checksum.
 \newpage
@@ -19,7 +19,7 @@ Báo cáo nguồn ghi hai phần calibration và evaluation không trùng shard,
 \tb{lY}{Môi trường & Thông tin cần giữ cùng kết quả\\\midrule
 Máy phát triển & ONNX Runtime GPU 1.22.0 và GeForce RTX 4060 Ti theo hồ sơ local. Khi trộn CUDA với CPU, ghi rõ cả hai.\\
 AIMET & Dockerfile hiện tại cố định aimet-onnx 2.31.0 và ONNX 1.20.0. Đây là thông tin cấu hình mã nguồn.\\
-AI Hub & Samsung Galaxy S23 Family, QAIRT 2.45, kiểm tra sau compile.\\
+AI Hub & Samsung Galaxy S23 Family, QAIRT 2.45, kiểm tra sau biên dịch.\\
 QDC & Qualcomm Device Cloud, HDK8550 dùng Snapdragon 8 Gen 2, Android 14 API 34, ABI arm64-v8a.\\}{Môi trường của từng bước theo mã nguồn và báo cáo đã lưu \cite{bk0,bk1,bk2}.}
 
 Tài liệu QuantSim \cite{aimet} được dùng cho nguyên lý mô phỏng. Phiên bản tài liệu đó khác phiên bản cố định trong Dockerfile. Để tái lập phải ưu tiên phiên bản của môi trường chạy và manifest, không tự đồng nhất phiên bản mô tả trong tài liệu với phiên bản của job.
@@ -27,11 +27,11 @@ Tài liệu QuantSim \cite{aimet} được dùng cho nguyên lý mô phỏng. Ph
 \section{Biến thay đổi trong từng phép so sánh}
 \term{Trên host.} So FP32 CPU với AIMET CPU trên cùng tập đánh giá. Dùng tham chiếu VLSP cho ASR. Với VPCD, lấy kết quả FP32 làm chuẩn so sánh hành vi vì thiếu nhãn dấu câu và viết hoa đủ tin cậy.
 
-\term{Trên thiết bị.} Với từng model, benchmark dùng cùng thiết bị, cùng bộ input, cùng APK benchmark và hai cấu hình. Một phía dùng đồ thị FP32 với CPU provider. Phía kia dùng đồ thị đã qua AIMET và compile với QNN HTP. Hiệu số bao gồm thay đổi biểu diễn, tối ưu của compiler và backend.
+\term{Trên thiết bị.} Với từng mô hình, benchmark dùng cùng thiết bị, cùng bộ input, cùng APK benchmark và hai cấu hình. Một phía dùng đồ thị FP32 với CPU provider. Phía kia dùng đồ thị đã qua AIMET và biên dịch với QNN HTP. Hiệu số bao gồm thay đổi biểu diễn, tối ưu của compiler và backend.
 
 \term{Trong engine.} Mỗi bản ứng dụng nạp cấu hình thực thi riêng, chạy danh sách mẫu bằng cùng giao diện engine. So theo ID của mẫu thay vì vị trí dòng trong JSON. Trước khi so cần kiểm tra đủ ID và không trùng ID.
 
-\note{Tách hai loại thời gian}{Timer của benchmark bao quanh lời gọi model. Thời gian kiểm thử ứng dụng còn chứa khâu nạp và điều phối, kể cả chờ mốc thời gian audio. Không lấy hiệu hai giá trị để suy ra chi phí riêng của giao diện.}
+\note{Tách hai loại thời gian}{Timer của benchmark bao quanh lời gọi mô hình. Thời gian kiểm thử ứng dụng còn chứa khâu nạp và điều phối, kể cả chờ mốc thời lượng bản ghi. Không lấy hiệu hai giá trị để suy ra chi phí riêng của giao diện.}
 \newpage
 \section{Độ đo và cách tính}
 \subsection*{Sai số nhận dạng so với bản tham chiếu}
@@ -48,19 +48,18 @@ Mã chuẩn hóa Unicode NFC, dùng casefold để so sánh không phân biệt 
 Edit distance là số phép sửa tối thiểu. Exact parity là số trường hợp đầu ra bằng nhau theo quy tắc của phép thử chia cho số trường hợp đem so. Top-1 parity đếm vị trí có cùng token được chấm điểm cao nhất. Khi đối chiếu ứng dụng, so trực tiếp từng trường \texttt{raw\_text} và \texttt{final\_text}, không dùng hàm chuẩn hóa ASR để xóa khác biệt dấu câu.
 
 \subsection*{Chi phí vận hành}
-Với median CPU là $C$ và median HTP là $H$, speedup bằng $C/H$ và tỷ lệ giảm bằng $100(1-H/C)\%$. Thời gian tạo session và PSS sau chạy đều lấy median của ba giá trị, mỗi tiến trình góp một giá trị cho từng chỉ số. Proportional Set Size (PSS) phân bổ trang bộ nhớ dùng chung theo tỷ lệ giữa các tiến trình \cite{pss}. Đo sau khi chạy không phản ánh đỉnh bộ nhớ hoặc tổng bộ nhớ vật lý dành riêng cho NPU.
+Với trung vị CPU là $C$ và trung vị HTP là $H$, speedup bằng $C/H$ và tỷ lệ giảm bằng $100(1-H/C)\%$. Thời gian tạo phiên và PSS sau chạy đều lấy trung vị của ba giá trị, mỗi tiến trình góp một giá trị cho từng chỉ số. Proportional Set Size (PSS) phân bổ trang bộ nhớ dùng chung theo tỷ lệ giữa các tiến trình \cite{pss}. Đo sau khi chạy không phản ánh đỉnh bộ nhớ hoặc tổng bộ nhớ vật lý dành riêng cho NPU.
 \newpage
 \section{Bốn tầng đánh giá}
-\pic{\node[alt,text width=30mm](x)at(0,0){Câu hỏi\\cần trả lời};
-\foreach \y/\a/\b in {2.4/Local/So với FP32 và nhãn VLSP,0.8/Hosted/Đầu ra sau compile,-0.8/Benchmark/Chi phí gọi model,-2.4/Engine/Văn bản từ audio}{\node[block,text width=28mm](m)at(5,\y){\a};\node[alt,text width=51mm](n)at(10.6,\y){\b};\draw[arr](x.east)--++(.85,0)|-(m.west);\draw[arr](m)--(n);}}{Mỗi nhánh dùng một phép thử riêng. Không nối các tỷ lệ khớp thành đường accuracy.}
+\diagram{evaluation}{Mỗi nhánh dùng một phép thử riêng. Không nối các tỷ lệ khớp thành đường biểu diễn độ chính xác.}
 
 \section{Lịch chạy và phạm vi timer}
-Mỗi model có một job. Hai cấu hình chạy ba vòng, đổi thứ tự cấu hình bắt đầu giữa các vòng. Mỗi tiến trình mới có 10 lượt warm-up và 100 lượt đo. Tổng số lượt tính giờ là $2\times2\times3\times100=1\,200$. Mỗi nhóm model và cấu hình đóng góp 300 quan sát.
+Mỗi mô hình có một job. Hai cấu hình chạy ba vòng, đổi thứ tự cấu hình bắt đầu giữa các vòng. Mỗi tiến trình mới có 10 lượt warm-up và 100 lượt đo. Tổng số lượt tính giờ là $2\times2\times3\times100=1\,200$. Mỗi nhóm mô hình và cấu hình đóng góp 300 quan sát.
 
 \input{snippets/timer}
 Trong \texttt{OrtModelBenchmarkSession.run}, lời gọi là \texttt{session.run(preparedInputs)}. Việc chuẩn bị input và xử lý kết quả diễn ra ngoài hai lần đọc đồng hồ. Hiệu thời gian được chia cho một triệu để đổi từ ns sang ms. Đối với Zipformer, decoder và joiner dùng cho kiểm tra đầu ra nằm ngoài timer. Đối với VPCD, timer không bao quanh toàn bộ vòng sinh.
 
-Sắp xếp 300 số tăng dần. Median là trung bình giá trị thứ 150 và 151. Theo nearest rank, p95 là giá trị thứ $\lceil0{,}95\times300\rceil=285$ khi đánh số từ 1. Độ lệch chuẩn mô tả toàn bộ 300 giá trị đã ghi, dùng mẫu số 300 theo mã tổng hợp.
+Sắp xếp 300 số tăng dần. Trung vị là trung bình giá trị thứ 150 và 151. Theo nearest rank, p95 là giá trị thứ $\lceil0{,}95\times300\rceil=285$ khi đánh số từ 1. Độ lệch chuẩn mô tả toàn bộ 300 giá trị đã ghi, dùng mẫu số 300 theo mã tổng hợp.
 \newpage
 \section{Điều kiện chấp nhận và khả năng tái lập}
 Bộ tổng hợp \path{benchmarks/report.py} kiểm tra số lượt, tính hữu hạn của thời gian, kết quả chất lượng và thông tin thực thi. Bảng sau chỉ ra các lỗi có thể dẫn đến so sánh sai nếu bỏ qua việc kiểm tra trước khi tính trung vị.
@@ -70,7 +69,7 @@ Thiết bị & Cùng fingerprint trong mỗi so sánh. & Có thể trộn thiế
 Artifact & ID ổn định qua ba lần của cùng cấu hình. & Đo các phiên bản khác nhau trong một nhóm.\\
 Payload & Cùng checksum manifest cho cặp so sánh. & Không bảo đảm dùng chung dữ liệu kiểm thử.\\
 HTP & Strict mode, tắt fallback, quan sát HTP và bằng chứng profile. & Có thể ghi nhận nhầm backend.\\
-Đầu ra & Đúng số fixture và đạt tiêu chí của model. & Một model nhanh nhưng trả kết quả lỗi vẫn lọt vào bảng.\\}{Kiểm soát trước khi so hiệu năng hai cấu hình.}
+Đầu ra & Đúng số fixture và đạt tiêu chí của mô hình. & Một mô hình nhanh nhưng trả kết quả lỗi vẫn lọt vào bảng.\\}{Kiểm soát trước khi so hiệu năng hai cấu hình.}
 
 Hai artifact ID giữa CPU và HTP khác nhau có chủ đích. Điều phải giống là bộ payload của cặp thử, cùng với tính ổn định của từng cấu hình. Quy định này cho phép đối chiếu đúng file khi chuyển từ ONNX FP32 sang EPContext.
 

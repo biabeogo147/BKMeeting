@@ -7,11 +7,13 @@
 
 \term{RQ3. Kết quả trong ứng dụng.} Ở cả hai lượt QNN, 8/10 mẫu khớp CPU trước VPCD và 8/10 khớp sau VPCD. Hai mẫu lệch đều đã khác từ bước nhận dạng. Cần tìm điểm đầu tiên tạo ra sai khác trước khi đánh giá ảnh hưởng riêng của VPCD.
 
+\diagram{decision}{Hai mẫu khác CPU từ bước nhận dạng. Cần kiểm tra bản ghi để biết cách chép nào đúng.}
+
 \section{Những gì nhóm có thể sử dụng lại}
 \tb{lYY}{Nhóm & Đầu ra & Cách đối chiếu\\\midrule
 Mô hình & Quy tắc chọn MatMul trong \texttt{graph.py} và hồ sơ biên dịch. & Đối chiếu danh sách phép toán ở chương 4 và SHA-256 ở Phụ lục E.\\
-Hệ thống & Kho model và mã nạp file theo checksum trong Android. & Kiểm tra file mà engine thực sự mở theo luồng ở chương 3 và 5.\\
-Đánh giá & JSON theo tiến trình và theo mẫu. & Tính lại median và so hai trường văn bản bằng \texttt{audit.py}.\\}{Các đầu ra phục vụ lần kiểm tra tiếp theo.}
+Hệ thống & Kho mô hình và mã nạp file theo checksum trong Android. & Kiểm tra file mà engine thực sự mở theo luồng ở chương 3 và 5.\\
+Đánh giá & JSON theo tiến trình và theo mẫu. & Tính lại trung vị và so hai trường văn bản bằng \texttt{audit.py}.\\}{Các đầu ra phục vụ lần kiểm tra tiếp theo.}
 
 Việc đưa \texttt{model-engineering} và Android vào cùng repository giúp đối chiếu hai phía tại một commit. Các số đo tháng 7 có trước lần hợp nhất nên không thể quy mức tăng tốc cho thay đổi cấu trúc repository.
 \newpage
@@ -20,14 +22,14 @@ Việc đưa \texttt{model-engineering} và Android vào cùng repository giúp 
 
 \term{Thiết bị.} Kết quả trên HDK8550 mô tả một môi trường cụ thể. Nhiệt độ, tải kéo dài và giới hạn bộ nhớ trên điện thoại thương mại có thể làm thay đổi thời gian phản hồi. Các lượt đo hiện có chưa mô tả được tác động của những yếu tố này.
 
-\term{Tái lập.} Có thể kiểm toán các bảng từ hồ sơ lưu trên máy. Để dựng lại cùng bộ model, cần bổ sung payload và manifest tương ứng, xác nhận phiên bản checkpoint rồi đối chiếu checksum trước khi so kết quả.
+\term{Tái lập.} Có thể kiểm toán các bảng từ hồ sơ lưu trên máy. Để dựng lại cùng bộ mô hình, cần bổ sung payload và manifest tương ứng, xác nhận phiên bản checkpoint rồi đối chiếu checksum trước khi so kết quả.
 
 \section{Thứ tự kiểm chứng đề xuất}
 \tb{lYY}{Ưu tiên & Dữ liệu cần thu & Điều kiện để kết luận\\\midrule
 1 & Nghe lại \texttt{sample-1} và \texttt{sample-8}, ghi nhãn trước và sau chuẩn hóa. & Hai người chấm thống nhất nội dung và ghi rõ cách xử lý biến thể hợp lệ.\\
-2 & Lưu mốc VAD, log-Mel, đầu ra encoder và token theo bước cho cùng audio. & Xác định được bước đầu tiên khác nhau và tái hiện khi cố định đầu vào bước đó.\\
+2 & Lưu mốc VAD, log-Mel, đầu ra encoder và token theo bước cho cùng âm thanh. & Xác định được bước đầu tiên khác nhau và tái hiện khi cố định đầu vào bước đó.\\
 3 & Bổ sung tập bản ghi cuộc họp có nhãn, phân nhóm theo giọng, tiếng ồn và độ dài. & Báo cáo số mẫu, WER, CER và chất lượng dấu câu theo nhóm trên tập tách khỏi calibration.\\
-4 & Ghi thời điểm nhận audio, hiện chữ tạm và chốt câu khi chạy streaming. & Tính được median và p95 từ mốc thực tế, tách thời gian phát audio khỏi thời gian chờ sau khi ngừng nói.\\
+4 & Ghi thời điểm nhận âm thanh, hiện chữ tạm và chốt câu khi chạy streaming. & Tính được trung vị và p95 từ mốc thực tế, tách thời gian phát âm thanh khỏi thời gian chờ sau khi ngừng nói.\\
 5 & Lặp lại cùng kịch bản trên nhiều điện thoại, ghi nhiệt độ, năng lượng và PSS. & So được từng thiết bị ở đầu và cuối phiên, kèm cấu hình và số lần lặp.\\}{Đề xuất cho đợt đánh giá tiếp theo.}
 
 \note{Quyết định đề xuất}{Giữ CPU làm đối chứng. Nếu vẫn yêu cầu khớp 10/10, chỉ xem xét chuyển mặc định khi cả hai trường văn bản cùng đạt yêu cầu. Nếu chấp nhận cách viết tương đương, cần thống nhất quy tắc chấm trước khi đánh giá lại.}
