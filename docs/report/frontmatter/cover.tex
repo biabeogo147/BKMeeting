@@ -1,0 +1,21 @@
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+\fill[ink] (current page.north west) rectangle ([yshift=-109mm]current page.north east);
+\fill[teal]([yshift=-109mm]current page.north west)rectangle([yshift=-111mm]current page.north east);
+\foreach \x in {0,...,58}{
+\pgfmathsetmacro{\amp}{1.2+abs(sin(13*\x))*6+abs(sin(24*\x))*3}
+\draw[sea!65!teal,line width=1.5pt,line cap=round]([xshift={24mm+2.75mm*\x},yshift={-89mm-\amp*1mm}]current page.north west)--++(0,{\amp*2mm});}
+\end{tikzpicture}
+{\sffamily\color{white}\bfseries TECHNICAL REPORT \hfill ANDROID \quad / \quad EDGE AI\par}
+\vspace{8mm}
+{\sffamily\bfseries\color{white}\fontsize{43}{48}\selectfont BKMeeting\par}
+{\sffamily\color{sea}\Large Zipformer \enspace / \enspace VPCD \enspace / \enspace Qualcomm NPU\par}
+\vspace{63mm}
+{\sffamily\bfseries\fontsize{24}{31}\selectfont \raggedright Nhận dạng tiếng nói và khôi phục\\văn bản tiếng Việt trên Android\\[2mm]{\fontsize{17}{21}\selectfont Tối ưu mô hình và triển khai trên thiết bị}\par}
+\vspace{8mm}
+{\large\color{teal}\sffamily Từ đồ thị ONNX đến kết quả trên Snapdragon 8 Gen 2\par}
+\vfill
+{\color{teal}\rule{\linewidth}{1pt}}\par
+{\sffamily\small\textbf{Bản kỹ thuật 1.0}\hfill Mã nguồn \texttt{98dfdbb}\par
+Bằng chứng thực nghiệm tháng 7/2026 \hfill Tổng hợp tháng 12/2026\par}
+\end{titlepage}

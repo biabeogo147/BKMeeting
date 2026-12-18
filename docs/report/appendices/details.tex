@@ -1,0 +1,96 @@
+\chapter{Cấu hình đầu vào và giải mã}
+\lead{Khi đối chiếu một bản ghi với kết quả đã lưu, cần xác định cụ thể đâu là tín hiệu âm thanh, đâu là tensor đã thêm padding và đâu là tham số của thuật toán tìm kiếm.}
+
+\tb{lYY}{Thành phần & Giá trị tham chiếu & Cách kiểm tra\\\midrule
+Audio & Mono, 16 kHz & Một giây có 16.000 mẫu sau khi đưa về đúng tần số.\\
+Đặc trưng & 80 kênh log-Mel, bước 10 ms & So số frame hợp lệ trước khi thêm padding.\\
+Encoder & $1\times 2009\times 80$ & Kiểm tra chiều dài riêng và kiểu số nguyên mà session yêu cầu.\\
+Decoder & $1\times 2$ & Kiểm tra ngữ cảnh token.\\
+Joiner & Vector $1\times 512$ & So hai phía encoder và decoder trước khi ghép.\\
+VPCD & Nguồn $1\times384$, đích $1\times64$ & Kiểm tra mask, vị trí đọc logits và điều kiện dừng.\\}{Kích thước cố định theo hồ sơ biên dịch \cite{bk3}. Giá trị 2009 chỉ số frame trong tensor.}
+
+\tb{lYY}{Tham số & Giá trị & Ý nghĩa khi đọc kết quả\\\midrule
+VAD & 50 ms tiếng nói, 300 ms im lặng & Hai điều kiện dùng để xác định đoạn.\\
+Partial & Beam size 1, chu kỳ 200 ms & Văn bản tạm có thể được sửa khi chốt đoạn.\\
+Final & Beam size 5 & So kết quả sau tìm kiếm với trường văn bản trước VPCD.\\}{Các tham số ở phía ứng dụng trong chương 5.}
+
+\term{Ví dụ kiểm tra.} Nếu cùng một câu nhưng hai bản có số frame hợp lệ khác nhau, cần so điểm cắt audio trước. Khi kích thước tensor cố định, phần padding có thể che khuất khác biệt này nếu chỉ nhìn vào shape.
+
+\chapter{Môi trường và phiên bản}
+\lead{Ba nơi thực hiện ba phần công việc khác nhau. Cấu hình biên dịch trên dịch vụ, thiết bị dùng để đo và máy dựng tài liệu cần được ghi riêng.}
+
+\tb{lYY}{Giai đoạn & Môi trường & Giới hạn đối chiếu\\\midrule
+Lượng tử hóa & AIMET 2.31.0 trong Docker & Đối chiếu cấu hình trong \texttt{model-engineering} khi thay đổi image.\\
+Biên dịch & Qualcomm AI Hub, QAIRT 2.45, Samsung Galaxy S23 (Family) & Tên đích trong hồ sơ compile \cite{bk3}.\\
+Đo trên thiết bị & HDK8550, Snapdragon 8 Gen 2, QDC & Đối chiếu fingerprint trước khi gộp lượt đo \cite{bk1,bk2}.\\
+Android & minSdk 33, targetSdk 36 & Đây là cấu hình build của dự án.\\
+CPU & ONNX Runtime Android 1.19.2 & Dùng để nhận diện biến thể CPU tương thích.\\
+QNN & ORT Android QNN 1.24.3 và QNN Runtime 2.45.0 & Cần kiểm tra thêm thư viện thực tế trong APK khi so với một bản build khác.\\}{Môi trường được ghi trong mã nguồn và hồ sơ thử nghiệm.}
+
+\section*{Cách hiểu phiên bản}
+Target của job compile mô tả thiết bị mà trình biên dịch nhắm đến. Tên đó không đủ để xác nhận model đã chạy trên một điện thoại Galaxy S23 thương mại. Dùng ID của phiên QDC để tra nơi thu số liệu.
+
+\section*{Môi trường dựng báo cáo}
+Bản này dùng XeLaTeX của TeX Live 2025, Biber, TikZ và PGFPlots. Ba họ font là TeX Gyre Termes, Heros và Cursor. Dữ liệu dựng biểu đồ được lưu dưới dạng văn bản. Người đọc có thể sửa hình và dựng PDF mà không cần Android SDK hoặc model.
+
+\chapter{Phạm vi có thể tái lập}
+\section*{Dựng báo cáo từ gói nguồn}
+Trong thư mục chứa \texttt{main.tex}, tạo thư mục \texttt{build} nếu chưa có. Chạy lần lượt các lệnh sau. Biber đọc danh mục nguồn, hai lượt cuối cập nhật số trang và liên kết.
+\begin{lstlisting}
+xelatex -halt-on-error -output-directory=build main.tex
+biber --output-directory build build/main.bcf
+xelatex -halt-on-error -output-directory=build main.tex
+xelatex -halt-on-error -output-directory=build main.tex
+\end{lstlisting}
+Kết quả là \path{build/main.pdf}. Bốn file \texttt{.dat} trong \path{figures/} đã có sẵn. Mỗi dòng chứa thời gian tính bằng ms và phần trăm tích lũy.
+
+\section*{Đối chiếu dữ liệu gốc trên máy nghiên cứu}
+Chạy \texttt{python -B audit.py} tại \path{docs/report/} trong repository có các file ngoài Git bên dưới. Script kiểm tra checksum JSON có trong danh sách migration, tính lại số liệu và ghi lại bốn file dữ liệu biểu đồ.
+\begin{itemize}
+\item Trong \path{model-engineering/build/} cần \path{migration-sha256.json}, \path{qdc-benchmark/comparison/comparison.json} và sáu JSON trong mỗi thư mục \path{qdc-device-results/zipformer/raw/} và \path{qdc-device-results/vpcd/raw/}.
+\item Trong \path{build/qdc-device-results/main-app/} ở gốc repository cần \path{cpu.json}, \path{npu.json} và \path{npu-repeat.json}.
+\end{itemize}
+Kết quả mong đợi gồm bốn hàng thống kê như Phụ lục D và hai danh sách cùng chứa \texttt{sample-1}, \texttt{sample-8}. Nếu checksum khác, cần tra nguồn file trước khi thay số liệu.
+
+\section*{Dựng lại kho model}
+Đây là công việc riêng. Đường dẫn tương đối trong module là \path{build/qdc-benchmark/payload/<model>/benchmark-manifest.json}. Máy hiện tại thiếu bộ payload đầy đủ. Hai gói nguồn riêng lẻ chưa thay thế được manifest và các file mà manifest tham chiếu. Cần khôi phục đúng bộ, kiểm tra checksum và ghi lại phiên bản checkpoint trước khi thử tái tạo kết quả.
+
+\chapter{Thống kê theo tiến trình}
+\lead{Mỗi cột ở ba lượt đầu là median của 100 lần đo sau warm-up. Cột cuối tính trực tiếp trên 300 giá trị của cùng cấu hình.}
+\tb{llrrrr}{Khối & Thiết bị xử lý & Lượt 1 & Lượt 2 & Lượt 3 & Gộp\\\midrule
+Encoder & CPU & 519,271 & 536,219 & 561,033 & 536,321\\
+Encoder & HTP & 436,201 & 427,018 & 426,940 & 427,413\\
+VPCD & CPU & 2.171,625 & 2.335,588 & 2.491,966 & 2.335,588\\
+VPCD & HTP & 617,941 & 617,175 & 618,979 & 617,943\\}{Thời gian tính bằng ms, thứ tự theo \texttt{run\_index} trong từng cấu hình.}
+
+\tb{llrrrr}{Khối & Cấu hình & p95 (ms) & $\sigma$ (ms) & Tạo phiên (ms) & PSS (KiB)\\\midrule
+Encoder & CPU & 566,940 & 21,674 & 325,146 & 235.116\\
+Encoder & HTP & 437,070 & 4,391 & 612,405 & 119.446\\
+VPCD & CPU & 2.502,086 & 134,864 & 1.994,540 & 1.840.516\\
+VPCD & HTP & 620,136 & 1,127 & 954,723 & 116.695\\}{p95 và độ lệch chuẩn tổng thể lấy trên 300 giá trị. Thời gian tạo phiên và PSS sau chạy lấy trung vị của ba tiến trình.}
+
+\section*{Ví dụ đối chiếu}
+Với encoder CPU, trung vị của ba median riêng là 536,219 ms. Nếu gộp đủ 300 lượt rồi lấy trung bình hai giá trị đứng thứ 150 và 151, kết quả là 536,321 ms. Báo cáo dùng cách thứ hai để mỗi lần gọi có một quan sát.
+
+Ở VPCD CPU, median tăng qua ba lượt. Muốn xác định nguyên nhân cần thêm dữ liệu về tải và nhiệt độ theo thời gian. Ba giá trị này tự chúng chưa chứng minh thiết bị đã giảm xung.
+
+\note{Độ chính xác hiển thị}{Các bảng làm tròn đến ba chữ số thập phân với thời gian. Khi tính tỷ số hoặc mức giảm, dùng số gốc trước khi làm tròn.}
+
+\chapter{Định danh và SHA-256}
+Mốc mã nguồn dùng để trích đoạn là \href{https://github.com/biabeogo147/BKMeeting/tree/98dfdbb53c7e3771b96f329345878efae915bdf6}{\texttt{98dfdbb53c7e3771b96f329345878efae915bdf6}}. Bấm vào tên phía trên mỗi đoạn mã để xem đúng dòng. Việc mở repository cần quyền truy cập tương ứng.
+
+\tb{llll}{Khối & AI Hub compile & Target model & QDC\\\midrule
+Zipformer & \texttt{jp1vnn07p} & \texttt{mqep43d7m} & 704740\\
+VPCD & \texttt{jgn71e3rp} & \texttt{mqpyjggoq} & 704742\\
+Ứng dụng & — & — & 704755\\}{Tra hồ sơ biên dịch và phiên đo theo từng nền tảng \cite{bk1,bk2,bk3}.}
+
+\section*{Các file dùng để đối chiếu}
+Mỗi dòng dưới đây là SHA-256 của một đối tượng riêng. Khi đổi cách đóng gói, checksum của payload có thể thay đổi dù ONNX giữ nguyên.
+\par\term{Zipformer · ONNX đã biên dịch}\par\nopagebreak{\small\texttt{8568fdc6902679c5eda866c7ea5ce82a203a2d79a628c8d89d838e353539415d}}
+\par\term{VPCD · ONNX đã biên dịch}\par\nopagebreak{\small\texttt{c2886b67e06461ddb9d8ee311afa7ef7bf4c48dc17fc9b27b5f26102a2384cb4}}
+\par\term{Zipformer · payload benchmark}\par\nopagebreak{\small\texttt{1d92ca2cf2db32b8a0c45598155177e1b6c5b5dda46cd23d7117145e1ddad0ee}}
+\par\term{VPCD · payload benchmark}\par\nopagebreak{\small\texttt{ea66d997b41f1a3ea83e7d20e08dbef40de8c378004922213fe27c7f5ea80026}}
+\par\term{APK benchmark không kèm model}\par\nopagebreak{\small\texttt{0bd419a17a8f7162d06e8e131879de9fc9a538a0de58b60b52f10abf359db4e7}}
+\par\term{Ứng dụng · cpu.json}\par\nopagebreak{\small\texttt{ac28e9788b6b92e8587ed6ad56f44171967c3608d68c1428818c4397e12c0d68}}
+\par\term{Ứng dụng · npu.json và npu-repeat.json}\par\nopagebreak{\small\texttt{4b2ee7f7fe3524e106a90cdf552dca2edd9f889899977a7c3e660f08e015fe94}}
+\par\term{Ứng dụng · comparison.json}\par\nopagebreak{\small\texttt{b16dc7896df297c5be1860dfa8c1f3267ece557ee429d7176748306b9223a265}}

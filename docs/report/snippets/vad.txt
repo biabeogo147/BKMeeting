@@ -1,0 +1,10 @@
+VadDecision decision = vad.process(processed);
+if (decision == VadDecision.SPEECH) {
+    segmentAssembler.append(processed);
+    inference.acceptAudioChunk(processed);
+    if (partialEmissionMode != PartialEmissionMode.FINAL_ONLY) {
+        maybeEmitPartial(processed.captureTimeMs, partialEmissionMode);
+    }
+} else if (decision == VadDecision.END_OF_SEGMENT) {
+    flushFinalSegment(false);
+}

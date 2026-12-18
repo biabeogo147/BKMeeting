@@ -1,0 +1,16 @@
+# Nhật ký review BKMeeting
+
+Mỗi chương được một reviewer riêng đọc từ bản render. Số trang dưới đây tính riêng trong chương. Sau khi sửa, cùng reviewer kiểm tra lại phần thay đổi.
+
+| Chương | Phát hiện và cách xử lý | Kiểm tra lại |
+| --- | --- | --- |
+| 1 | Chưa có nhãn để kết luận năm nào đúng. Đổi ví dụ sang hai cách ghi năm khác nhau, giới thiệu FP32, QNN và làm rõ ba câu hỏi. | Đọc lại hai trang, làm rõ RQ3 ở cả hai bước. |
+| 2 | Nhãn bước 10 ms gần đường lưới. Thêm nền trắng, làm rõ điều kiện EOS, ký hiệu t, u, k, FFT, AIMET, WER và bổ sung StableQuant. | Đọc lại năm trang, nhãn và công thức rõ. |
+| 3 | Nhánh Gradle và Appium đi qua nhãn. Dời đường nối ở Hình 3.1, phân biệt các sự kiện văn bản và chỉnh trích dẫn dòng 114–116. | Trang 2–3 không còn giao cắt nhãn. |
+| 4 | Thứ tự xử lý mask dễ gây hiểu nhầm. Sửa Hình 4.2, cách diễn đạt lỗi job, tên hàm và zero_name. | Đối chiếu hồ sơ compile và đọc lại trang 1, 3, 5. |
+| 5 | Chiều gọi finalizeSegment() trong Hình 5.1 chưa đúng. Sửa chiều gọi, thêm token trả về, mở rộng trích đoạn 51–61 để thấy nhánh INT32 và sửa ngắt dòng. | Kiểm tra lại trang 2–4, sơ đồ và code rõ. |
+| 6 | Thiếu số mẫu hosted và cách tổng hợp bộ nhớ. Thêm năm mẫu mỗi model, giải thích chỉ số j trong WER và median của ba tiến trình. | Kiểm tra lại trang 1–3 và mẫu số. |
+| 7 | Tổng thời gian instrumentation bao gồm chờ phát audio. Sửa phạm vi tính giờ và đổi nhãn Hình 7.4 thành tìm token đầu tiên khác nhau. | Đối chiếu 12 JSON và ba file ứng dụng, đọc lại trang 6–8. |
+| 8 | Cần nêu rõ thời gian sau warm-up và loại dữ liệu cần bổ sung. Sửa mục 8.1 và Bảng 8.2. | So với chương 1 và 7, kiểm tra lại hai trang. |
+
+Bước cuối kiểm tra trang ghép, mục lục, danh mục hình và bảng, font, liên kết mã nguồn và khả năng dựng PDF từ gói nguồn. Review tập trung vào tài liệu và bằng chứng lưu sẵn. Không chạy lại mô hình.

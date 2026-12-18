@@ -1,0 +1,13 @@
+\newcommand{\distplot}[4]{\begin{tikzpicture}
+\begin{axis}[width=14.6cm,height=6.15cm,xmin=#2,xmax=#3,ymin=0,ymax=100,ytick={0,25,50,75,100},xtick={#4},xlabel={Thời gian (ms)},ylabel={Tỷ lệ tích lũy (\%)},grid=major,grid style={gray!20},tick label style={font=\small\sffamily},label style={font=\small\sffamily},legend style={at={(0.44,0.24)},anchor=center,draw=none,font=\small\sffamily},scaled ticks=false,/pgf/number format/1000 sep={\,}]
+\addplot[teal,very thick,const plot]table{figures/#1-htp.dat};
+\addplot[amber,thick,dashed,const plot]table{figures/#1-cpu.dat};
+\legend{HTP,CPU}
+\end{axis}\end{tikzpicture}}
+\begin{minipage}{\linewidth}\centering
+\textsf{\textbf{Zipformer · encoder}}\par
+\distplot{zipformer}{400}{600}{400,440,480,520,560,600}\par\medskip
+\textsf{\textbf{VPCD · một lần gọi}}\par
+\distplot{vpcd}{400}{2700}{500,1000,1500,2000,2500}
+\captionof{figure}{Phân phối tích lũy thực nghiệm của 300 lượt mỗi đường. Trục thời gian khác nhau giữa hai hình. Dữ liệu QDC tháng 7/2026.}
+\end{minipage}

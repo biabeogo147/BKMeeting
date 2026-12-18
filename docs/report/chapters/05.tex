@@ -1,0 +1,79 @@
+\chapter{Triển khai trên Android}
+\lead{Người dùng chỉ chọn file và bấm chạy. Phía sau thao tác đó, ứng dụng phải chọn đúng bộ file, tạo phiên, phát văn bản tạm thời và tránh ghi đè kết quả mới bằng một tác vụ cũ.}
+\section{Môi trường và các bản build}
+Module ứng dụng dùng Java, min SDK 33 và target SDK 36. Cấu hình phát hành quyết định thư viện native và tập model được cấp. Người dùng không phải chọn file ONNX từ giao diện.
+
+\tb{p{36mm}YY}{Bản build & Runtime & Cách nhận mô hình\\\midrule
+CPU tương thích & ONNX Runtime Android 1.19.2 & Gradle lọc hai bộ FP32.\\
+QNN arm64 & ORT Android QNN 1.24.3, QNN Runtime 2.45.0 & App Bundle dùng install-time asset pack chứa bộ QNN và file hỗ trợ.\\
+Benchmark QNN & Cùng APK benchmark cho các lượt CPU và HTP & Appium đưa file của một họ model vào thiết bị theo từng job.\\}{Ba cách cấp dữ liệu theo cấu hình tại mốc mã nguồn báo cáo.}
+
+\section{Từ màn hình đến engine}
+MainActivity gắn sự kiện chọn mẫu và nút chạy với AsrViewModel. ViewModel quản lý mẫu được chọn, trạng thái khởi tạo và khả năng tương tác. AsrEngineFactory tạo StreamingAsrOrchestrator. Engine phát sự kiện cho lớp giao diện thay vì sửa trực tiếp các ô văn bản.
+
+Khi đang khởi tạo hoặc chạy mẫu, các điều khiển liên quan bị khóa. Điều này giúp tránh thay đổi input giữa hai sự kiện của cùng lần chạy. Tách engine khỏi màn hình còn cho phép bài kiểm thử Android đăng ký một bộ thu sự kiện và so văn bản theo mẫu mà không phụ thuộc tọa độ của nút.
+
+\note{Phạm vi của bài kiểm thử}{Một lượt engine hoàn tất chứng minh luồng code đã tạo được văn bản. Muốn đo thời gian đến khi người dùng thấy chữ trên màn hình phải quan sát thêm thời điểm vẽ giao diện.}
+\newpage
+\section{Chọn model và khởi tạo phiên}
+\term{Chọn đích.} RuntimeEnvironmentDetector nhận diện môi trường. DefaultLaneSelector chọn chế độ strict QNN cho arm64 có gói QNN phù hợp. Với bản CPU tương thích và emulator dùng lớp dịch arm64, chính sách chọn CPU. Không dùng kết quả emulator làm bằng chứng HTP.
+
+\term{Phân giải file.} ModelArtifactRepository đọc index và manifest. ModelPathResolver và PunctuationModelPathResolver chuyển các vai trò thành đường dẫn cần thiết. Bản sao trong bộ nhớ ứng dụng được kiểm tra trước khi nạp. Đối với EPContext, file binary phải nằm đúng vị trí mà ONNX tham chiếu.
+
+\term{Khởi tạo.} OnnxSessionManager giữ các phiên encoder, decoder và joiner. PunctuationOnnxSessionManager và OrtTokenizerSessionManager tách model VPCD khỏi tokenizer. Tạo session có chi phí, do đó vòng đời của nó cần dài hơn một lần gọi suy luận. Khi giải phóng engine phải đóng các tài nguyên gắn với phiên.
+
+\pic{\foreach \x/\n in {0/UI,4/Engine,8/Zipformer,12/VPCD}{\node[lab]at(\x,.35){\textbf{\n}};\draw[dashed,gray](\x,0)--(\x,-7.1);}
+\foreach \xa/\xb/\y/\n in {0/4/0.5/Chạy mẫu,4/8/1.25/Khối tiếng nói,8/4/2/Giả thuyết,4/0/2.75/Partial,4/8/3.5/Chốt đoạn,8/4/4.2/Token cuối,4/0/4.9/Raw final,4/12/5.6/Khôi phục văn bản,12/4/6.35/Chuỗi đã xử lý,4/0/7.1/Final nếu thay đổi}{\draw[arr](\xa,-\y)--node[midway,above,lab,fill=white,inner sep=1pt]{\n}(\xb,-\y);}}{Một đoạn có partial và có thay đổi sau VPCD. Thời gian đi từ trên xuống. Các lời gọi lặp đã được rút gọn.}
+
+\term{Trường hợp lỗi.} Xóa bản sao encoder có thể chỉ làm ứng dụng lấy lại file từ asset. Khi đó phép thử xác nhận khả năng phục hồi. Để chứng minh engine dừng đúng lúc khi thiếu model, cần tạo điều kiện không còn nguồn hợp lệ và kiểm tra thông báo chỉ ra component, artifact và provider. Điều kiện này vẫn còn mở trong hồ sơ thiết bị \cite{bk2}.
+\newpage
+\section{Streaming ASR trong thực tế}
+\subsection*{Hai nguồn audio, cùng một đường xử lý}
+Khi chạy file, \texttt{runPacedSample} chờ mốc thời gian của từng khối. Khi thu microphone, worker lấy khối từ hàng đợi. Cấu hình mặc định cho phép tối đa 80 khối. Ở 20 ms mỗi khối, lượng audio danh nghĩa là 1,6 giây. Khi đầy, chính sách DROP\_OLDEST loại khối cũ nhất. Mất khối là một rủi ro khi xử lý chậm, chưa có cơ sở gán lỗi của hai file mẫu cho cơ chế này.
+
+\input{snippets/vad}
+Khi VAD bật, chỉ nhánh SPEECH chuyển khối đã tiền xử lý vào cả bộ gom đoạn và engine. Nhánh kết thúc đoạn gọi hàm chốt. Ngưỡng cấu hình là 50 ms tiếng nói và 300 ms im lặng. Kết quả VAD chịu ảnh hưởng của thuật toán và cách chia frame, nên các ngưỡng không phải độ trễ quan sát được.
+
+\subsection*{Đưa một đoạn ngắn vào tensor dài cố định}
+\input{snippets/pad}
+Mảng mới trong Java có giá trị 0 ở những hàng chưa ghi. Nếu có 400 hàng đặc trưng và đích là 2009, code sao chép 400 hàng và ghi độ dài 400. Giá trị 2009 mô tả sức chứa. Mã giữ độ dài dưới dạng long nhưng tạo mảng int cho tensor khi giao diện AI Hub yêu cầu INT32. Bộ chuẩn bị từ chối đầu vào vượt shape thay vì âm thầm bỏ phần cuối.
+
+\subsection*{Giải mã tạm và chốt câu}
+Beam size là số giả thuyết được giữ trong bước tìm kiếm. App đặt 1 cho partial và 5 cho final. Nếu có checkpoint phù hợp, decoder phục hồi trạng thái đã lưu và xử lý lại phần cần thiết. Nếu thiếu checkpoint, có thể phải giải mã lại. Việc dùng lại trạng thái decoder không đồng nghĩa encoder chỉ tính cho frame mới. Khoảng phát partial 200 ms là điều kiện lập lịch, không phải cam kết độ trễ.
+\newpage
+\section{VPCD và kết quả bất đồng bộ}
+Tokenizer trên CPU tạo ID và mask, sau đó bộ chuẩn bị tensor đặt chúng vào đúng shape. Vị trí cần đọc dựa trên độ dài tiền tố hữu ích. Nếu luôn lấy vị trí cuối của tensor đã đệm, hệ thống có thể đọc điểm số ở một vị trí trống.
+
+\input{snippets/next}
+Đoạn trích thuộc vòng sinh trong PunctuationInferenceEngine. Mỗi vòng tìm token có điểm lớn nhất ở vị trí đang xét, thêm token vào chuỗi rồi kiểm tra EOS. Nếu chưa dừng, tiền tố mới là đầu vào cho bước kế tiếp. Cần tính đến cả giới hạn vòng lặp và sức chứa của decoder khi phân tích chuỗi dài.
+
+Chiến lược mặc định FULL\_TRANSCRIPT xử lý văn bản của đoạn đã chốt. Orchestrator gửi RawFinalResult trước khi hoàn tất tác vụ dấu câu. Mã so sánh văn bản và kiểm tra cả ID lần chạy lẫn ID chốt đoạn. Chỉ khi văn bản thay đổi và tác vụ còn hợp lệ thì nhánh này mới gửi FinalResult. Vì thế không nên đếm số sự kiện FinalResult để suy ra số đoạn đã nhận dạng.
+
+\section{Phân bổ công việc}
+\tb{Yll}{Công việc & Bản CPU & Bản QNN\\\midrule
+Đọc audio, VAD, log-Mel & CPU & CPU\\
+Zipformer encoder & CPU & HTP\\
+Decoder, joiner và beam search & CPU & CPU\\
+Ghép BPE, tokenizer VPCD & CPU & CPU\\
+Mỗi lần gọi model VPCD & CPU & HTP\\
+Điều khiển sinh token và hiển thị & CPU & CPU\\}{Nơi thực thi theo thiết kế của phiên ứng dụng.}
+
+Hai lớp AsrProviderAssignment và PunctuationProviderAssignment mô tả đích của từng thành phần. Một vòng xử lý có thể gọi HTP nhiều lần xen kẽ tính toán trên CPU. Tăng tốc một thành phần có tác động đến tổng thời gian tùy theo số lần gọi và tỷ lệ thời gian ban đầu mà thành phần đó chiếm.
+\newpage
+\section{Xác minh HTP}
+Có ba câu hỏi cần trả lời khi đọc log. Ứng dụng đã yêu cầu provider nào? Nếu provider không xử lý được graph, hệ thống có cho phép tự chuyển sang CPU không? Có bằng chứng thực thi từ thiết bị không?
+
+\tb{lY}{Tầng kiểm tra & Bằng chứng cần đối chiếu\\\midrule
+Cấu hình & OrtSessionOptionsFactory đặt \texttt{session.disable\_cpu\_ep\_fallback} bằng 1 cho session QNN strict.\\
+Nạp thư viện & Trên HDK8550, log của phiên 704755 có QNNExecutionProvider và \texttt{libQnnHtp.so}.\\
+Thực thi & Các JSON NPU ghi HTP đã được quan sát. Báo cáo benchmark lưu việc xác nhận checksum của profile.\\
+Chất lượng & Kiểm tra riêng đầu ra. Nạp thành công chưa bảo đảm văn bản trùng khớp.\\}{Các bằng chứng bổ sung cho nhau ở hai đợt kiểm thử \cite{bk1,bk2}.}
+
+Báo cáo này đối chiếu các cờ và checksum đã ghi. Việc đọc lại JSON không tạo một phép đo phần cứng mới. CPU dành cho decoder hoặc tokenizer là lựa chọn có chủ đích. CPU fallback là trường hợp khác, khi phần yêu cầu HTP lại được giao cho CPU.
+
+\section{Trải nghiệm khi chạy mẫu}
+\flow{Chọn mẫu}{Chạy và xem\\partial}{Đọc bản thô}{Xem bản\\đã khôi phục}{Minh họa trạng thái người dùng có thể quan sát. Đây là sơ đồ, không phải ảnh chụp bản phát hành.}
+
+Khi mở màn hình, danh sách mẫu cho phép chọn audio. Biến \texttt{liveControlsEnabled} đặt bằng false nên các nút microphone bị ẩn. Khi chạy, người dùng có thể thấy chữ thay đổi theo ngữ cảnh. Cuối đoạn, nội dung như “MỘT SỐ TIỀN” có thể chuyển thành “Một số tiền” khi VPCD trả kết quả.
+
+\note{Cách kiểm tra khi trình diễn}{Ghi lại tên file, cấu hình build và cả hai chuỗi. Nếu thấy câu khác nhau, trở về raw final để xác định sai khác đã có ở ASR hay chỉ xuất hiện sau khôi phục.}

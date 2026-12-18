@@ -1,0 +1,13 @@
+integer_cast = helper.make_node(
+    "Cast",
+    [mask_source],
+    [integer_mask_output],
+    name="/model/encoder/AttentionMaskToInt32",
+    to=TensorProto.INT32,
+)
+zero_comparison = helper.make_node(
+    "Equal",
+    [integer_mask_output, zero_name],
+    list(second_boolean_cast.output),
+    name="/model/encoder/AttentionMaskEqualsZero",
+)

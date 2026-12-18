@@ -1,0 +1,11 @@
+int targetFrames = fixedEncoderFrames > 0 ? fixedEncoderFrames : numFrames;
+float[][][] encoderInput = new float[1][targetFrames][numBins];
+for (int frameIndex = 0; frameIndex < numFrames; frameIndex++) {
+    System.arraycopy(features[frameIndex], 0, encoderInput[0][frameIndex], 0, numBins);
+}
+
+long[] xLens = new long[]{numFrames};
+Object xLensTensorData = requiresInt32XLens(aiHubIoContract)
+        ? new int[]{numFrames}
+        : xLens;
+return new PreparedEncoderInput(encoderInput, xLens, xLensTensorData);

@@ -1,0 +1,18 @@
+\chapter*{Tóm tắt}
+\lead{BKMeeting biến tiếng nói tiếng Việt thành văn bản trên Android. Báo cáo xem xét hai điều kiện để chuyển một phần xử lý sang NPU là giảm chi phí thực thi và giữ được nội dung bản chép lời.}
+
+Zipformer nhận dạng tiếng nói. VPCD khôi phục dấu câu, chữ hoa và cách viết số. Nhóm chuẩn bị mô hình bằng Python, chọn các phép nhân ma trận để lượng tử hóa và biên dịch cho Qualcomm HTP. Ứng dụng giữ phần điều khiển giải mã trên CPU.
+
+Báo cáo đối chiếu mã nguồn với hồ sơ tháng 7/2026, tính lại thống kê từ 1.200 lượt đo đã lưu và so sánh kết quả ứng dụng theo từng file. Trên HDK8550, thời gian trung vị của encoder giảm từ 536,321 xuống 427,413 ms. Một lần gọi VPCD giảm từ 2.335,588 xuống 617,943 ms. Cả hai phép đo đều dùng đầu vào đã chuẩn bị sẵn.
+
+Trong kiểm thử ứng dụng, hai lượt QNN cùng khác CPU ở hai trong mười file ngay trước VPCD. Cần nghe lại hai file và đối chiếu từng bước giải mã trước khi quyết định chuyển cấu hình mặc định. Báo cáo không chạy lại mô hình.
+
+\section*{Abstract}
+BKMeeting transcribes Vietnamese speech on Android and restores punctuation, capitalization and number formatting. This report traces the path from selective quantization to Android execution and examines whether lower inference time comes with consistent transcripts.
+
+We reanalyzed 1,200 archived measurements on HDK8550. Median latency fell from 536.321 to 427.413 ms for the Zipformer encoder and from 2,335.588 to 617.943 ms for a single VPCD call. These measurements exclude audio preparation and do not quantify the delay experienced by a meeting participant.
+
+In two application runs, QNN outputs differed from the CPU baseline on the same two of ten recordings. Both differences were visible before text restoration. The next step is to establish independent references for those recordings and locate the first divergence in decoding.
+
+\medskip
+\term{Keywords}\quad Vietnamese ASR, Zipformer, VPCD, ONNX Runtime, QNN, Android.

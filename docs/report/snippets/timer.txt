@@ -1,0 +1,8 @@
+for (int index = 0; index < measurementIterations; index++) {
+    session.prepare();
+    long started = clock.elapsedRealtimeNanos();
+    session.run();
+    long completed = clock.elapsedRealtimeNanos();
+    session.finish();
+    latencyMs.add((completed - started) / 1_000_000.0);
+}

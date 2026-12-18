@@ -1,0 +1,33 @@
+\chapter{Giới thiệu}
+\lead{Chỉ một từ khác đi có thể khiến hai bản chép lời ghi hai năm khác nhau. Cần kiểm tra gì khi đưa một phần xử lý lên NPU?}
+\section{Bối cảnh}
+Khi đọc lại bản ghi cuộc họp, người dùng thường tìm một ngày hẹn, con số hoặc quyết định. Họ cần câu có thể đọc ngay, trong khi bộ nhận dạng tiếng nói thường trả về một chuỗi từ. BKMeeting giải quyết hai việc nối tiếp nhau. Zipformer nhận dạng tiếng nói tiếng Việt. VPCD khôi phục dấu câu, cách viết hoa và cách trình bày số.
+
+Đưa suy luận lên thiết bị cho phép xử lý audio tại nơi thu nhận. Các nghiên cứu về nhận dạng trên điện thoại đã chỉ ra tầm quan trọng của bộ nhớ và thời gian phản hồi \cite{he}. Trong BKMeeting, phần cứng được khảo sát là Snapdragon 8 Gen 2. Nhóm giữ bản chạy trên CPU làm đối chứng để biết việc dùng bộ xử lý AI chuyên dụng, hay Neural Processing Unit (NPU), làm thay đổi cả thời gian lẫn văn bản như thế nào.
+
+\section{Đầu vào và đầu ra}
+Ví dụ dưới đây lấy từ phần đầu của \texttt{sample-1} trên cấu hình CPU. Cả hai dòng đều là đầu ra của hệ thống. Dấu ba chấm đánh dấu phần đã lược bớt.
+\flow{Audio\\tiếng Việt}{Zipformer\\nhận dạng}{VPCD\\khôi phục}{Văn bản\\hiển thị}{Hai bước từ tiếng nói đến câu có thể đọc được.}
+\note{Trước và sau VPCD}{\small CHÀO CÁC BẠN HÔM NAY CHÚNG TA CÙNG NHAU ĐẾN VỚI BÀI HỌC DEEP LEARNING PHẦN SỐ MƯỜI BA\ldots\par
+Chào các bạn, hôm nay chúng ta cùng nhau đến với bài học Deep Learning phần số 13\ldots}
+
+Cụm “mười ba” trở thành “13”. Cùng cơ chế này có thể khuếch đại tác động của một sai khác từ vựng. Ở phần sau của mẫu, hai cấu hình tạo ra hai cách ghi ngày khác nhau \cite{bk2}. Do đó cần giữ lại văn bản ở cả hai bước để biết sai khác xuất hiện từ đâu.
+\newpage
+\section{Mục tiêu kỹ thuật}
+Nhóm cần tạo được mô hình tương thích với phần cứng đích, đưa chúng vào cùng một luồng xử lý Android và đo được chi phí của từng phần. Để so sánh có ý nghĩa, mỗi kết quả phải đi kèm định danh mô hình, nơi thực thi và phạm vi tính giờ. Một phiên khởi tạo thành công chưa cho biết thời gian người dùng chờ văn bản cuối.
+
+\section{Ba câu hỏi nghiên cứu}
+FP32 là dạng số thực dấu phẩy động 32 bit. Bản đối chứng dùng FP32 trên CPU. Bản tăng tốc dùng Qualcomm AI Engine Direct (QNN) để giao một số tác vụ cho Hexagon Tensor Processor (HTP).
+\tb{lYY}{Mã & Câu hỏi & Cách trả lời \\\midrule
+RQ1 & Sau lượng tử hóa, chất lượng Zipformer và đầu ra VPCD thay đổi ra sao? & So Zipformer với bản chép lời chuẩn và VPCD với FP32 ở mục 7.1.\\
+RQ2 & So với CPU, QNN HTP thay đổi thời gian và bộ nhớ thế nào? & So thời gian mỗi lần gọi, bộ nhớ tiến trình và tạo phiên ở mục 7.3–7.5.\\
+RQ3 & Trong 10 file, hai cấu hình khớp nhau ở bao nhiêu mẫu tại mỗi bước trước và sau VPCD? & So chuỗi trước và sau VPCD theo từng mẫu ở mục 7.6–7.7.\\}{Mỗi câu hỏi dùng một đối chứng và một đơn vị quan sát riêng.}
+
+\section{Phạm vi}
+Báo cáo bắt đầu từ các mô hình đã huấn luyện. Quá trình chuẩn bị và đánh giá cục bộ dùng Python, bước biên dịch cho phần cứng sử dụng Qualcomm AI Hub. Ứng dụng thực hiện nhận dạng trên Android. Màn hình mặc định cho chọn audio mẫu. Việc có mã thu microphone chưa chứng minh chất lượng của một phiên họp trực tiếp kéo dài.
+
+\section{Đóng góp của nhóm}
+\term{Mô hình.} Nhóm xác định phạm vi lượng tử hóa và sửa đồ thị để phục vụ biên dịch. \term{Hệ thống.} Nhóm phân chia công việc CPU và NPU, dùng chung kho mô hình cho ứng dụng và bộ đo. \term{Đánh giá.} Nhóm lưu kết quả ở nhiều tầng để phát hiện trường hợp mô hình vượt qua kiểm tra riêng nhưng ứng dụng trả về văn bản khác.
+
+\section{Cách đọc báo cáo}
+Chương 2 giải thích thuật ngữ. Chương 3 mô tả kiến trúc. Chương 4 và 5 lần theo mô hình từ đồ thị đến ứng dụng. Chương 6 xác định phép đo, chương 7 phân tích kết quả và chương 8 đề xuất thứ tự kiểm chứng tiếp theo.

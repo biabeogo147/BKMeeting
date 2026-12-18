@@ -1,0 +1,84 @@
+\chapter{Cơ sở kỹ thuật và công trình liên quan}
+\lead{Một khối âm thanh, một frame đặc trưng và một token là ba đơn vị khác nhau. Phân biệt chúng giúp hiểu tại sao nhận audio liên tục vẫn có thể tạo ra văn bản theo từng đợt.}
+\section{Nhận dạng tiếng nói}
+Automatic Speech Recognition (ASR) tìm chuỗi ký hiệu phù hợp với âm thanh. Với cách xử lý offline, toàn bộ đoạn nói đã có trước khi giải mã. Trong streaming, hệ thống phải đưa ra giả thuyết từ phần âm thanh hiện có. Khi xuất hiện thêm ngữ cảnh, từ vừa hiển thị có thể thay đổi.
+
+Một mô hình end-to-end học quan hệ giữa đặc trưng âm học và chuỗi đầu ra. Ứng dụng vẫn cần quyết định khi nào có tiếng nói, khi nào chốt đoạn và khi nào hiển thị câu. Khả năng đưa audio vào liên tục thuộc về hệ thống. Muốn khẳng định encoder tính toán gia tăng, cần kiểm tra dữ liệu và trạng thái được truyền qua các lần gọi.
+
+\section{Từ tín hiệu đến log-Mel}
+Pulse-code modulation (PCM) biểu diễn biên độ bằng các mẫu rời rạc. Ở 16 kHz, khối 20 ms có 320 mẫu. Voice Activity Detection (VAD) quyết định khối nào có tiếng nói. Bộ trích đặc trưng nhìn tín hiệu qua cửa sổ dài hơn một khối và giữ phần giao nhau.
+
+\pic{\foreach \x in {0,10,20,30,40,50,60}{\draw[gray!40](\x*.22,0)--(\x*.22,2.35);\node[lab,below] at (\x*.22,0){\x};}
+\foreach \x in {0,20,40}{\filldraw[fill=mist,draw=ink](\x*.22,1.8) rectangle ++(4.4,.55);\node[lab] at (\x*.22+2.2,2.075){20 ms};}
+\foreach \i in {0,1,2}{\filldraw[fill=sea,draw=teal](2.2*\i,1.22-.53*\i) rectangle ++(5.5,.44);\node[lab] at (2.2*\i+2.75,1.44-.53*\i){25 ms};}
+\node[lab,fill=white] at (11.65,.78){Bước 10 ms};\draw[arr](0,0)--(13.9,0)node[right,lab]{ms};}{Các khối audio ở hàng trên và ba cửa sổ phổ liên tiếp ở dưới.}
+
+Short-time Fourier transform (STFT) phân tích phổ trong từng cửa sổ. Mã Android dùng Fast Fourier Transform (FFT) 400 điểm, dịch 160 mẫu, tính năng lượng phổ rồi gom qua 80 bộ lọc Mel từ 20 đến 8.000 Hz. Lấy log nén dải biến thiên năng lượng. Mỗi frame đặc trưng là một hàng ứng với một cửa sổ. Token là đơn vị đầu ra của bộ giải mã.
+\newpage
+\section{Zipformer trong mô hình Transducer}
+Zipformer là kiến trúc encoder. Yao và cộng sự dùng nhiều độ phân giải theo thời gian, giảm số bước phải xử lý ở các tầng bên trong và tái sử dụng trọng số attention \cite{zip}. Đó là một lựa chọn cho phần biểu diễn âm thanh trong kiến trúc Transducer \cite{graves}. Để hiểu đầu ra, cần xét thêm hai khối.
+
+\pic{\node[block,text width=32mm](x) at(0,1.1){Âm thanh\\đến frame $t$};\node[alt,text width=32mm](y)at(0,-1.1){Token đã phát\\đến bước $u$};\node[block,text width=30mm](e)at(4.5,1.1){Encoder\\$h_t$};\node[alt,text width=30mm](d)at(4.5,-1.1){Decoder\\$g_u$};\node[block,text width=23mm](j)at(8.4,0){Joiner};\node[alt,text width=26mm](z)at(12,0){Token\\hoặc blank};\draw[arr](x)--(e);\draw[arr](y)--(d);\draw[arr](e)-|(j);\draw[arr](d)-|(j);\draw[arr](j)--(z);}{Hai nguồn thông tin để dự đoán ký hiệu tiếp theo ở vị trí $(t,u)$.}
+
+\term{Decoder} biểu diễn lịch sử nhãn. Trong bản triển khai đang xét, đầu vào của decoder chứa hai token gần nhất. \term{Joiner} kết hợp lịch sử này với vector âm học để tạo logits, tức các điểm số trước bước chuẩn hóa xác suất. Gọi $t$ là bước sau encoder, $u$ là số token đã phát và $k$ là ký hiệu ứng viên. Bước $t$ không nhất thiết cách nhau 10 ms. Khi đó
+\[
+ p(k\mid t,u)=\operatorname{softmax}(\operatorname{Joiner}(h_t,g_u))_k.
+\]
+Nếu chọn blank, bộ giải mã chuyển sang frame âm học kế tiếp. Nếu chọn một nhãn, nó thêm nhãn vào lịch sử và có thể tiếp tục dùng cùng frame. Blank là ký hiệu chuyển bước, khác với khoảng trắng trong văn bản.
+
+\subsection*{Vì sao cùng một encoder có thể cho hai chuỗi khác nhau?}
+Greedy decoding chọn nhãn có điểm cao nhất ở mỗi bước. Beam search giữ một số chuỗi ứng viên để xem xét thêm ngữ cảnh. Ví dụ minh họa, hai nhánh có xác suất đầu $0{,}55$ và $0{,}45$. Nếu xác suất bước sau lần lượt là $0{,}4$ và $0{,}9$, tích hai bước là $0{,}22$ và $0{,}405$. Giữ nhánh thứ hai có thể thay đổi lựa chọn cuối. Ví dụ giản lược này bỏ qua việc gộp các đường căn chỉnh trong Transducer.
+
+Byte Pair Encoding (BPE) cho phép biểu diễn từ bằng các đơn vị nhỏ hơn. Sau giải mã, bảng token ánh xạ ID thành các mảnh chữ. Việc ghép mảnh và xử lý dấu phân cách mới tạo ra chuỗi hiển thị. Vì vậy, so ID là một phép kiểm tra khác với so chuỗi đã chuẩn hóa.
+\newpage
+\section{VPCD và khôi phục văn bản}
+Punctuation restoration thêm dấu câu. Capitalization xác định nơi viết hoa. Inverse text normalization đưa cách đọc về dạng viết, chẳng hạn “mười ba” thành “13”. Đây là ba hành vi mà model card của \texttt{tourmii/vietnamese-punc-cap-denorm-v1} mô tả \cite{vpcd}. Tên thư mục nguồn phù hợp với tên này. Chưa thể xác định phiên bản công khai nào khớp checksum của bản triển khai.
+
+Tiền tố là dãy token đã có trước bước hiện tại. Encoder nhận dãy token của câu đầu vào. Decoder sinh câu đích bắt đầu bằng token khởi đầu. Với chuỗi đích $y$ và nguồn $x$, mỗi bước dùng phần đã có trước đó:
+\[
+ p(y\mid x)=\prod_{i=1}^{m}p(y_i\mid x,y_{<i}).
+\]
+Một bước phải biết token trước, vì thế tăng tốc một lần gọi mô hình không tự loại bỏ sự phụ thuộc giữa các bước.
+
+\pic{\node[block,text width=29mm](a){Nguồn và\\tiền tố};\node[alt,text width=30mm](b)at(4,0){Tính logits};\node[block,text width=25mm](c)at(7.9,0){Chọn token};\node[alt,text width=26mm](d)at(12,0){Dừng và\\ghép chữ};\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--node[above=7mm,lab]{EOS hoặc đạt giới hạn}(d);\draw[arr](c.south)--++(0,-1.05)-| (a.south);\node[lab,below] at(4,-1.7){Chưa kết thúc và còn chỗ trong decoder};}{Sinh tự hồi quy. EOS là ký hiệu kết thúc chuỗi. Giới hạn độ dài cũng có thể dừng vòng lặp.}
+
+\tb{lYY}{Cách kiểm tra & Tiền tố đưa vào & Điều quan sát được\\\midrule
+Teacher forcing & Lấy từ chuỗi cố định của bộ kiểm tra. & Hai bản có chọn cùng token tại vị trí đang xét hay không.\\
+Autoregressive & Dùng token mà chính mô hình vừa chọn. & Văn bản cuối sau khi mỗi bước nhận lịch sử do mô hình tạo.\\}{Nguồn của tiền tố quyết định ý nghĩa phép so sánh.}
+
+Nếu hai cấu hình khác nhau ở bước thứ sáu, phép kiểm tra năm vị trí đầu không phát hiện được. Ngay cả khi kiểm tra nhiều vị trí hơn bằng tiền tố cố định, ta vẫn chưa kiểm tra cách lỗi lan sang các bước sau khi mô hình tự sinh.
+\newpage
+\section{Lượng tử hóa và lựa chọn precision}
+Với lượng tử hóa tuyến tính, một giá trị thực $x$ được ánh xạ đến số nguyên $q$ rồi xấp xỉ lại thành $\hat x$. Một cách viết thường dùng \cite{jac} là
+\[
+ q=\operatorname{clip}\bigl(\operatorname{round}(x/s)+z,q_{\min},q_{\max}\bigr),
+ \qquad \hat x=s(q-z).
+\]
+Scale $s>0$ quy định khoảng cách giữa hai mức, zero-point $z$ là mã số nguyên đại diện cho số thực 0. Nếu $s=0{,}1$, $z=0$ và $x=0{,}26$, ta nhận $q=3$ và $\hat x=0{,}30$ khi chưa chạm biên. Sai số làm tròn là $0{,}04$. Nếu $x$ vượt dải, phép clip còn gây sai số do bão hòa.
+
+\term{Calibration} dùng các mẫu đại diện để quan sát khoảng giá trị của activation, tức tín hiệu trung gian của mạng. Dải quá rộng làm thưa các mức ở vùng dữ liệu thường gặp. Dải quá hẹp cắt mất giá trị ở hai đuôi. AI Model Efficiency Toolkit (AIMET) mô phỏng các tác động này trên đồ thị trước khi chuyển sang phần cứng \cite{aimet}.
+
+\tb{lY}{Thuật ngữ & Vai trò trong lựa chọn kỹ thuật\\\midrule
+PTQ & Post-Training Quantization dùng trọng số có sẵn. BKMeeting theo hướng này nên cần kiểm tra chất lượng sau calibration.\\
+QAT & Quantization-Aware Training đưa tác động lượng tử hóa vào huấn luyện, có thể điều chỉnh trọng số. Đây là phương án nghiên cứu tiếp.\\
+W8A16 & 8 bit cho trọng số, 16 bit cho activation tại phần đã chọn. Các thành phần khác có thể giữ FP32.\\
+Mixed precision & Chọn nhiều kiểu biểu diễn trong cùng hệ thống để cân bằng sai số, tài nguyên và khả năng thực thi.\\}{Ý nghĩa của chiến lược và độ rộng bit.}
+
+\note{Cẩn thận với quy ước biểu diễn}{Zero-point trong công thức trên và trường offset trong tệp encoding có thể dùng gốc tọa độ khác nhau. Khi đọc offset ở chương 4 cần xét dải mã, độ rộng bit và cách công cụ lưu giá trị. Không thay trực tiếp offset vào công thức của một quy ước khác.}
+\newpage
+\section{Từ đồ thị đến phần cứng}
+CPU linh hoạt với nhánh điều kiện và điều phối. GPU phù hợp với nhiều phép toán song song. NPU có đường tính chuyên dụng cho các phép toán tensor đáp ứng ràng buộc về shape và kiểu dữ liệu. Một mô hình có thể cần cả tính toán tensor lẫn điều khiển tuần tự.
+
+\flow{ONNX\\đồ thị}{ONNX Runtime\\phiên chạy}{QNN provider\\giao tác vụ}{HTP\\thực thi}{Đường gọi phần tính toán được chỉ định cho HTP trên Android.}
+
+Open Neural Network Exchange (ONNX) mô tả đồ thị và tensor. ONNX Runtime (ORT) quản lý phiên chạy. Execution Provider là thành phần giao phần việc cho backend tương ứng. QNN Execution Provider có thể dùng HTP và nạp context đã biên dịch \cite{qnn}. AIMET phục vụ khâu tối ưu trước khi triển khai. AI Hub cung cấp quy trình biên dịch hoặc kiểm tra trên thiết bị đích \cite{hub}. Khi ứng dụng dùng context đã đóng gói, nó không cần gọi AI Hub cho mỗi câu.
+
+\section{Các công trình liên quan}
+\tb{lYY}{Nguồn & Vấn đề được giải quyết & Liên hệ với BKMeeting\\\midrule
+Graves \cite{graves} & Căn chỉnh chuỗi âm học và nhãn có độ dài khác nhau. & Giải thích cách blank và nhãn điều khiển hai trục thời gian.\\
+He và cộng sự \cite{he} & Nhận dạng end-to-end theo luồng trên thiết bị di động. & Đặt vấn đề chi phí suy luận và phản hồi trong ngữ cảnh điện thoại.\\
+Yao và cộng sự \cite{zip} & Encoder nhiều độ phân giải cho ASR. & Cơ sở để tách chi phí encoder khỏi chi phí giải mã.\\
+Jacob và cộng sự \cite{jac} & Biểu diễn số nguyên và huấn luyện có xét sai số. & Cung cấp mô hình toán học. Hiệu quả W8A16 cần kiểm tra riêng.\\
+Hong và cộng sự \cite{hong} & StableQuant dùng PTQ theo từng lớp cho HuBERT và wav2vec 2.0. & Gợi ý kiểm tra độ nhạy từng lớp khi chọn phạm vi cho ASR.\\}{Công trình nền tảng và phạm vi có thể vận dụng.}
+
+Câu hỏi cụ thể của BKMeeting là liệu hai cấu hình cho một pipeline tiếng Việt có cho kết quả tương đương từ tensor đến văn bản hay không. Khác biệt về ngôn ngữ, tập dữ liệu, phần cứng và phạm vi tính giờ khiến việc xếp hạng trực tiếp bằng tỷ lệ lỗi từ (Word Error Rate, WER) hoặc latency giữa các công trình trên thiếu cơ sở. Chương 6 xây dựng đối chứng nội bộ cho từng câu hỏi.

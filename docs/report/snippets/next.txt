@@ -1,0 +1,5 @@
+int nextTokenId = argmaxLogitsAtPosition(logits, preparedInputs.activeDecoderIndex);
+decoderIds.add(nextTokenId);
+if (nextTokenId == tokenizer.getEosTokenId()) {
+    break;
+}

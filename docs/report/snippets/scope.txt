@@ -1,0 +1,7 @@
+def quantized_names(self) -> tuple[str, ...]:
+    """Return the encoder MatMul nodes allowed by the quantization policy.
+
+    Returns:
+        Encoder MatMul node names in graph order.
+    """
+    return self.encoder

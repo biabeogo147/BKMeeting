@@ -1,0 +1,6 @@
+sources = {role: Path(path).resolve() for role, path in adapter.source_files(recipe).items()}
+missing = [path for path in sources.values() if not path.is_file()]
+if missing:
+    raise FileNotFoundError(f"Missing model source files: {missing!r}")
+
+source_digests = {role: sha256_file(path) for role, path in sorted(sources.items())}

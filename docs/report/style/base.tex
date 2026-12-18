@@ -1,0 +1,58 @@
+\documentclass[11pt,a4paper,oneside]{report}
+\usepackage[margin=24mm,top=25mm,bottom=25mm,headheight=17pt]{geometry}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=0.91]
+\setmonofont{texgyrecursor-regular.otf}[Scale=0.90]
+\usepackage{amsmath,graphicx,xcolor,booktabs,tabularx,array,tikz,pgfplots,caption,fancyhdr,titlesec,enumitem,listings,ragged2e,needspace}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[backend=biber,style=numeric,sorting=none,maxbibnames=3]{biblatex}
+\addbibresource{references.bib}
+\definecolor{ink}{HTML}{122E46}
+\definecolor{teal}{HTML}{006E69}
+\definecolor{sea}{HTML}{E6F4F2}
+\definecolor{mist}{HTML}{EDF2F7}
+\definecolor{amber}{HTML}{AC481E}
+\usepackage[unicode,colorlinks,linkcolor=ink,urlcolor=teal,citecolor=teal,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={BKMeeting | ASR và khôi phục văn bản tiếng Việt trên Android}}
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\listfigurename}{Danh mục hình}
+\renewcommand{\listtablename}{Danh mục bảng}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\appendixname}{Phụ lục}
+\renewcommand{\baselinestretch}{1.12}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{3em}
+\setcounter{tocdepth}{1}
+\setlist{leftmargin=5mm,itemsep=3pt,parsep=0pt,topsep=4pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{teal}BKMeeting\quad\color{ink} / \quad TECHNICAL REPORT}
+\fancyhead[R]{\sffamily\small\color{ink}Android\quad / \quad Snapdragon}
+\fancyfoot[L]{\sffamily\small\color{teal}MODEL ENGINEERING \enspace + \enspace ANDROID}
+\fancyfoot[R]{\sffamily\bfseries\color{ink}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\makeatletter\let\ps@plain\ps@fancy\makeatother
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{ink}\raggedright}{\color{teal}\small\MakeUppercase{\chaptertitlename}\quad\thechapter}{6pt}{\fontsize{24}{28}\selectfont}
+\titlespacing*{\chapter}{0pt}{0pt}{12pt}
+\titleformat{\section}{\sffamily\bfseries\Large\color{ink}}{\color{teal}\thesection}{10pt}{}
+\titlespacing*{\section}{0pt}{10pt}{3pt}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{teal}}{\thesubsection}{7pt}{}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\captionsetup{hypcap=false,font={small,sf},labelfont={bf,color=teal},labelsep=period,skip=5pt}
+\newcommand{\lead}[1]{{\sffamily\large\color{teal}\RaggedRight #1\par}\medskip}
+\newcommand{\note}[2]{\par\medskip\begingroup\setlength{\fboxsep}{9pt}\noindent\colorbox{sea}{\parbox{\dimexpr\linewidth-18pt}{\RaggedRight\textsf{\bfseries\color{teal}#1}\par\smallskip #2}}\endgroup\par\medskip}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\tb}[3]{\par\medskip\begin{minipage}{\linewidth}\small\renewcommand{\arraystretch}{1.22}\begin{tabularx}{\linewidth}{@{}#1@{}}\toprule #2\bottomrule\end{tabularx}\captionof{table}{#3}\end{minipage}\par\medskip}
+\tikzset{block/.style={draw=teal,fill=sea,rounded corners=2pt,inner sep=5pt,align=center,font=\small\sffamily,text=ink,minimum height=12mm},alt/.style={block,fill=mist,draw=ink},arr/.style={-{Stealth[length=2mm]},thick,ink},lab/.style={font=\small\sffamily,align=center,text=ink}}
+\newcommand{\pic}[2]{\par\medskip\begin{minipage}{\linewidth}\centering\begin{tikzpicture}#1\end{tikzpicture}\captionof{figure}{#2}\end{minipage}\par\medskip}
+\newcommand{\flow}[5]{\pic{\node[block,text width=29mm](a){#1};\node[alt,text width=29mm](b) at (4,0){#2};\node[block,text width=29mm](c) at (8,0){#3};\node[alt,text width=29mm](d) at (12,0){#4};\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);}{#5}}
+\newcommand{\gitroot}{https://github.com/biabeogo147/BKMeeting/blob/98dfdbb53c7e3771b96f329345878efae915bdf6/}
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{mist},frame=none,breaklines=true,breakatwhitespace=true,columns=fullflexible,keepspaces=true,showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt,aboveskip=5pt,belowskip=3pt}
+\newcommand{\src}[3]{\par\medskip\begin{minipage}{\linewidth}\raggedright\small\sffamily\href{\gitroot#1}{\textbf{#2}}\lstinputlisting{snippets/#3.txt}\end{minipage}\par}
+\newcommand{\term}[1]{\textbf{\color{ink}#1}}
+\begin{document}
+\color{ink}

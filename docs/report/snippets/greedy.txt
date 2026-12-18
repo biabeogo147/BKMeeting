@@ -1,0 +1,6 @@
+int token = argmax(logits);
+if (token == 0) {
+    break;
+}
+emitted.add(token);
+context.add(token);

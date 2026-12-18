@@ -1,0 +1,6 @@
+normalized = unicodedata.normalize("NFC", text).casefold()
+normalized = "".join(
+    character if character.isalnum() or character.isspace() else " "
+    for character in normalized
+)
+return re.sub(r"\s+", " ", normalized).strip()

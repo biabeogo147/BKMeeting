@@ -1,0 +1,41 @@
+\chapter{Phân tích và thiết kế hệ thống}
+\lead{Một thay đổi ở mô hình có thể ảnh hưởng đến nhiều nơi. Thiết kế cần giúp người đọc lần theo cùng một file từ lúc đóng gói đến khi kiểm tra kết quả trên thiết bị.}
+\section{Yêu cầu và cách xác nhận}
+\term{Yêu cầu chức năng.} Ứng dụng tiếp nhận âm thanh, phát hiện tiếng nói, hiển thị kết quả tạm thời, chốt đoạn và khôi phục văn bản. Người kiểm thử phải lấy được cả chuỗi thô và chuỗi cuối của cùng mẫu. Nhờ đó, khi hai bản ghi ngày khác nhau, nhóm có thể kiểm tra chữ trước khi chuyển sang số.
+
+\term{Yêu cầu phi chức năng.} Suy luận phải chạy tại thiết bị và theo đúng cấu hình. Cần phát hiện file sai, tránh chọn nhầm phiên bản và quan sát được chi phí xử lý. Không đặt ngưỡng thời gian thực khi chưa có số đo độ trễ từ microphone đến màn hình.
+
+\tb{p{34mm}YY}{Tình huống & Hành vi cần có & Bằng chứng phù hợp\\\midrule
+Chọn một file & Chạy các khối theo thời gian audio, phát sự kiện kết quả. & Thứ tự sự kiện, ID mẫu và hai bản văn bản.\\
+Đổi bản build & Chọn đúng họ mô hình và nơi thực thi. & ID artifact, checksum và thông tin provider.\\
+Bản sao bị hỏng & Chỉ sử dụng lại sau khi xác minh. & Kiểm tra SHA-256 và lỗi nếu nguồn cũng hỏng.\\
+Tác vụ nặng & Đo riêng suy luận và tạo phiên. & Timer, bộ nhớ và số lần lặp.\\}{Đối chiếu yêu cầu với bằng chứng cần thu. Đây là tiêu chí thiết kế.}
+
+\note{Giới hạn nghiệm thu}{Bản ghi kiểm thử hiện tại xác nhận hai cấu hình cùng cho kết quả ở nhiều mẫu. Mục tiêu của nhóm là khớp tuyệt đối cả hai chuỗi ở cả 10 mẫu. Một kết quả chênh lệch phải được giữ lại để điều tra, ngay cả khi cả hai câu đều đọc tự nhiên.}
+\newpage
+\section{Bốn khối và đường đi của dữ liệu}
+\pic{\node[block,text width=60mm](p)at(0,0){Model Engineering\\Chuẩn bị, kiểm tra, biên dịch};\node[alt,text width=60mm](r)at(0,-2.4){Model Repository\\Index, manifest và các file};\node[block,text width=57mm](a)at(-3.85,-5.4){Android Runtime\\Nhận audio, xuất văn bản};\node[block,text width=57mm](b)at(3.85,-5.4){Benchmark \& Validation\\Nhận tensor, đo model};\draw[arr](p)--node[right,lab]{Artifact đã kiểm tra}(r);\draw[arr](r.south)--++(0,-.94)-|(a.north);\draw[arr](r.south)--++(0,-.94)-|(b.north);\node[lab] at(-4.35,-3.49){Gradle chọn theo build};\node[lab]at(4.35,-3.49){Appium cấp file và fixture};}{Ứng dụng và benchmark lấy dữ liệu từ cùng kho nhưng đi qua hai cách đóng gói.}
+
+Model Engineering chạy ngoài thiết bị đích. Kết quả chuyển giao gồm mô hình, file hỗ trợ và mô tả đủ để kiểm tra phiên bản. Kho mô hình làm đầu mối để Gradle lấy đúng tập file cho từng build. Với benchmark, bộ điều khiển Appium cấp cả hai cấu hình của cùng một model cùng các fixture, tức dữ liệu kiểm thử cố định có đầu ra kỳ vọng.
+
+\section{Luồng nhận dạng}
+Từ lúc mở phiên, engine gắn cấu hình với nguồn audio và các session suy luận. Khi phát hiện tiếng nói, nó tích lũy đặc trưng và có thể thử giải mã phần hiện tại. Partial là giả thuyết có thể đổi. Khi chốt đoạn, engine dùng chính sách giải mã cuối, phát raw final (văn bản đã chốt trước VPCD) và có thể giải phóng trạng thái riêng của đoạn đó. Audio của đoạn kế tiếp cần được phân biệt với công việc đang hoàn tất cho đoạn trước.
+
+\section{Luồng khôi phục văn bản}
+VPCD nhận văn bản đã giải mã. Tách sự kiện hiển thị bản thô và sự kiện cập nhật bản đã khôi phục cho phép hiển thị chữ thô trong lúc chờ dấu câu. Nếu người dùng đã mở phiên khác, kết quả muộn của phiên trước không được ghi đè lên màn hình. Nếu chuỗi sau xử lý giống chuỗi cũ, hệ thống có thể tránh một lần cập nhật thừa. Chương 5 mô tả điều kiện cụ thể trong code.
+\newpage
+\section{Kho mô hình và định danh}
+Một artifact là bộ tệp cho một model, cấu hình và đích triển khai cụ thể. Index cho biết có những lựa chọn nào. Manifest mô tả từng thành phần trong lựa chọn đó. Hai model, mỗi model có bản FP32 CPU và bản QNN HTP, tạo thành bốn artifact chính \cite{bk1,bk3}.
+
+\flow{Model index\\Zipformer}{Manifest v2\\bản HTP}{Component\\encoder}{Tệp ONNX\\và binary}{Một đường tra cứu từ họ mô hình đến file trên thiết bị.}
+
+Ví dụ, tên \texttt{encoder.onnx} có thể xuất hiện ở cả hai bản. Trên CPU, nó chứa đồ thị FP32. Trên HTP, nó trỏ tới context ngoài. Để phân biệt, RuntimeSurfaceModelPolicy chọn cấu hình từ thông tin môi trường. Repository đọc vai trò component, representation và execution target trong metadata. Decoder và joiner của cùng artifact vẫn có thể chạy CPU.
+
+\input{snippets/cache}
+Hàm \texttt{ensureChecksummedCopy} nhận đường dẫn đích và checksum kỳ vọng. Hàm thoát sớm khi file tồn tại và có cùng SHA-256. Nếu điều kiện sai, mã tiếp tục chuẩn bị bản sao từ asset. Checksum xác nhận sự trùng khớp với manifest được tin cậy. Nó không cho biết model đã chạy trên phần cứng nào.
+
+\section{Chia công việc giữa CPU và NPU}
+Trong một bước nhận dạng, encoder xử lý tensor đặc trưng, trong khi decoder và joiner phụ thuộc vào nhãn vừa chọn. Nhóm giữ vòng điều khiển này ở CPU và chuyển encoder sang HTP. Với VPCD, mỗi lần gọi đồ thị được chuyển sang HTP, còn CPU quyết định token tiếp theo. Cách chia này giữ được điều khiển hiện có và cho phép đo riêng lời gọi mô hình.
+
+\section{Thiết kế kiểm thử}
+Kiểm tra trên host phát hiện sai khác sau lượng tử hóa. AI Hub kiểm tra một số đầu vào sau compile. Benchmark Android cô lập lời gọi mô hình. Cuối cùng, kiểm thử engine bổ sung việc đọc audio và điều phối. Nếu chỉ kiểm tra tầng cuối, ta khó xác định phần việc nào gây chậm. Nếu chỉ kiểm tra tensor có sẵn, ta bỏ sót sai khác do tiền xử lý hoặc giải mã.
