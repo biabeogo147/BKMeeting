@@ -2,25 +2,32 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from model_engineering.integrations.aihub import EvidenceStore
+from model_engineering.pipeline import ModelPipeline
 from model_engineering.models import get_recipe
 from model_engineering.models.vpcd.adapter import VpcdAdapter
 from model_engineering.models.zipformer.adapter import ZipformerAdapter
 
 
-def test_adapters_resolve_sources_from_sibling_canonical_model_repository(tmp_path: Path) -> None:
-    """Verify clean model-engineering clones resolve sibling canonical artifacts.
+def test_adapters_resolve_sources_from_shared_canonical_model_repository(tmp_path: Path) -> None:
+    """Verify the module resolves the shared FP32 set without mixing partial local files.
 
     Args:
-        tmp_path: Isolated workspace used to simulate sibling repository layout.
+        tmp_path: Isolated workspace used to simulate an arbitrary checkout name.
 
     Returns:
         None.
     """
-    model_repo = tmp_path / "quantized-viet-asr-model"
-    model_repo.mkdir()
+    root = tmp_path / "custom-checkout"
+    model_repo = root / "model-engineering"
+    model_repo.mkdir(parents=True)
+    partial = model_repo / "assets/vietnamese-punc-cap-denorm-v1/onnx/model.fp32.onnx"
+    partial.parent.mkdir(parents=True)
+    partial.write_bytes(b"partial")
     bk_repository = (
-        tmp_path
-        / "BKMeeting"
+        root
         / "modelassets"
         / "src"
         / "main"
@@ -78,3 +85,21 @@ def test_adapters_resolve_sources_from_sibling_canonical_model_repository(tmp_pa
         },
     )
     assert bundle["encoder_external_data"] == (external, "qnn-htp", "onnx-external-data")
+
+
+@pytest.mark.parametrize(("family", "adapter"), [("zipformer", ZipformerAdapter), ("vpcd", VpcdAdapter)])
+def test_missing_bundle_fails_before_preparation(tmp_path: Path, family, adapter) -> None:
+    """Check an empty module reports missing files without running a model."""
+    module = tmp_path / "checkout" / "model-engineering"
+    module.mkdir(parents=True)
+    pipeline = ModelPipeline(
+        build_root=module / "build",
+        evidence_store=EvidenceStore(tmp_path / "evidence"),
+        aihub_client=None,
+    )
+    with pytest.raises(FileNotFoundError, match="Missing model source files"):
+        pipeline.run(
+            recipe=get_recipe(family, "fp32-fixed-shape"),
+            adapter=adapter(module),
+            through="prepare",
+        )

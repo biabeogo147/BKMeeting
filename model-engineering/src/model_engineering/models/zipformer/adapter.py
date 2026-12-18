@@ -37,10 +37,10 @@ class ZipformerAdapter:
         calibration_manifest: str | Path | None = None,
         aimet_service=None,
     ):
-        """Initialize local and sibling-Android Zipformer source locations.
+        """Initialize local and in-repo Android Zipformer source locations.
 
         Args:
-            repo_root: Root of the Python model repository.
+            repo_root: Root of the model-engineering module.
             calibration_inputs: Optional injected fixed-shape calibration batches.
             calibration_manifest: Optional portable VLSP manifest overriding the default.
             aimet_service: Optional generic AIMET service client.
@@ -52,7 +52,6 @@ class ZipformerAdapter:
         self.model_dir = self.repo_root / "assets" / "zipformer"
         self.android_model_repository = (
             self.repo_root.parent
-            / "BKMeeting"
             / "modelassets"
             / "src"
             / "main"
@@ -72,7 +71,7 @@ class ZipformerAdapter:
         )
 
     def source_files(self, recipe: RecipeSpec) -> Mapping[str, Path]:
-        """Resolve local Zipformer sources with a tracked Android fallback.
+        """Resolve local Zipformer sources with a in-repo Android fallback.
 
         Args:
             recipe: Recipe selecting whether calibration sources are required.

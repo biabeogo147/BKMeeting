@@ -36,7 +36,7 @@ class VpcdAdapter:
         """Initialize VPCD sources, calibration data, and AIMET service access.
 
         Args:
-            repo_root: Root of the Python model repository.
+            repo_root: Root of the model-engineering module.
             calibration_text: Optional calibration source overriding repository defaults.
             aimet_service: Optional injected service client for testing or custom execution.
 
@@ -47,17 +47,27 @@ class VpcdAdapter:
         self.model_dir = self.repo_root / "assets" / "vietnamese-punc-cap-denorm-v1"
         self.android_model_repository = (
             self.repo_root.parent
-            / "BKMeeting"
             / "modelassets"
             / "src"
             / "main"
             / "assets"
             / "model-repository"
         )
+        self.native_tokenizer = {
+            "tokenizer_model": self.model_dir / "sentencepiece.bpe.model",
+            "tokenizer_config": self.model_dir / "tokenizer_config.json",
+            "special_tokens": self.model_dir / "special_tokens_map.json",
+            "vocabulary": self.model_dir / "dict.txt",
+            "generation_config": self.model_dir / "generation_config.json",
+            "model_config": self.model_dir / "config.json",
+        }
         local_fp32_model = self.model_dir / "onnx" / "model.fp32.onnx"
+        self.use_local_bundle = local_fp32_model.is_file() and all(
+            path.is_file() for path in self.native_tokenizer.values()
+        )
         self.fp32_model = (
             local_fp32_model
-            if local_fp32_model.is_file()
+            if self.use_local_bundle
             else self.android_model_repository
             / "artifacts/vpcd/fp32-fixed-shape/cpu/model.onnx"
         )
@@ -81,19 +91,11 @@ class VpcdAdapter:
             recipe: Canonical configuration selecting whether calibration is required.
 
         Returns:
-            Source roles mapped to local or tracked Android fallback files.
+            Source roles mapped to local or in-repo Android fallback files.
         """
-        native = {
-            "tokenizer_model": self.model_dir / "sentencepiece.bpe.model",
-            "tokenizer_config": self.model_dir / "tokenizer_config.json",
-            "special_tokens": self.model_dir / "special_tokens_map.json",
-            "vocabulary": self.model_dir / "dict.txt",
-            "generation_config": self.model_dir / "generation_config.json",
-            "model_config": self.model_dir / "config.json",
-        }
         sources = {"model": self.fp32_model}
-        if all(path.is_file() for path in native.values()):
-            sources.update(native)
+        if self.use_local_bundle:
+            sources.update(self.native_tokenizer)
         else:
             sources.update(
                 {
