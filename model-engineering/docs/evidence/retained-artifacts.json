@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "recorded_from_clean_rebuild": "2026-07-16",
+  "device": "Samsung Galaxy S23 (Family)",
+  "qairt_version": "2.45",
+  "artifacts": [
+    {
+      "artifact_id": "zipformer__q-aimet-int8-int16-encoder-matmul__s-enc1x2009x80-dec1x2-join1x512__c-aihub-qnn-htp-encoder",
+      "compile_input_checksum": "af88f55d3a287d3059ca7813b515d20173387a6762aee9bbb1b668a73b041429",
+      "compiled_package_checksum": "ff1572ca3be7758e552dab4dd0315ecfb4fe8cb954e14dddbaadd64bd450453b",
+      "compiled_onnx_checksum": "8568fdc6902679c5eda866c7ea5ce82a203a2d79a628c8d89d838e353539415d",
+      "compile_job_id": "jp1vnn07p",
+      "target_model_id": "mqep43d7m",
+      "truncate_64bit_io": true,
+      "hosted_inference_job_ids": [
+        "jpy7oynrp",
+        "jgo4l9m45",
+        "jgdzdm0l5",
+        "jgdzdm8l5",
+        "jgk92k4o5"
+      ],
+      "hosted_parity": "5/5"
+    },
+    {
+      "artifact_id": "vpcd__q-aimet-int8-int16-encoder-matmul__s-src1x384-dec1x64__c-aihub-qnn-htp-model",
+      "compile_input_checksum": "b44f5db3d1ad9054425c6965096e734778d4653a71f2cac4a0a946b91a5a2e19",
+      "compiled_package_checksum": "6a6b8f0995812373c795dc35e17f88bf888744fc695d5586b5c3949d95c7863d",
+      "compiled_onnx_checksum": "c2886b67e06461ddb9d8ee311afa7ef7bf4c48dc17fc9b27b5f26102a2384cb4",
+      "compile_job_id": "jgn71e3rp",
+      "target_model_id": "mqpyjggoq",
+      "truncate_64bit_io": true,
+      "hosted_inference_job_ids": [
+        "j5w1y9ozg",
+        "jp1vo8xlp",
+        "jp49exll5",
+        "jp3wo4jz5",
+        "jgo4d1zd5"
+      ],
+      "hosted_parity": "5/5"
+    }
+  ]
+}
