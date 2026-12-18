@@ -34,13 +34,13 @@ VPCD và Zipformer dùng chung model-independent AIMET service và calibration p
 
 Configuration `fp32-fixed-shape` dùng cùng source length 384 và decoder length 64 làm control, đồng thời explicit-skip quantize/compile. Refactor không mở rộng decoder coverage, không thêm policy thử nghiệm và không đưa ra claim latency mới.
 
-Local quantized benchmark dùng explicit QDQ được khôi phục strict từ cùng encodings và allowlist 96 encoder MatMul. QDQ không phải compile source hoặc Android artifact. Xem [benchmark guide](benchmarking.md#chạy-local-benchmark) để tái tạo parity `500/500`, full-output gate và CPU/CUDA placement.
+Local quantized benchmark dùng explicit QDQ được khôi phục strict từ cùng encodings và allowlist 96 encoder MatMul. QDQ không phải compile source hoặc Android artifact. Xem [benchmark guide](../benchmarking/vlsp.md#chạy-local-benchmark) để tái tạo parity `500/500`, full-output gate và CPU/CUDA placement.
 
 ## Qualcomm HTP compatibility đã kiểm chứng
 
 Canonical package dùng MinMax, signed 8-bit weight, symmetric signed 16-bit activation và `per_channel=False`. Service tắt toàn bộ quantizer rồi name-allowlist đúng 96 encoder MatMul. Symmetry chỉ được ép trên activation quantizer; initializer-weight quantizer giữ đúng asymmetric encoding đã hiệu chỉnh. Package có 168 activation encodings, tất cả offset `-32768`, và 72 initializer-weight encodings; decoder và language-model head không có encoding.
 
-Encoder attention-mask condition dùng `Cast(attention_mask, INT32) → Equal(0)` để giữ ngữ nghĩa mask nhị phân mà không tạo floating-point-to-boolean Cast bị HTP từ chối. Clean rebuild đạt local full-output parity 100/100, first-five top-1 500/500, compile job `jgn71e3rp` thành công và hosted top-1 parity 5/5. Chi tiết nằm trong [báo cáo VLSP](evidence/2026-07-15-vlsp100-quantization-compile.md).
+Encoder attention-mask condition dùng `Cast(attention_mask, INT32) → Equal(0)` để giữ ngữ nghĩa mask nhị phân mà không tạo floating-point-to-boolean Cast bị HTP từ chối. Clean rebuild đạt local full-output parity 100/100, first-five top-1 500/500, compile job `jgn71e3rp` thành công và hosted top-1 parity 5/5. Chi tiết nằm trong [báo cáo VLSP](../evidence/2026-07-15-vlsp100-quantization-compile.md).
 
 Post-compile Android input là cặp `model.onnx` chứa `EPContext` và adjacent `model.bin`. Tokenizer, ID maps và autoregressive loop vẫn là CPU support components; AIMET package trước compile không phải deployment package. Xem [artifact taxonomy](architecture.md#phân-biệt-các-artifact) và [operations guide](aihub-android-operations.md).
 

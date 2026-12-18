@@ -57,6 +57,7 @@ function Get-CanonicalMarkdownFiles {
     $roots = @(
         "README.md",
         "AGENTS.md",
+        "model-engineering/README.md",
         "modelassets/README.md"
     )
 

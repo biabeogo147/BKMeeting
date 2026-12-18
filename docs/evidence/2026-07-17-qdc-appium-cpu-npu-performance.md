@@ -147,4 +147,4 @@ build/qdc-benchmark/qdc-results/zipformer/
 build/qdc-benchmark/qdc-results/vpcd/
 ```
 
-Các file lớn và raw device logs không được track trong Git. Canonical provenance nằm trong [retained artifact record](retained-artifacts.json); Android harness và execution contract nằm trong [BKMeeting QDC benchmark guide](../../../BKMeeting/docs/qdc-appium-benchmark.md).
+Các file lớn và raw device logs không được track trong Git. Canonical provenance nằm trong [retained artifact record](retained-artifacts.json); Android harness và execution contract nằm trong [BKMeeting QDC benchmark guide](../benchmarking/qdc-appium-benchmark.md).

@@ -1,6 +1,8 @@
 # Tái tạo benchmark VLSP 100 mẫu
 
-Tài liệu này là nguồn hướng dẫn canonical để tái tạo protocol của [báo cáo quantization và compile ngày 2026-07-15](evidence/2026-07-15-vlsp100-quantization-compile.md). Mục tiêu là tái tạo cùng model, dataset split, recipe, graph contract và quality gate. Latency được đo lại trên host hiện tại và không phải khớp tuyệt đối với số lịch sử.
+Chạy các lệnh Python từ `model-engineering/` trong môi trường đã có package hoặc đặt `PYTHONPATH=src` cho phiên làm việc. Đường dẫn `build/` của Python nằm trong module này.
+
+Tài liệu này là nguồn hướng dẫn canonical để tái tạo protocol của [báo cáo quantization và compile ngày 2026-07-15](../evidence/2026-07-15-vlsp100-quantization-compile.md). Mục tiêu là tái tạo cùng model, dataset split, recipe, graph contract và quality gate. Latency được đo lại trên host hiện tại và không phải khớp tuyệt đối với số lịch sử.
 
 ## Bức tranh tổng thể
 
@@ -18,7 +20,7 @@ VLSP parquet
 CLI công khai:
 
 ```bash
-python -m model_pipeline benchmark-vlsp \
+python -m model_engineering benchmark-vlsp \
   --model <zipformer|vpcd|all> \
   --dataset-root "$VLSP_PARQUET_ROOT" \
   --build-root build/vlsp-benchmark \
@@ -40,7 +42,7 @@ python -m model_pipeline benchmark-vlsp \
 
 Benchmark cần:
 
-- Zipformer FP32 encoder, decoder, joiner và token table theo layout trong [getting started](getting-started.md);
+- Zipformer FP32 encoder, decoder, joiner và token table theo layout trong [getting started](../model-engineering/getting-started.md);
 - VPCD FP32 model và tokenizer/config gốc;
 - ít nhất hai VLSP parquet shards theo thứ tự tên ổn định;
 - AIMET service đang healthy và mount repository vào `/workspace`;
@@ -53,7 +55,7 @@ Benchmark cần:
 Local dry-run không đọc dataset, không gọi AIMET và không tạo file:
 
 ```bash
-python -m model_pipeline benchmark-vlsp \
+python -m model_engineering benchmark-vlsp \
   --model all \
   --dataset-root "$VLSP_PARQUET_ROOT" \
   --build-root build/vlsp-benchmark \
@@ -67,7 +69,7 @@ JSON phải liệt kê hai model, hai artifact ID/model, dataset `24/100`, provi
 Cloud dry-run phải khai báo intent rõ ràng dù không tạo job:
 
 ```bash
-python -m model_pipeline benchmark-vlsp \
+python -m model_engineering benchmark-vlsp \
   --model all \
   --dataset-root "$VLSP_PARQUET_ROOT" \
   --build-root build/vlsp-benchmark \
@@ -84,7 +86,7 @@ Trong dry-run, `writes=false` và `cloud_calls=false`. Không có job ID nào đ
 ## Chạy local benchmark
 
 ```bash
-python -m model_pipeline benchmark-vlsp \
+python -m model_engineering benchmark-vlsp \
   --model all \
   --dataset-root "$VLSP_PARQUET_ROOT" \
   --build-root build/vlsp-benchmark \
@@ -143,7 +145,7 @@ VLSP không có punctuation/capitalization ground truth phù hợp, nên VPCD đ
 Compile thật:
 
 ```bash
-python -m model_pipeline benchmark-vlsp \
+python -m model_engineering benchmark-vlsp \
   --model all \
   --dataset-root "$VLSP_PARQUET_ROOT" \
   --build-root build/vlsp-benchmark \
@@ -167,7 +169,7 @@ Downloaded package phải có:
 Hosted validation thật:
 
 ```bash
-python -m model_pipeline benchmark-vlsp \
+python -m model_engineering benchmark-vlsp \
   --model all \
   --dataset-root "$VLSP_PARQUET_ROOT" \
   --build-root build/vlsp-benchmark \
@@ -191,7 +193,7 @@ Mỗi successful hosted input lưu cả input checksum, output checksum và outp
 build/vlsp-benchmark/
 ├── dataset/
 ├── environment.json
-├── model-pipeline/
+├── model-engineering/
 ├── zipformer/
 │   ├── local/
 │   ├── compile/
@@ -210,7 +212,7 @@ Một step chỉ resume khi input digest và checksum của mọi evidence file 
 Muốn clean rerun, dùng build root mới:
 
 ```bash
-python -m model_pipeline benchmark-vlsp \
+python -m model_engineering benchmark-vlsp \
   --model all \
   --dataset-root "$VLSP_PARQUET_ROOT" \
   --build-root build/vlsp-benchmark-clean \
@@ -230,7 +232,7 @@ Các giá trị cần khớp để gọi là tái tạo cùng protocol:
 
 Latency CPU/CUDA phụ thuộc CPU/GPU, driver, ONNX Runtime, thermal state và background load. Hãy báo cáo số mới cùng `environment.json`; không thay số lịch sử chỉ vì một lần chạy mới khác latency.
 
-Các số CPU/CUDA local không được dùng để suy diễn NPU speedup. `EPContext` không chạy trên local CPU/NVIDIA GPU. Benchmark Android CPU–NPU và app end-to-end thuộc boundary khác, được mô tả trong [AI Hub → Android operations](aihub-android-operations.md).
+Các số CPU/CUDA local không được dùng để suy diễn NPU speedup. `EPContext` không chạy trên local CPU/NVIDIA GPU. Benchmark Android CPU–NPU và app end-to-end thuộc boundary khác, được mô tả trong [AI Hub → Android operations](../model-engineering/aihub-android-operations.md).
 
 ## Lỗi thường gặp
 

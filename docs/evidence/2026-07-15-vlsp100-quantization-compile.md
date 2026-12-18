@@ -117,7 +117,7 @@ Machine-readable evidence nằm dưới `build/evaluation/`, `build/model-pipeli
 
 ## Cách tái tạo protocol
 
-Dùng CLI và checklist trong [hướng dẫn benchmark VLSP 100 mẫu](../benchmarking.md). `--through local` dựng split 24/100, prepare, quantize và so sánh FP32/QDQ trên local. `--through compile` thực hiện thêm AI Hub compile và downloaded-package validation. `--through hosted` thực hiện thêm đúng 5 hosted inputs/model.
+Dùng CLI và checklist trong [hướng dẫn benchmark VLSP 100 mẫu](../benchmarking/vlsp.md). `--through local` dựng split 24/100, prepare, quantize và so sánh FP32/QDQ trên local. `--through compile` thực hiện thêm AI Hub compile và downloaded-package validation. `--through hosted` thực hiện thêm đúng 5 hosted inputs/model.
 
 Các latency trong báo cáo này là quan sát lịch sử của môi trường ghi ở đầu tài liệu, không phải golden latency. Một lần tái tạo hợp lệ phải khớp source/dataset/recipe/checksum, graph contract và quality gate; latency mới phải được báo cáo cùng environment evidence của lần chạy mới.
 

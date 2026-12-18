@@ -25,11 +25,11 @@ BKMeeting owns Android runtime, Gradle packaging, UI, and physical-device valida
 
 ## Canonical Docs
 
-- `docs/architecture.md`
-- `docs/source-code-guide.md`
-- `docs/aihub-android-operations.md`
-- `docs/zipformer-recipe.md`
-- `docs/vpcd-recipe.md`
+- `docs/model-engineering/architecture.md`
+- `docs/model-engineering/source-code-guide.md`
+- `docs/model-engineering/aihub-android-operations.md`
+- `docs/model-engineering/zipformer-recipe.md`
+- `docs/model-engineering/vpcd-recipe.md`
 - `docs/evidence/2026-07-19-android-model-repository-handoff.md`
 
 ## Tasks
@@ -44,12 +44,14 @@ BKMeeting owns Android runtime, Gradle packaging, UI, and physical-device valida
 
 ## Verification Gates
 
+Run from `model-engineering/`.
+
 ```bash
 pytest
 python -m compileall -q src
-python -m model_pipeline android-model-repository \
+python -m model_engineering android-model-repository \
   --build-root build/android-integration \
-  --destination <BKMEETING_ROOT>/modelassets/src/main/assets/model-repository \
+  --destination ../modelassets/src/main/assets/model-repository \
   --dry-run
 git diff --check
 ```

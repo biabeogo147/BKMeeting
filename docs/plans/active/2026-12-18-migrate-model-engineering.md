@@ -32,8 +32,8 @@ README.md, AGENTS.md, modelassets/README.md, docs/README.md, kiến trúc và h�
 - [x] 1. Nhập phiên bản Python và đối chiếu danh sách tệp.
 - [x] 2. Đồng bộ tên package, CLI, Docker và test.
 - [x] 3. Sửa đường dẫn model và kiểm tra với cây giả.
-- [ ] 4. Sao chép dữ liệu chọn lọc và đối chiếu SHA-256.
-- [ ] 5. Hợp nhất tài liệu, quy tắc và kiểm tra liên kết.
+- [x] 4. Sao chép dữ liệu chọn lọc và đối chiếu SHA-256.
+- [x] 5. Hợp nhất tài liệu, quy tắc và kiểm tra liên kết.
 - [ ] 6. Smoke CLI, đường dẫn, checksum và công cụ.
 - [ ] 7. Rà soát diff, tên, dữ liệu nhạy cảm và đóng kế hoạch.
 
@@ -50,3 +50,7 @@ Quay lại nhánh gốc hoặc đảo từng commit. Cách ly riêng dữ liệu
 - 2. Import từ src/model_engineering và CLI --help đã đạt trong speech2text.
 
 - 3. 11 smoke tests CLI và đường dẫn đạt, gồm nguồn thiếu và VPCD cục bộ chưa đủ.
+
+- 4. 13 JSON và 2 ZIP khớp SHA-256, Git bỏ qua toàn bộ. Danh sách tại model-engineering/build/migration-sha256.json.
+
+- 5. Kiểm tra tài liệu và fixture đạt, 47 tệp Markdown, 0 cảnh báo. Đã giữ riêng hai kế hoạch benchmark trùng tên.

@@ -2,23 +2,30 @@
 
 Đây là entrypoint canonical cho developer và agent. `docs/report/**` là module báo cáo độc lập và không dùng để suy ra current runtime truth.
 
+## Tìm theo công việc
+
+- **Model Engineering** · [Chỉ mục](model-engineering/README.md) · [Kiến trúc](model-engineering/architecture.md) · [Zipformer](model-engineering/zipformer-recipe.md) · [VPCD](model-engineering/vpcd-recipe.md)
+- **Android** · [Luồng xử lý](android/source-code-guide.md) · [Cấu hình](android/runtime-configuration.md) · [Kiểm thử](android/testing.md)
+- **Benchmarking** · [VLSP](benchmarking/vlsp.md) · [QDC Appium](benchmarking/qdc-appium-benchmark.md)
+- **Nghiên cứu** · [Bằng chứng](evidence/README.md) · [Kế hoạch](plans/README.md)
+
 ## Reading order
 
 1. [Root README](../README.md)
 2. [Working agreement](../AGENTS.md)
 3. [Getting started](getting-started.md)
 4. [Architecture](architecture.md)
-5. [Source-code guide](source-code-guide.md)
-6. [Runtime configuration](runtime-configuration.md)
-7. [Testing](testing.md)
-8. [Qualcomm NPU operations](qualcomm-npu-operations.md)
-9. [QDC Appium benchmark](qdc-appium-benchmark.md)
+5. [Source-code guide](android/source-code-guide.md)
+6. [Runtime configuration](android/runtime-configuration.md)
+7. [Testing](android/testing.md)
+8. [Qualcomm NPU operations](android/qualcomm-npu-operations.md)
+9. [QDC Appium benchmark](benchmarking/qdc-appium-benchmark.md)
 10. [Evidence](evidence/README.md)
 
 ## Learning paths
 
 - UI/runtime: architecture → source guide → runtime configuration → testing.
-- Model integration: upstream docs → model repository contract → Qualcomm operations.
+- Model integration: Model Engineering → model repository contract → Qualcomm operations.
 - QNN/device: Qualcomm operations → testing → QDC benchmark.
 - Agent executing work: working agreement → active plan → owning canonical docs.
 

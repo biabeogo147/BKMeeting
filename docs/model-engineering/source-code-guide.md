@@ -1,11 +1,13 @@
 # Source-code guide
 
+Chạy các lệnh Python từ `model-engineering/` trong môi trường đã có package hoặc đặt `PYTHONPATH=src` cho phiên làm việc. Đường dẫn `build/` của Python nằm trong module này.
+
 Guide này giải thích thứ tự đọc và cách lần theo một request, không thay thế docstring hay liệt kê toàn bộ symbol. Bắt đầu sau khi đã chạy [getting started](getting-started.md) và hiểu [architecture](architecture.md).
 
 ## Call chain chuẩn
 
 ```text
-src/model_pipeline/__main__.py
+src/model_engineering/__main__.py
 → cli.main
 → models.get_recipe
 → runtime.run_pipeline
@@ -17,7 +19,7 @@ src/model_pipeline/__main__.py
 
 ### 1. `__main__.py` và `cli.py`
 
-`python -m model_pipeline` đi vào `cli.main`. Parser sở hữu duy nhất public command `run`, model/configuration allowlist, `--through`, paths, device và `--dry-run`.
+`python -m model_engineering` đi vào `cli.main`. Parser sở hữu duy nhất public command `run`, model/configuration allowlist, `--through`, paths, device và `--dry-run`.
 
 Đọc `cli.py` để trả lời:
 
@@ -26,7 +28,7 @@ src/model_pipeline/__main__.py
 - stage cuối được biểu diễn thế nào;
 - lúc nào import runtime nặng mới xảy ra.
 
-Test đầu tiên: `test/test_model_pipeline_cli.py`.
+Test đầu tiên: `test/test_model_engineering_cli.py`.
 
 ### 2. `models.get_recipe` và model `recipe.py`
 
@@ -34,7 +36,7 @@ Test đầu tiên: `test/test_model_pipeline_cli.py`.
 
 Đọc recipe trước adapter. Nếu chưa biết fixed shape, quantize action, compile scope hoặc graph contract mong đợi, phần còn lại của code dễ bị hiểu sai.
 
-Tests: `test_model_pipeline_recipes.py` và `test_model_pipeline_core.py`.
+Tests: `test_model_engineering_recipes.py` và `test_model_engineering_core.py`.
 
 ### 3. `runtime.run_pipeline`
 
@@ -65,7 +67,7 @@ sources
 
 Mỗi stage action gọi adapter/integration, sau đó giao output cho `StageRunner`. Pipeline không được đếm MatMul, build tokenizer hay biết AIMET encoding semantics.
 
-Tests: `test_model_pipeline_flow.py` cho end-to-end fake client và `test_model_pipeline_boundaries.py` cho import direction.
+Tests: `test_model_engineering_flow.py` cho end-to-end fake client và `test_model_engineering_boundaries.py` cho import direction.
 
 ### 5. `ModelAdapter` protocol
 
@@ -133,7 +135,7 @@ Tests: `test_aimet_service_contract.py` trước, rồi graph-contract test củ
 3. `core/runner.py`: stage directory, cache match, output confinement.
 4. `core/manifest.py`: component/provenance/validation serialization.
 
-Một thay đổi core thường ảnh hưởng mọi model. Viết focused test trong `test_model_pipeline_core.py`, chạy boundary/flow tests, rồi cả suite.
+Một thay đổi core thường ảnh hưởng mọi model. Viết focused test trong `test_model_engineering_core.py`, chạy boundary/flow tests, rồi cả suite.
 
 ## Dataset và evaluation
 
@@ -161,7 +163,7 @@ Không sửa model graph để chữa lỗi report.
 
 Model adapter chỉ khai `CompileInput`; integration không quyết định operator nào được quantize. Khi cloud job lỗi, lưu job ID và error trước khi thay graph. Không resubmit lớn chỉ vì local process timeout nếu cloud job còn chạy.
 
-Tests: `test_model_pipeline_integrations.py`, dùng fake client trước khi gọi cloud.
+Tests: `test_model_engineering_integrations.py`, dùng fake client trước khi gọi cloud.
 
 ## Android integration boundary
 
@@ -214,7 +216,7 @@ Khi thêm model configuration hoặc thay adapter:
 7. chạy local parity trước compile;
 8. nếu bytes/shape/scope đổi, tạo evidence AI Hub và Android mới.
 
-Nếu muốn biết lệnh chạy, quay lại [getting started](getting-started.md). Nếu muốn biết trạng thái model hiện tại, đọc [evidence report](evidence/2026-07-15-vlsp100-quantization-compile.md).
+Nếu muốn biết lệnh chạy, quay lại [getting started](getting-started.md). Nếu muốn biết trạng thái model hiện tại, đọc [evidence report](../evidence/2026-07-15-vlsp100-quantization-compile.md).
 Model-level device benchmark đi theo call chain riêng:
 
 ```text

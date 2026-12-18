@@ -89,7 +89,16 @@ def test_adapters_resolve_sources_from_shared_canonical_model_repository(tmp_pat
 
 @pytest.mark.parametrize(("family", "adapter"), [("zipformer", ZipformerAdapter), ("vpcd", VpcdAdapter)])
 def test_missing_bundle_fails_before_preparation(tmp_path: Path, family, adapter) -> None:
-    """Check an empty module reports missing files without running a model."""
+    """Check an empty module reports missing files without running a model.
+
+    Args:
+        tmp_path: Temporary directory for an isolated checkout.
+        family: Model family whose FP32 sources are missing.
+        adapter: Adapter class for the selected family.
+
+    Returns:
+        None.
+    """
     module = tmp_path / "checkout" / "model-engineering"
     module.mkdir(parents=True)
     pipeline = ModelPipeline(

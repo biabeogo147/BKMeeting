@@ -1,13 +1,13 @@
 # Qualcomm NPU Operations
 
-Tài liệu này bắt đầu tại Android handoff. Quantization và compile thuộc `quantized-viet-asr-model`.
+Tài liệu này bắt đầu tại Android handoff. Quantization và compile thuộc `model-engineering`.
 
 ## Materialize repository
 
 ```bash
-python -m model_pipeline android-model-repository \
+python -m model_engineering android-model-repository \
   --build-root build/android-integration \
-  --destination <BKMEETING_ROOT>/modelassets/src/main/assets/model-repository
+  --destination ../modelassets/src/main/assets/model-repository
 ```
 
 Lệnh stage toàn bộ output rồi promote nguyên tử. Mismatch retained checksum, unsafe path hoặc thiếu component phải dừng.

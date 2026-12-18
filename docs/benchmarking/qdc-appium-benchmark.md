@@ -83,7 +83,7 @@ test ZIP: Zipformer hoặc VPCD. Không upload CPU app APK, QNN main-app AAB/APK
 hoặc cả hai model ZIP trong cùng job.
 
 Generated APK/ZIP/results nằm trong ignored `build/`. Xem
-[Qualcomm NPU operations](qualcomm-npu-operations.md#package-surfaces) để phân
+[Qualcomm NPU operations](../android/qualcomm-npu-operations.md#package-surfaces) để phân
 biệt Automated Job package với CPU APK và QNN main-app split package.
 
 Nếu activity báo `FAILED`, kiểm tra `ModelBenchmark` trong Android log trước khi gửi lại job. Lỗi path hoặc checksum là host-contract failure và phải được sửa, rebuild rồi repackage; không được coi là lỗi model/NPU.
@@ -117,4 +117,4 @@ NPU có canonical artifact ID riêng; provenance yêu cầu một identity ổn 
 ba repetitions của từng representation, một payload checksum chung, một device
 fingerprint, quality contract đạt và strict HTP placement.
 
-Xem [canonical integration evidence](evidence/2026-07-19-canonical-model-main-app-integration.md).
+Xem [canonical integration evidence](../evidence/2026-07-19-canonical-model-main-app-integration.md).

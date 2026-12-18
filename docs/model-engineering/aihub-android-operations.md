@@ -1,5 +1,7 @@
 # Qualcomm AI Hub → Android Operations
 
+Chạy các lệnh Python từ `model-engineering/` trong môi trường đã có package hoặc đặt `PYTHONPATH=src` cho phiên làm việc. Đường dẫn `build/` của Python nằm trong module này.
+
 Tài liệu này mô tả boundary từ validated model package đến repository mà BKMeeting consume.
 
 ## Artifact truth
@@ -36,25 +38,27 @@ CLI benchmark dùng stop point tích lũy:
 - `--through compile` chạy local benchmark trước, compile canonical AIMET package, download và validate `EPContext + model.bin`, rồi dừng;
 - `--through hosted` thực hiện thêm đúng 5 hosted inputs/model.
 
-Cả hai bắt buộc `--submit-cloud`, device và QAIRT version. QDQ chỉ là local benchmark representation và không được gửi làm canonical compile input. Xem [hướng dẫn tái tạo benchmark](benchmarking.md#compile-và-hosted-validation).
+Cả hai bắt buộc `--submit-cloud`, device và QAIRT version. QDQ chỉ là local benchmark representation và không được gửi làm canonical compile input. Xem [hướng dẫn tái tạo benchmark](../benchmarking/vlsp.md#compile-và-hosted-validation).
 
 ## Materialize canonical repository
+
+Lệnh xuất thật cần `build/qdc-benchmark/payload/<model>/benchmark-manifest.json` và toàn bộ thành phần đúng checksum cho cả `zipformer` và `vpcd`. Hai ZIP trong `retained/` là nguồn biên dịch, không thay thế payload. Khi thiếu payload, giữ nguyên kho Android hiện có và dùng công cụ kiểm tra từ gốc BKMeeting. Dry-run chỉ liệt kê cấu hình, không kiểm tra dữ liệu đầu vào.
 
 Dry-run:
 
 ```bash
-python -m model_pipeline android-model-repository \
+python -m model_engineering android-model-repository \
   --build-root build/android-integration \
-  --destination <BKMEETING_ROOT>/modelassets/src/main/assets/model-repository \
+  --destination ../modelassets/src/main/assets/model-repository \
   --dry-run
 ```
 
 Promote:
 
 ```bash
-python -m model_pipeline android-model-repository \
+python -m model_engineering android-model-repository \
   --build-root build/android-integration \
-  --destination <BKMEETING_ROOT>/modelassets/src/main/assets/model-repository
+  --destination ../modelassets/src/main/assets/model-repository
 ```
 
 Materializer:
@@ -77,11 +81,11 @@ BKMeeting không nhận model path từ config hoặc UI. `model-index.json` và
 
 Canonical Android docs:
 
-- [BKMeeting documentation index](../../BKMeeting/docs/README.md)
-- [Android architecture](../../BKMeeting/docs/architecture.md)
-- [Model repository contract](../../BKMeeting/modelassets/README.md)
-- [Qualcomm NPU operations](../../BKMeeting/docs/qualcomm-npu-operations.md)
-- [QDC benchmark](../../BKMeeting/docs/qdc-appium-benchmark.md)
+- [BKMeeting documentation index](../README.md)
+- [Android architecture](../architecture.md)
+- [Model repository contract](../../modelassets/README.md)
+- [Qualcomm NPU operations](../android/qualcomm-npu-operations.md)
+- [QDC benchmark](../benchmarking/qdc-appium-benchmark.md)
 
 ## Acceptance
 
@@ -90,9 +94,9 @@ Host gates:
 ```bash
 pytest
 python -m compileall -q src
-python -m model_pipeline android-model-repository \
+python -m model_engineering android-model-repository \
   --build-root build/android-integration \
-  --destination <BKMEETING_ROOT>/modelassets/src/main/assets/model-repository \
+  --destination ../modelassets/src/main/assets/model-repository \
   --dry-run
 ```
 
@@ -110,11 +114,11 @@ CPU và NPU là hai artifact canonical khác nhau. Benchmark provenance yêu c�
 manifest checksum cho toàn comparison và cùng device fingerprint; không yêu cầu hai
 representations dùng chung artifact ID.
 
-Kết quả canonical gần nhất nằm trong [Android repository handoff evidence](evidence/2026-07-19-android-model-repository-handoff.md):
+Kết quả canonical gần nhất nằm trong [Android repository handoff evidence](../evidence/2026-07-19-android-model-repository-handoff.md):
 
 - Zipformer encoder: FP32 CPU / QNN HTP median speedup `1.255×`.
 - VPCD một model invocation: FP32 CPU / QNN HTP median speedup `3.780×`.
 
 ## Ownership
 
-`quantized-viet-asr-model` owns artifact bytes, graph/shape/scope, provenance, index/manifests and fixtures. BKMeeting owns Android resolver, Gradle filtering, providers, strict device validation, UI and release delivery. Neither side may infer backend from folder name.
+`model-engineering` owns artifact bytes, graph/shape/scope, provenance, index/manifests and fixtures. BKMeeting owns Android resolver, Gradle filtering, providers, strict device validation, UI and release delivery. Neither side may infer backend from folder name.

@@ -1,6 +1,12 @@
 # BKMeeting
 
-BKMeeting là Android runtime cho nhận dạng tiếng Việt bằng Zipformer và khôi phục dấu câu bằng VPCD. Repo sở hữu giao diện, streaming orchestration, ONNX Runtime provider wiring, model packaging và bằng chứng chạy trên thiết bị. `quantized-viet-asr-model` sở hữu model preparation, quantization và Qualcomm AI Hub compilation.
+BKMeeting kết hợp [Model Engineering](model-engineering/README.md) và ứng dụng Android nhận dạng tiếng Việt. Zipformer tạo bản chép lời, VPCD khôi phục dấu câu. Python chuẩn bị và kiểm tra mô hình, Android dùng cùng kho artifact cho CPU và Qualcomm HTP.
+
+## Làm việc trong một repo
+
+- Chạy Python từ `model-engineering/`. Kiểm tra CLI bằng `PYTHONPATH=src python -m model_engineering --help`.
+- Chạy Gradle và các lệnh trong `tools/` từ gốc BKMeeting, trừ khi hướng dẫn ghi thư mục khác.
+- `modelassets/src/main/assets/model-repository/` chứa bốn artifact triển khai ngoài Git. CLI Python có thể đọc bộ FP32 tại đây khi thiếu nguồn cục bộ. Xem [cách kiểm tra dữ liệu](docs/getting-started.md).
 
 ## Start here
 
@@ -8,9 +14,9 @@ BKMeeting là Android runtime cho nhận dạng tiếng Việt bằng Zipformer 
 2. [Documentation index](docs/README.md)
 3. [Getting started](docs/getting-started.md)
 4. [Architecture](docs/architecture.md)
-5. [Source-code guide](docs/source-code-guide.md)
+5. [Source-code guide](docs/android/source-code-guide.md)
 
-Clean clone không tự có model binary. Trước khi build, materialize repository canonical từ `quantized-viet-asr-model` vào `modelassets/src/main/assets/model-repository/`.
+Clean clone không tự có model binary. Trước khi build, materialize repository canonical từ `model-engineering` vào `modelassets/src/main/assets/model-repository/`.
 
 ## Runtime surfaces
 
@@ -31,12 +37,12 @@ App chính không cho chọn model bằng display name. Build surface quyết đ
 ./gradlew :app:bundleQnnOfficialArm64Debug
 ```
 
-Build thành công chỉ chứng minh package contract. QNN HTP cần strict proof trên Snapdragon; xem [Qualcomm NPU operations](docs/qualcomm-npu-operations.md).
+Build thành công chỉ chứng minh package contract. QNN HTP cần strict proof trên Snapdragon; xem [Qualcomm NPU operations](docs/android/qualcomm-npu-operations.md).
 
 ## Canonical documentation
 
-- [Runtime configuration](docs/runtime-configuration.md)
-- [Testing](docs/testing.md)
-- [QDC Appium benchmark](docs/qdc-appium-benchmark.md)
+- [Runtime configuration](docs/android/runtime-configuration.md)
+- [Testing](docs/android/testing.md)
+- [QDC Appium benchmark](docs/benchmarking/qdc-appium-benchmark.md)
 - [Retained evidence](docs/evidence/README.md)
 - [Model repository contract](modelassets/README.md)

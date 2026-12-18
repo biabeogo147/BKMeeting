@@ -1,23 +1,23 @@
 # Tài liệu Model Pipeline
 
-Đây là điểm bắt đầu canonical cho dev mới của `quantized-viet-asr-model`. Repo sở hữu việc chuẩn bị model, quantization, validation, Qualcomm AI Hub compile, evidence và đóng gói artifact cho BKMeeting; repo không sở hữu Android runtime.
+Đây là điểm bắt đầu canonical cho dev mới của `model-engineering`. Module phụ trách việc chuẩn bị model, quantization, validation, Qualcomm AI Hub compile, evidence và đóng gói artifact cho BKMeeting; Android runtime nằm trong app/.
 
 ## Tuyến đọc chung
 
 Đọc theo thứ tự sau trước khi thay đổi source:
 
-1. [Root README](../README.md) — mục tiêu repo và CLI công khai.
-2. [Working agreement](../AGENTS.md) — lifecycle plan, quy tắc docs, naming và verification.
+1. [Root README](../../model-engineering/README.md) — mục tiêu repo và CLI công khai.
+2. [Working agreement](../../AGENTS.md) — lifecycle plan, quy tắc docs, naming và verification.
 3. [Getting started](getting-started.md) — dựng môi trường và chạy cả Zipformer/VPCD đến local validation.
 4. [Architecture](architecture.md) — boundaries, stage flow, artifact lifecycle và execution target.
 5. [Source-code guide](source-code-guide.md) — lần theo call chain từ CLI tới model/integration.
 6. [Zipformer recipe](zipformer-recipe.md) hoặc [VPCD recipe](vpcd-recipe.md) — graph và quantization contract riêng từng model.
-7. [Tái tạo benchmark VLSP 100 mẫu](benchmarking.md) — chạy lại local, compile và hosted protocol bằng CLI công khai.
+7. [Tái tạo benchmark VLSP 100 mẫu](../benchmarking/vlsp.md) — chạy lại local, compile và hosted protocol bằng CLI công khai.
 8. [AI Hub → Android operations](aihub-android-operations.md) — compile, hosted validation và handoff boundary.
-9. [Báo cáo VLSP](evidence/2026-07-15-vlsp100-quantization-compile.md) cùng [retained artifact record](evidence/retained-artifacts.json) — trạng thái thực nghiệm hiện tại.
-10. [Canonical Android repository handoff](evidence/2026-07-19-android-model-repository-handoff.md) — kết quả Android model-level mới nhất trên Snapdragon 8 Gen 2, gồm latency, memory, quality và strict HTP placement.
+9. [Báo cáo VLSP](../evidence/2026-07-15-vlsp100-quantization-compile.md) cùng [retained artifact record](../evidence/retained-artifacts.json) — trạng thái thực nghiệm hiện tại.
+10. [Canonical Android repository handoff](../evidence/2026-07-19-android-model-repository-handoff.md) — kết quả Android model-level mới nhất trên Snapdragon 8 Gen 2, gồm latency, memory, quality và strict HTP placement.
 
-Khi công việc đi vào Android runtime, tiếp tục tại [BKMeeting README](../../BKMeeting/README.md), [working agreement](../../BKMeeting/AGENTS.md), [documentation index](../../BKMeeting/docs/README.md), [architecture](../../BKMeeting/docs/architecture.md) và [Qualcomm NPU operations](../../BKMeeting/docs/qualcomm-npu-operations.md). Các path sibling này mô tả layout workspace mong đợi; chúng không biến BKMeeting thành một phần của package Python.
+Khi công việc đi vào Android runtime, tiếp tục tại [BKMeeting README](../../README.md), [working agreement](../../AGENTS.md), [documentation index](../README.md), [architecture](../architecture.md) và [Qualcomm NPU operations](../android/qualcomm-npu-operations.md).
 
 ## Nhánh đọc theo vai trò
 
@@ -59,7 +59,7 @@ Kết thúc khi phân biệt được AIMET package trước compile, `EPContext
 
 | Mục tiêu | Source bắt đầu | Test bắt đầu | Tài liệu phải đồng bộ |
 |---|---|---|---|
-| Thêm/sửa configuration | `models/<model>/recipe.py` | `test_model_pipeline_recipes.py` | architecture và model recipe |
+| Thêm/sửa configuration | `models/<model>/recipe.py` | `test_model_engineering_recipes.py` | architecture và model recipe |
 | Đổi fixed shape hoặc graph rewrite | `models/<model>/graph.py`, `adapter.py` | graph-contract test của model | architecture và model recipe |
 | Đổi calibration/quantization | `models/<model>/quantization.py`, `models/aimet*.py` | AIMET service và graph-contract tests | getting started và model recipe |
 | Đổi stage/cache/manifest | `core/`, `pipeline.py` | core, boundary và flow tests | architecture và source-code guide |
@@ -84,6 +84,6 @@ Một dev đã hoàn thành onboarding khi có thể:
 
 ## Kế hoạch công việc
 
-- [Active plans](plans/active/README.md) chứa công việc đang thực hiện hoặc bị block.
-- [Plan template](plans/TEMPLATE.md) là contract bắt buộc cho tracked change.
-- [Completed plans](plans/completed/README.md) là operational history, không thay thế canonical docs ở trên.
+- [Active plans](../plans/active/README.md) chứa công việc đang thực hiện hoặc bị block.
+- [Plan template](../plans/TEMPLATE.md) là contract bắt buộc cho tracked change.
+- [Completed plans](../plans/completed/README.md) là operational history, không thay thế canonical docs ở trên.

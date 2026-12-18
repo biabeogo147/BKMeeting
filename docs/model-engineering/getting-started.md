@@ -1,6 +1,8 @@
 # Getting started: chạy local Model Pipeline
 
-Tài liệu này cung cấp bản đồ để dev mới chạy Zipformer và VPCD đến local validation. Nó chỉ mô tả prerequisite và lệnh đặc thù của `quantized-viet-asr-model`; các thao tác Python, Git, Docker hoặc shell cơ bản được giả định là đã biết.
+Chạy các lệnh Python từ `model-engineering/` trong môi trường đã có package hoặc đặt `PYTHONPATH=src` cho phiên làm việc. Đường dẫn `build/` của Python nằm trong module này.
+
+Tài liệu này cung cấp bản đồ để dev mới chạy Zipformer và VPCD đến local validation. Nó chỉ mô tả prerequisite và lệnh đặc thù của `model-engineering`; các thao tác Python, Git, Docker hoặc shell cơ bản được giả định là đã biết.
 
 ## Bức tranh local
 
@@ -19,9 +21,10 @@ Local walkthrough không gọi Qualcomm AI Hub, không cần API token và khôn
 Layout tham chiếu:
 
 ```text
-<WORKSPACE_ROOT>/
-├── quantized-viet-asr-model/
-└── BKMeeting/
+<BKMEETING_ROOT>/
+├── model-engineering/
+├── modelassets/
+└── app/
 ```
 
 Git chỉ chứa source, test, docs và fixture nhỏ. Team cung cấp riêng:
@@ -50,7 +53,7 @@ assets/vietnamese-punc-cap-denorm-v1/
 └── config.json
 ```
 
-Khi local assets không đầy đủ, adapter thử FP32 bundle đã materialize dưới sibling BKMeeting. Đây chỉ là filesystem fallback, không phải downloader. Không trộn component từ các model revision khác nhau và không commit binary/VLSP/output `build/`.
+Khi local assets không đầy đủ, adapter thử FP32 bundle đã materialize trong `modelassets/` của cùng repo. Đây chỉ là filesystem fallback, không phải downloader. Không trộn component từ các model revision khác nhau và không commit binary/VLSP/output `build/`.
 
 ## Runtime contract
 
@@ -77,11 +80,11 @@ Manifest canonical nằm tại:
 build/datasets/vlsp/vlsp-calibration-evaluation-manifest.json
 ```
 
-Nếu cần materialize từ raw shards, gọi `iter_vlsp_rows`, `select_vlsp_calibration_evaluation` và `write_vlsp_calibration_evaluation` trong `model_pipeline.datasets`. Output manifest phải giữ relative audio paths và checksum; VPCD calibration text lấy từ 24 calibration transcriptions.
+Nếu cần materialize từ raw shards, gọi `iter_vlsp_rows`, `select_vlsp_calibration_evaluation` và `write_vlsp_calibration_evaluation` trong `model_engineering.datasets`. Output manifest phải giữ relative audio paths và checksum; VPCD calibration text lấy từ 24 calibration transcriptions.
 
 ## AIMET service
 
-AIMET chạy trong Linux container; host truyền những path nằm dưới repository mount.
+Từ `model-engineering/`, mount riêng thư mục module vào `/workspace`. Adapter trên host đọc model nguồn từ `assets/` hoặc `../modelassets/` và chuẩn bị tệp dưới `build/` trước khi gọi AIMET. Container chỉ nhận đường dẫn đã chuẩn bị trong module.
 
 ```bash
 docker build -t bkmeeting-aimet -f docker/aimet-onnx-ubuntu2204/Dockerfile .
@@ -98,18 +101,18 @@ Service mặc định ở `http://127.0.0.1:18080` và phải trả `status=ok` 
 Dry-run là điểm bắt đầu để kiểm tra recipe, artifact ID và stage list mà không đọc model hoặc gọi service/cloud:
 
 ```bash
-python -m model_pipeline run \
+python -m model_engineering run \
   --model zipformer \
   --configuration aimet-int8-int16-encoder-matmul \
   --through validate \
-  --build-root build/onboarding-model-pipeline \
+  --build-root build/onboarding-model-engineering \
   --dry-run
 
-python -m model_pipeline run \
+python -m model_engineering run \
   --model vpcd \
   --configuration aimet-int8-int16-encoder-matmul \
   --through validate \
-  --build-root build/onboarding-model-pipeline \
+  --build-root build/onboarding-model-engineering \
   --dry-run
 ```
 
@@ -118,11 +121,11 @@ Hai kết quả phải liệt kê `source → prepare → quantize → validate`
 ## Chạy Zipformer đến validate
 
 ```bash
-python -m model_pipeline run \
+python -m model_engineering run \
   --model zipformer \
   --configuration aimet-int8-int16-encoder-matmul \
   --through validate \
-  --build-root build/onboarding-model-pipeline
+  --build-root build/onboarding-model-engineering
 ```
 
 Contract cần thấy:
@@ -137,11 +140,11 @@ Contract cần thấy:
 ## Chạy VPCD đến validate
 
 ```bash
-python -m model_pipeline run \
+python -m model_engineering run \
   --model vpcd \
   --configuration aimet-int8-int16-encoder-matmul \
   --through validate \
-  --build-root build/onboarding-model-pipeline
+  --build-root build/onboarding-model-engineering
 ```
 
 Contract cần thấy:
@@ -182,4 +185,4 @@ Các nhóm lỗi thường gặp:
 
 Đọc [architecture](architecture.md) để hiểu boundaries và [source-code guide](source-code-guide.md) để tìm đúng owner/test. Chỉ chuyển sang [AI Hub → Android operations](aihub-android-operations.md) sau khi local validation đạt.
 
-Walkthrough này chỉ xác nhận pipeline đến `validate`. Khi cần chạy lại 24 calibration và 100 evaluation records, so sánh FP32/QDQ hoặc tiếp tục tới cloud, dùng [hướng dẫn tái tạo benchmark VLSP](benchmarking.md); không ghép thủ công các API dataset/evaluation thành command riêng.
+Walkthrough này chỉ xác nhận pipeline đến `validate`. Khi cần chạy lại 24 calibration và 100 evaluation records, so sánh FP32/QDQ hoặc tiếp tục tới cloud, dùng [hướng dẫn tái tạo benchmark VLSP](../benchmarking/vlsp.md); không ghép thủ công các API dataset/evaluation thành command riêng.

@@ -1,6 +1,6 @@
 # Canonical Model Repository
 
-`modelassets/src/main/assets/model-repository/` là model source duy nhất của BKMeeting. `quantized-viet-asr-model` materialize repository; Android không nghiên cứu hoặc tái tạo quantization.
+`modelassets/src/main/assets/model-repository/` là model source duy nhất của BKMeeting. `model-engineering` materialize repository; Android không nghiên cứu hoặc tái tạo quantization.
 
 ## Layout
 
@@ -29,10 +29,12 @@ Không còn legacy catalog, namespace, bundle manifest hoặc display-name selec
 
 ## Materialization
 
+Chạy từ `model-engineering/` với package Python đã cài và [payload đầy đủ](../docs/model-engineering/aihub-android-operations.md#materialize-canonical-repository).
+
 ```bash
-python -m model_pipeline android-model-repository \
+python -m model_engineering android-model-repository \
   --build-root build/android-integration \
-  --destination <BKMEETING_ROOT>/modelassets/src/main/assets/model-repository
+  --destination ../modelassets/src/main/assets/model-repository
 ```
 
 Repository được promote nguyên tử. Model binary và generated repository không được commit.
@@ -50,5 +52,5 @@ Build phải fail khi index, manifest, role, component hoặc checksum thiếu/s
 ## Read next
 
 - [Architecture](../docs/architecture.md)
-- [Testing](../docs/testing.md)
-- [Qualcomm NPU operations](../docs/qualcomm-npu-operations.md)
+- [Testing](../docs/android/testing.md)
+- [Qualcomm NPU operations](../docs/android/qualcomm-npu-operations.md)

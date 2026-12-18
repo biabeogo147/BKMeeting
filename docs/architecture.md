@@ -1,12 +1,12 @@
 # Architecture
 
-BKMeeting là consumer Android của artifact do `quantized-viet-asr-model` materialize. Mọi runtime surface cùng đọc một model repository; filename và thư mục không được dùng để suy ra precision hoặc provider.
+Trong cùng repo, [module Python](model-engineering/architecture.md) chuẩn bị và kiểm tra mô hình. [Android](android/source-code-guide.md) đọc artifact từ `modelassets/`. Hai bên dùng chung index và manifest v2. Mọi runtime surface cùng đọc một model repository; filename và thư mục không được dùng để suy ra precision hoặc provider.
 
 ## System context
 
 ```mermaid
 flowchart LR
-    V["VLSP / retained fixtures"] --> P["quantized-viet-asr-model"]
+    V["VLSP / retained fixtures"] --> P["model-engineering"]
     P --> A["AIMET quantization"]
     A --> H["Qualcomm AI Hub compile"]
     P --> R["Canonical model repository"]

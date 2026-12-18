@@ -27,11 +27,11 @@ Refactor BKMeeting so the main app and benchmark consume one manifest-v2 canonic
 ## Canonical Docs
 
 - `docs/architecture.md`
-- `docs/source-code-guide.md`
-- `docs/runtime-configuration.md`
-- `docs/testing.md`
-- `docs/qualcomm-npu-operations.md`
-- `docs/qdc-appium-benchmark.md`
+- `docs/android/source-code-guide.md`
+- `docs/android/runtime-configuration.md`
+- `docs/android/testing.md`
+- `docs/android/qualcomm-npu-operations.md`
+- `docs/benchmarking/qdc-appium-benchmark.md`
 - `modelassets/README.md`
 - `docs/evidence/2026-07-19-canonical-model-main-app-integration.md`
 

@@ -1,6 +1,6 @@
 # Kiến trúc Model Pipeline
 
-`quantized-viet-asr-model` biến source model và calibration data thành artifact có identity, validation và provenance rõ ràng. Package công khai duy nhất là `src/model_pipeline/`; BKMeeting chỉ tiêu thụ output sau bước package/sync.
+`model-engineering` biến source model và calibration data thành artifact có identity, validation và provenance rõ ràng. Package công khai duy nhất là `src/model_engineering/`; BKMeeting chỉ tiêu thụ output sau bước package/sync.
 
 ## Bức tranh toàn cảnh
 
@@ -8,7 +8,7 @@
 flowchart LR
     S["FP32 model assets"]
     D["VLSP calibration/evaluation"]
-    P["model_pipeline"]
+    P["model_engineering"]
     M["AIMET service trong Docker"]
     E["Local validation và evidence"]
     H["Qualcomm AI Hub / QAIRT"]
@@ -59,7 +59,7 @@ flowchart TD
 | `integrations/android` | manifest-v2 bundle và deterministic sync | Android runtime/provider implementation |
 | `pipeline.py` | orchestration giữa mọi boundary | model-specific graph details |
 
-Boundary được khóa bằng `test/test_model_pipeline_boundaries.py`.
+Boundary được khóa bằng `test/test_model_engineering_boundaries.py`.
 
 ## Public execution flow
 
@@ -231,4 +231,4 @@ Sau handoff, BKMeeting sở hữu Gradle filtering, asset pack, ONNX Runtime And
 
 ## Development contract
 
-Mọi tracked change phải tuân theo [AGENTS.md](../AGENTS.md). Source change phải đi cùng canonical-doc update ngoài plan. Function Python viết tay trong `src/model_pipeline/` và `test/` dùng Google-style English docstring. Đọc [source-code guide](source-code-guide.md) trước khi chọn extension point.
+Mọi tracked change phải tuân theo [AGENTS.md](../../AGENTS.md). Source change phải đi cùng canonical-doc update ngoài plan. Function Python viết tay trong `src/model_engineering/` và `test/` dùng Google-style English docstring. Đọc [source-code guide](source-code-guide.md) trước khi chọn extension point.

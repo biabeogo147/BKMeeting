@@ -2,7 +2,7 @@
 
 ## Repository mission and boundary
 
-BKMeeting sở hữu Android UI/runtime, model bundle staging, CPU/emulator verification, Qualcomm QNN packaging và physical-device evidence. `quantized-viet-asr-model` sở hữu model export, fixed-shape preparation, quantization, AI Hub compile và host-side artifact validation. Không nhân đôi model-research logic trong BKMeeting.
+BKMeeting sở hữu Android UI/runtime, model bundle staging, CPU/emulator verification, Qualcomm QNN packaging và physical-device evidence. `model-engineering` sở hữu model export, fixed-shape preparation, quantization, AI Hub compile và host-side artifact validation. Không nhân đôi logic nghiên cứu model trong Android.
 
 ## Bắt đầu mọi tracked change bằng active plan
 
@@ -28,7 +28,7 @@ Plan phải được cập nhật ngay sau mỗi task đã có output và verifi
 - Chỉ tạo canonical Markdown mới khi không có tài liệu hiện tại sở hữu chủ đề; thêm ngay vào [docs index](docs/README.md).
 - `docs/plans/**` là ngoại lệ vận hành được tạo theo từng task nhưng không tính là canonical-doc update.
 - Giữ `docs/report/**` độc lập; chỉ sửa khi task là report work.
-- Dùng path tương đối hoặc placeholder `<BKMEETING_ROOT>`, `<QUANTIZED_MODEL_ROOT>`, `<ANDROID_SDK_ROOT>`; không track secret hay đường dẫn máy.
+- Dùng path tương đối hoặc placeholder `<BKMEETING_ROOT>`, `<MODEL_ENGINEERING_ROOT>`, `<ANDROID_SDK_ROOT>`; không track secret hay đường dẫn máy.
 - Lệnh trong docs dùng Bash và chỉ hướng dẫn workflow đặc thù của project.
 
 ## Source documentation
@@ -51,7 +51,7 @@ Mỗi function/method viết tay cần comment/docstring phù hợp ngôn ngữ,
 - QNN/package: CPU gates, QNN unit/package verification, build và physical strict proof nếu provider/artifact đổi.
 - Benchmark: schema/statistics/fake-device tests, slim APK inspection và physical smoke trước Automated Job.
 
-Đọc [testing guide](docs/testing.md) để chọn gate cụ thể.
+Đọc [testing guide](docs/android/testing.md) để chọn gate cụ thể.
 
 ## Asset caveats
 
@@ -65,5 +65,57 @@ Mỗi function/method viết tay cần comment/docstring phù hợp ngôn ngữ,
 2. [docs/README.md](docs/README.md)
 3. [Getting started](docs/getting-started.md)
 4. [Architecture](docs/architecture.md)
-5. [Source-code guide](docs/source-code-guide.md)
+5. [Source-code guide](docs/android/source-code-guide.md)
 6. Tài liệu chuyên môn được docs index chỉ dẫn theo vai trò.
+
+## Model Engineering
+
+Chạy lệnh Python từ `model-engineering/`. Dùng chung kế hoạch ở `docs/plans/` tại gốc BKMeeting. Giữ các thay đổi ngoài phạm vi và không commit hoặc publish nếu chưa được phép. Ghi nhật ký tiến độ, kết quả, điều kiện gỡ chặn và các tài liệu đã cập nhật trong kế hoạch.
+
+### Python Function Documentation Standard
+
+Every handwritten function or method in `src/model_engineering/**` and `test/**` must have a Google-style English docstring. This includes nested functions, constructors, properties, protocol methods, test functions, and test helpers.
+
+Generated code, dependencies, lambdas, and anonymous callbacks are excluded.
+
+Each docstring must contain:
+
+- a one-sentence summary that explains the function's purpose;
+- `Args:` for every parameter except `self` and `cls` when inputs exist;
+- `Returns:` for every function, including functions that return `None`;
+- `Yields:` instead of `Returns:` for generators;
+- `Raises:` only for exceptions that are part of the caller-visible contract.
+
+Describe semantics, side effects, units, accepted forms, and invariants. Do not merely repeat type annotations or narrate the implementation line by line.
+
+Example:
+
+```python
+def resolve_recipe(model: str, configuration: str) -> RecipeSpec:
+    """Resolve the canonical pipeline recipe for a model configuration.
+
+    Args:
+        model: Canonical model family name.
+        configuration: Requested precision, shape, scope, and execution configuration.
+
+    Returns:
+        The validated recipe used by all pipeline stages.
+
+    Raises:
+        ValueError: If the model or configuration is unsupported.
+    """
+```
+
+### Descriptive Naming Contract
+
+Public and internal identifiers must describe observable technical properties: model family, quantization engine, weight and activation precision, fixed input shape, operator scope, or execution target. Write a technical abbreviation in full on first use in prose.
+
+Do not use notebook names, numbered experiment labels, chronological stage labels, subjective quality labels, or deployment-campaign terminology as model identity. Do not preserve aliases for removed identities. Use `configuration` for recipe and command-line selection. Name intermediate values by state or role, such as `prepared_components`, `quantized_components`, `validated_components`, and `compiled_components`; name booleans by the condition they represent.
+
+### Verification Discipline
+
+Use the repository's configured Python environment for verification. Documentation should describe project-specific contracts and commands, not environment activation or interpreter-discovery steps.
+
+Match verification to the changed surface, then run all gates named by the active plan. Fresh command output is required before claiming success. At minimum, source changes require focused tests, full pytest, `compileall src`, and `git diff --check`; model or artifact changes also require the graph, checksum, packaging, AI Hub, and Android gates defined by the canonical operations documentation.
+
+Do not infer NPU success from filenames, manifests alone, or CPU execution. Preserve component-level precision, quantization scope, execution target, checksum, and provenance truth.
