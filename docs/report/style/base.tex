@@ -51,8 +51,9 @@
 \newcommand{\pic}[2]{\par\medskip\begin{minipage}{\linewidth}\centering\begin{tikzpicture}#1\end{tikzpicture}\captionof{figure}{#2}\end{minipage}\par\medskip}
 \newcommand{\diagram}[2]{\par\medskip\begin{minipage}{\linewidth}\centering\includegraphics[width=.98\linewidth]{diagrams/#1.pdf}\captionof{figure}{#2}\end{minipage}\par\medskip}
 \newcommand{\gitroot}{https://github.com/biabeogo147/BKMeeting/blob/98dfdbb53c7e3771b96f329345878efae915bdf6/}
-\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{mist},frame=none,breaklines=true,breakatwhitespace=true,columns=fullflexible,keepspaces=true,showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt,aboveskip=5pt,belowskip=3pt}
+\lstset{basicstyle=\color{black}\ttfamily\fontsize{10.4}{12.4}\selectfont,backgroundcolor=\color{mist},frame=none,breaklines=true,breakatwhitespace=true,columns=fullflexible,keepspaces=true,showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt,aboveskip=5pt,belowskip=3pt}
 \newcommand{\src}[3]{\par\medskip\begin{minipage}{\linewidth}\raggedright\small\sffamily\href{\gitroot#1}{\textbf{#2}}\lstinputlisting{snippets/#3.txt}\end{minipage}\par}
 \newcommand{\term}[1]{\textbf{\color{ink}#1}}
+\input{style/handbook}
 \begin{document}
 \color{ink}

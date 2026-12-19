@@ -1,4 +1,5 @@
 \chapter{Kết luận và hướng phát triển}
+\label{report:ch8}
 \lead{Có cơ sở để tiếp tục thử nghiệm QNN HTP trên thiết bị đích. Trước khi chọn làm mặc định, nhóm cần giải thích vì sao hai mẫu cho văn bản khác bản CPU.}
 \section{Trả lời ba câu hỏi nghiên cứu}
 \term{RQ1. Chất lượng sau lượng tử hóa.} Trên CPU, Zipformer giữ nguyên WER 12,490\% và CER 7,183\% trên 100 mẫu VLSP. VPCD cho cùng văn bản với FP32 ở cả 100 câu. Phép đo thứ hai cho biết mức nhất quán giữa hai phiên bản. Muốn kết luận về độ chính xác của dấu câu, cần đối chiếu riêng với văn bản có nhãn.
@@ -32,4 +33,4 @@ Việc đưa \texttt{model-engineering} và Android vào cùng repository giúp 
 4 & Ghi thời điểm nhận âm thanh, hiện chữ tạm và chốt câu khi chạy streaming. & Tính được trung vị và p95 từ mốc thực tế, tách thời gian phát âm thanh khỏi thời gian chờ sau khi ngừng nói.\\
 5 & Lặp lại cùng kịch bản trên nhiều điện thoại, ghi nhiệt độ, năng lượng và PSS. & So được từng thiết bị ở đầu và cuối phiên, kèm cấu hình và số lần lặp.\\}{Đề xuất cho đợt đánh giá tiếp theo.}
 
-\note{Quyết định đề xuất}{Giữ CPU làm đối chứng. Nếu vẫn yêu cầu khớp 10/10, chỉ xem xét chuyển mặc định khi cả hai trường văn bản cùng đạt yêu cầu. Nếu chấp nhận cách viết tương đương, cần thống nhất quy tắc chấm trước khi đánh giá lại.}
+\note{Quyết định đề xuất}{Giữ CPU làm đối chứng khi so hai cấu hình ứng dụng. Chấm WER và CER theo bản chép lời chuẩn. Nếu vẫn yêu cầu khớp 10/10, chỉ xem xét chuyển mặc định khi cả hai trường văn bản cùng đạt yêu cầu. Nếu chấp nhận cách viết tương đương, cần thống nhất quy tắc chấm trước khi đánh giá lại.}

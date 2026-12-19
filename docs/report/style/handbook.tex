@@ -1,0 +1,10 @@
+\definecolor{bkHeading}{HTML}{122E46}
+\definecolor{bkAccent}{HTML}{006E69}
+\definecolor{bkCaution}{HTML}{884100}
+\definecolor{bkPaper}{HTML}{EDF5F7}
+\newcommand{\bkBox}[2]{\par\medskip\begingroup\setlength{\fboxsep}{8pt}\noindent\colorbox{bkPaper}{\parbox{\dimexpr\linewidth-16pt}{\raggedright\sffamily\small\textbf{\color{bkAccent}#1}\par\smallskip #2}}\endgroup\par\medskip}
+\newcommand{\bkExample}[1]{\bkBox{Ví dụ tính toán}{#1}}
+\newcommand{\bkConcept}[1]{\bkBox{Định nghĩa}{#1}}
+\newcommand{\bkNote}[1]{\bkBox{Lưu ý khi triển khai}{#1}}
+\newcommand{\bkWarning}[1]{\bkBox{\color{bkCaution}Sai lầm thường gặp}{#1}}
+\newcommand{\bkCase}[1]{\bkBox{Ứng dụng trong BKMeeting}{#1}}

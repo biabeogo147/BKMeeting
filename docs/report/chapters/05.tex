@@ -1,4 +1,5 @@
 \chapter{Triển khai trên Android}
+\label{report:ch5}
 \lead{Người dùng chỉ chọn file và bấm chạy. Phía sau thao tác đó, ứng dụng phải chọn đúng bộ file, tạo phiên, phát văn bản tạm thời và tránh ghi đè kết quả mới bằng một tác vụ cũ.}
 \section{Môi trường và các bản build}
 Module ứng dụng dùng Java, min SDK 33 và target SDK 36. Cấu hình phát hành quyết định thư viện native và tập mô hình được cấp. Người dùng không phải chọn file ONNX từ giao diện.
@@ -30,15 +31,15 @@ Khi đang khởi tạo hoặc chạy mẫu, các điều khiển liên quan bị
 \subsection*{Hai nguồn âm thanh, cùng một đường xử lý}
 Khi chạy file, \texttt{runPacedSample} chờ mốc thời gian của từng khối. Khi thu microphone, worker lấy khối từ hàng đợi. Cấu hình mặc định cho phép tối đa 80 khối. Ở 20 ms mỗi khối, lượng âm thanh danh nghĩa là 1,6 giây. Khi đầy, chính sách DROP\_OLDEST loại khối cũ nhất. Mất khối là một rủi ro khi xử lý chậm, chưa có cơ sở gán lỗi của hai file mẫu cho cơ chế này.
 
-\input{snippets/vad}
+\begingroup\lstset{basicstyle=\color{black}\ttfamily\small}\input{snippets/vad}
 Khi VAD bật, chỉ nhánh SPEECH chuyển khối đã tiền xử lý vào cả bộ gom đoạn và engine. Nhánh kết thúc đoạn gọi hàm chốt. Ngưỡng cấu hình là 50 ms tiếng nói và 300 ms im lặng. Kết quả VAD chịu ảnh hưởng của thuật toán và cách chia frame, nên các ngưỡng không phải độ trễ quan sát được.
 
 \subsection*{Đưa một đoạn ngắn vào tensor dài cố định}
-\input{snippets/pad}
+\input{snippets/pad}\endgroup
 Mảng mới trong Java có giá trị 0 ở những hàng chưa ghi. Nếu có 400 hàng đặc trưng và đích là 2009, code sao chép 400 hàng và ghi độ dài 400. Giá trị 2009 mô tả sức chứa. Mã giữ độ dài dưới dạng long nhưng tạo mảng int cho tensor khi giao diện AI Hub yêu cầu INT32. Bộ chuẩn bị từ chối đầu vào vượt shape thay vì âm thầm bỏ phần cuối.
 
 \subsection*{Giải mã tạm và chốt câu}
-Beam size là số giả thuyết được giữ trong bước tìm kiếm. App đặt 1 cho văn bản tạm và 5 cho bản chốt. Nếu có checkpoint phù hợp, decoder phục hồi trạng thái đã lưu và xử lý lại phần cần thiết. Nếu thiếu checkpoint, có thể phải giải mã lại. Việc dùng lại trạng thái decoder không đồng nghĩa encoder chỉ tính cho frame mới. Khoảng phát văn bản tạm 200 ms là điều kiện lập lịch, không phải cam kết độ trễ.
+Beam size là số giả thuyết được giữ lại. Ứng dụng giữ 1 cho văn bản tạm và 5 khi chốt. Decoder có thể dùng lại checkpoint hoặc giải mã lại. Việc này không bảo đảm encoder chỉ tính frame mới. Chu kỳ 200 ms là điều kiện lập lịch.
 \newpage
 \section{VPCD và kết quả bất đồng bộ}
 Tokenizer trên CPU tạo ID và mask, sau đó bộ chuẩn bị tensor đặt chúng vào đúng shape. Vị trí cần đọc dựa trên độ dài tiền tố hữu ích. Nếu luôn lấy vị trí cuối của tensor đã đệm, hệ thống có thể đọc điểm số ở một vị trí trống.
@@ -71,8 +72,20 @@ Chất lượng & Kiểm tra riêng đầu ra. Nạp thành công chưa bảo đ
 Báo cáo này đối chiếu các cờ và checksum đã ghi. Việc đọc lại JSON không tạo một phép đo phần cứng mới. CPU dành cho decoder hoặc tokenizer là lựa chọn có chủ đích. CPU fallback là trường hợp khác, khi phần yêu cầu HTP lại được giao cho CPU.
 
 \section{Trải nghiệm khi chạy mẫu}
-\diagram{display}{Minh họa trạng thái người dùng có thể quan sát. Đây là sơ đồ, không phải ảnh chụp bản phát hành.}
+\diagram{display}{Giao diện chỉ cập nhật sau VPCD nếu văn bản thay đổi và tác vụ còn hợp lệ.}
 
 Khi mở màn hình, danh sách mẫu cho phép chọn âm thanh. Biến \texttt{liveControlsEnabled} đặt bằng false nên các nút microphone bị ẩn. Khi chạy, người dùng có thể thấy chữ thay đổi theo ngữ cảnh. Cuối đoạn, nội dung như “MỘT SỐ TIỀN” có thể chuyển thành “Một số tiền” khi VPCD trả kết quả.
 
 \note{Cách kiểm tra khi trình diễn}{Ghi lại tên file, cấu hình build và cả hai chuỗi. Nếu thấy câu khác nhau, trở về bản thô để xác định sai khác đã có ở ASR hay chỉ xuất hiện sau khôi phục.}
+
+\newpage
+\section*{Lần theo một đoạn tiếng nói}
+\tb{p{34mm}YY}{Mốc & Dữ liệu cần giữ & Câu hỏi khi đối chiếu\\\midrule
+Nhận âm thanh & ID mẫu, tần số và thứ tự khối & Hai cấu hình nhận cùng chuỗi mẫu chưa?\\
+Phát hiện tiếng nói & Biên bắt đầu và kết thúc của VAD & Câu có bị cắt mất âm đầu không?\\
+Chuẩn bị encoder & Số frame hợp lệ, kiểu dữ liệu và vùng padding & Cùng shape có che khác biệt chiều dài không?\\
+Chốt đoạn & Token và bản thô trước VPCD & Giải mã cuối có dùng cùng tham số tìm kiếm không?\\
+Khôi phục & Chuỗi đưa vào VPCD và chuỗi hiển thị & Khác biệt đã có từ bản thô hay xuất hiện ở bước định dạng?\\}{Đề xuất ghi nhận cho một lần điều tra lỗi.}
+\subsection*{Vì sao cần giữ bản thô}
+Giả sử hai cấu hình cho cùng cách đọc một con số nhưng khác cách đặt dấu. Khi bản thô giống nhau, có thể đưa chính chuỗi đó vào bước khôi phục để thu hẹp phạm vi tìm lỗi. Khi bản thô đã khác, cần kiểm tra từ bước nhận dạng trước.
+\bkNote{Đây là trình tự kiểm tra đề xuất. Hồ sơ hiện có cho phép so văn bản trước và sau VPCD, chưa cung cấp toàn bộ tensor trung gian của hai mẫu lệch.}

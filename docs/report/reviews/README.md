@@ -18,3 +18,19 @@ Bước cuối kiểm tra trang ghép, mục lục, danh mục hình và bảng,
 ## Cập nhật sơ đồ và thuật ngữ
 
 Đã kiểm tra 15 sơ đồ ở thang xám và xem lại 49 trang sau khi ghép. Hình 8.1 thể hiện hai mẫu khác CPU trước và sau VPCD. Các liên kết tới 10 đoạn mã giữ nguyên. Nguồn draw.io được tạo trực tiếp bằng XML, bản PDF vector được dựng từ các đối tượng trong XML. Chưa kiểm tra giao diện trình soạn thảo draw.io trên máy này.
+
+
+## Tập I · Review bản 1.1
+
+Mỗi chương có một reviewer riêng. Các reviewer đã đọc ảnh PDF và kiểm tra lại các trang được sửa.
+
+| Chương | Vấn đề và kết quả |
+|---|---|
+| R01 | Chú thích Bảng 1.1 nay phân biệt đối chứng từng phép so sánh. |
+| R02 | Đã ghi rõ INT16 có dấu trong cấu hình đã chọn, đối chiếu hồ sơ 15/07. |
+| R03 | Kiểm tra hướng dữ liệu và mã sao chép tệp. Tăng độ rõ trích đoạn. |
+| R04 | Hình 4.1 đã phân biệt đối chiếu hai recipe với thứ tự thực hiện. |
+| R05 | Ghi điều kiện cập nhật giao diện, chỉnh khung lưu ý và rút gọn giải thích beam size. |
+| R06 | Kiểm tra đúng 10 ID riêng biệt trong từng tệp trước khi ghép. Thay đoạn lặp bằng cách kiểm toán. |
+| R07 | Đồng bộ dấu phân cách hàng nghìn ở Hình 7.3. Tăng độ tương phản mã. |
+| R08 | Phân biệt CPU đối chứng với nhãn WER, CER. Đã kiểm tra bảng tra cứu Phụ lục F. |

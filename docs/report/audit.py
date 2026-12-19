@@ -29,9 +29,18 @@ for model in ('zipformer', 'vpcd'):
         print(model,target,actual,[round(st.median(r['latency_ms']),3) for r in subset])
         out = root / 'figures' / (model+'-'+target+'.dat')
         out.parent.mkdir(exist_ok=True)
-        out.write_text(''.join(f'{val:.6f} {idx/3:.6f}\n' for idx,val in enumerate(values,1)),encoding='ascii')
+        out.write_text(''.join(f'{val:.6f} {idx/3:.6f}\n' for idx,val in enumerate(values,1)),encoding='ascii', newline='\n')
 app = repo / 'build/qdc-device-results/main-app'
-cpu,npu,repeat = [{r['sample_id']:r for r in json.loads((app/(f+'.json')).read_bytes())} for f in ('cpu','npu','npu-repeat')]
+def load_samples(name):
+    """Validate the complete sample list before indexing to avoid losing duplicate IDs."""
+    records = json.loads((app / (name + '.json')).read_bytes())
+    ids = [row['sample_id'] for row in records]
+    if len(ids) != 10 or len(set(ids)) != 10:
+        raise ValueError(f'{name}: expected exactly ten distinct samples')
+    return dict(zip(ids, records))
+
+
+cpu, npu, repeat = map(load_samples, ('cpu', 'npu', 'npu-repeat'))
 assert len(cpu)==10 and cpu.keys()==npu.keys() and npu==repeat
 for field in ('raw_text','final_text'):
     print(field,[k for k in cpu if cpu[k][field]!=npu[k][field]])

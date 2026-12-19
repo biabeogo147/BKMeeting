@@ -6,17 +6,17 @@ Báo cáo tiếng Việt với Abstract tiếng Anh. Mã nguồn tham chiếu t�
 
 ## Dựng PDF
 
-Dùng TeX Live 2025 đầy đủ với XeLaTeX, Biber, TikZ, PGFPlots và TeX Gyre. Mở PowerShell tại thư mục chứa main.tex.
+Dùng TeX Live 2025 đầy đủ với XeLaTeX, Biber, TikZ, PGFPlots và TeX Gyre. Mở Bash tại thư mục chứa main.tex.
 
-```powershell
-New-Item -ItemType Directory -Force build | Out-Null
+```bash
+mkdir -p build
 xelatex -halt-on-error -output-directory=build main.tex
 biber --output-directory build build/main.bcf
 xelatex -halt-on-error -output-directory=build main.tex
 xelatex -halt-on-error -output-directory=build main.tex
 ```
 
-Sau khi kiểm tra bản dựng trong `build/main.pdf`, dùng `Copy-Item -LiteralPath build/main.pdf -Destination main.pdf` để cập nhật bản PDF trong Git. Không cần chạy ứng dụng hoặc tải model.
+Sau khi kiểm tra bản dựng trong `build/main.pdf`, dùng `cp build/main.pdf main.pdf` để cập nhật bản PDF trong Git. Không cần chạy ứng dụng hoặc tải model.
 
 ## Chỉnh sửa
 
@@ -33,3 +33,6 @@ Sau khi kiểm tra bản dựng trong `build/main.pdf`, dùng `Copy-Item -Litera
 Chỉ dùng trong repo có dữ liệu cục bộ liệt kê ở Phụ lục C. Chạy `python -B audit.py` từ docs/report để kiểm tra JSON, in thống kê và tạo lại bốn file .dat. Không dùng Python với tùy chọn -O vì script sử dụng assert. Gói LaTeX không chứa audio, model, APK hoặc JSON thô.
 
 Thống kê về thời gian trên thiết bị dùng 12 JSON. Việc so chuỗi ứng dụng dùng ba file kết quả riêng. Số liệu VLSP và hosted lấy từ hồ sơ trong docs/evidence. Chưa xác nhận chính xác revision của checkpoint và chưa có đủ payload để tái tạo kho Android.
+
+
+Tập I phiên bản 1.1 có Phụ lục F để tra cứu Tập II. Bản dựng riêng dùng bản sao style/handbook.tex. Dùng [từ điển biên tập](DICTIONARY.md) để tra cách diễn đạt của dự án. Từ điển chung do docs/shared/scripts/sync.py sinh tại repo cha.

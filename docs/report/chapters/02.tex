@@ -1,4 +1,5 @@
 \chapter{Cơ sở kỹ thuật và công trình liên quan}
+\label{report:ch2}
 \lead{Một khối âm thanh, một frame đặc trưng và một token là ba đơn vị khác nhau. Phân biệt chúng giúp hiểu tại sao nhận âm thanh liên tục vẫn có thể tạo ra văn bản theo từng đợt.}
 \section{Nhận dạng tiếng nói}
 Automatic Speech Recognition (ASR) tìm chuỗi ký hiệu phù hợp với âm thanh. Với cách xử lý offline, toàn bộ đoạn nói đã có trước khi giải mã. Trong streaming, hệ thống phải đưa ra giả thuyết từ phần âm thanh hiện có. Khi xuất hiện thêm ngữ cảnh, từ vừa hiển thị có thể thay đổi.
@@ -79,3 +80,18 @@ Jacob và cộng sự \cite{jac} & Biểu diễn số nguyên và huấn luyện
 Hong và cộng sự \cite{hong} & StableQuant dùng PTQ theo từng lớp cho HuBERT và wav2vec 2.0. & Gợi ý kiểm tra độ nhạy từng lớp khi chọn phạm vi cho ASR.\\}{Công trình nền tảng và phạm vi có thể vận dụng.}
 
 Câu hỏi cụ thể của BKMeeting là liệu hai cấu hình cho một pipeline tiếng Việt có cho kết quả tương đương từ tensor đến văn bản hay không. Khác biệt về ngôn ngữ, tập dữ liệu, phần cứng và phạm vi tính giờ khiến việc xếp hạng trực tiếp bằng tỷ lệ lỗi từ (Word Error Rate, WER) hoặc latency giữa các công trình trên thiếu cơ sở. Chương 6 xây dựng đối chứng nội bộ cho từng câu hỏi.
+
+\newpage
+\section*{Ví dụ về độ rộng bit và phạm vi dùng chung scale}
+Xét một tensor minh họa gồm hai kênh có giá trị lớn nhất theo trị tuyệt đối là 1 và 8. Dùng năm mã nguyên từ $-2$ đến 2, làm tròn đến số nguyên gần nhất và đặt zero-point bằng 0. Đây là ví dụ số học rút gọn.
+\tb{lYYY}{Cấu hình & Scale kênh nhỏ & Mã của 0,9 & Giá trị tái tạo\\\midrule
+Per-tensor & $8/2=4$ & 0 & 0\\
+Per-channel & $1/2=0{,}5$ & 2 & 1\\}{Hai cách chia sẻ scale trên cùng tensor.}
+Với một scale chung, kênh lớn quyết định khoảng cách giữa hai mức. Khi tách scale theo kênh, sai số tuyệt đối tại 0,9 giảm từ 0,9 còn 0,1. Cần biết trục của tensor và khả năng hỗ trợ của backend trước khi áp dụng cách thứ hai.
+\subsection*{Đọc cấu hình W8A16}
+\tb{lYY}{Kiểu & Dung lượng lý tưởng & Diễn giải\\\midrule
+FP32 & 4 byte mỗi phần tử & Dùng làm đối chứng.\\
+INT8 & 1 byte mỗi phần tử & Phần trọng số được chọn.\\
+INT16 & 2 byte mỗi phần tử & Activation có dấu trong cấu hình AIMET đã chọn \cite{bk0}.\\}{Số byte của dữ liệu thuần, chưa tính thông tin mô tả, vùng đệm và bộ nhớ tạm.}
+\bkWarning{W8A16 mô tả độ rộng của hai loại dữ liệu. Tên này không cho biết mỗi phép toán chạy ở đâu, accumulator rộng bao nhiêu bit hoặc toàn bộ ứng dụng nhanh hơn bao nhiêu.}
+Xem Tập II, chương 4–6 để theo dõi phép nhân ma trận từ FP32 đến kết quả tái tạo.

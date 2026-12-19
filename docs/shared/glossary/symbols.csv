@@ -1,0 +1,108 @@
+key,latex_symbol,meaning,domain,data_type,unit,scope,definition_chapter,first_use_anchor,review_status
+parameter-count,N,số tham số,integer >= 0,uint64,dimensionless,model-size estimate,chapter01,sym:parameter-count,approved
+bit-width,b_{\text{bit}},số bit mỗi tham số,integer > 0,uint32,bit per parameter,model-size estimate,chapter01,sym:bit-width,approved
+model-bytes,M,số byte tối thiểu chứa tham số,integer >= 0,uint64,byte,model-size estimate,chapter01,sym:model-bytes,approved
+completed-work,C,số yêu cầu hoàn thành,integer >= 0,uint64,request,throughput measurement,chapter01,sym:completed-work,approved
+elapsed-time,T_{\text{elapsed}},khoảng thời gian đo,real > 0,float64,second,throughput measurement,chapter01,sym:elapsed-time,approved
+throughput-rate,\lambda,số yêu cầu trên thời gian,real >= 0,float64,request per second,throughput measurement,chapter01,sym:throughput-rate,approved
+old-latency,T_{\text{old}},độ trễ đường chạy gốc,real > 0,float64,millisecond per request,speedup comparison,chapter01,sym:old-latency,approved
+new-latency,T_{\text{new}},độ trễ đường chạy mới,real > 0,float64,millisecond per request,speedup comparison,chapter01,sym:new-latency,approved
+speedup,\rho,hệ số tăng tốc,real > 0,float64,dimensionless,speedup comparison,chapter01,sym:speedup,approved
+number-bits,n_{\text{bit}},độ rộng số nguyên,integer > 0,uint32,bit,integer range,chapter02,sym:number-bits,approved
+unsigned-min,q_{\min}^{u},biên nhỏ nhất không dấu,integer,uint64,dimensionless,unsigned integer range,chapter02,sym:unsigned-min,approved
+unsigned-max,q_{\max}^{u},biên lớn nhất không dấu,integer,uint64,dimensionless,unsigned integer range,chapter02,sym:unsigned-max,approved
+signed-min,q_{\min}^{s},biên nhỏ nhất bù hai,integer,int64,dimensionless,signed integer range,chapter02,sym:signed-min,approved
+signed-max,q_{\max}^{s},biên lớn nhất bù hai,integer,int64,dimensionless,signed integer range,chapter02,sym:signed-max,approved
+real-lower,r_{\min},biên dưới khoảng thực,real,float64,same as represented quantity,uniform quantization interval,chapter02,sym:real-lower,approved
+real-upper,r_{\max},biên trên khoảng thực,real,float64,same as represented quantity,uniform quantization interval,chapter02,sym:real-upper,approved
+level-count,N_{\text{level}},số mức biểu diễn,integer >= 2,uint32,dimensionless,uniform quantization interval,chapter02,sym:level-count,approved
+quant-step,\Delta,khoảng cách giữa hai mức,real > 0,float64,same as represented quantity,uniform quantization interval,chapter02,sym:quant-step,approved
+matrix-weight,\mathbf{W},ma trận weight,real or integer,tensor,dtype-dependent,linear layer,chapter03,sym:matrix-weight,approved
+input-vector,\mathbf{x},vector activation đầu vào,real or integer,tensor,dtype-dependent,linear layer,chapter03,sym:input-vector,approved
+bias-vector,\mathbf{b},vector bias,real or integer,tensor,dtype-dependent,linear layer,chapter03,sym:bias-vector,approved
+output-vector,\mathbf{y},vector đầu ra,real or integer,tensor,dtype-dependent,linear layer,chapter03,sym:output-vector,approved
+row-count,m,số hàng và số output,integer > 0,uint32,dimensionless,matrix-vector multiplication,chapter03,sym:row-count,approved
+column-count,n_{\text{col}},số cột và độ dài reduction,integer > 0,uint32,dimensionless,matrix-vector multiplication,chapter03,sym:column-count,approved
+mac-count,C_{\mathrm{MAC}},số phép nhân--tích lũy,integer >= 0,uint64,MAC,matrix-vector operation count,chapter03,sym:mac-count,approved
+real-value,x,giá trị thực đầu vào quantization,real,float32 or float64,tensor-dependent,affine quantization,chapter04,sym:real-value,approved
+quantized-code,q,mã nguyên sau quantization,integer,quantized dtype,dimensionless,affine quantization,chapter04,sym:quantized-code,approved
+scale-symbol,s,hệ số tỷ lệ,real > 0,float32,same as x per integer code,affine quantization,chapter04,sym:scale-symbol,approved
+zero-point-symbol,z,mã nguyên đại diện giá trị 0,integer,quantized dtype,dimensionless,affine quantization,chapter04,sym:zero-point-symbol,approved
+quantized-min,q_{\min},mã nguyên nhỏ nhất,integer,quantized dtype,dimensionless,affine quantization,chapter04,sym:quantized-min,approved
+quantized-max,q_{\max},mã nguyên lớn nhất,integer,quantized dtype,dimensionless,affine quantization,chapter04,sym:quantized-max,approved
+reconstructed-value,\hat{x},giá trị thực tái tạo,real,float32,tensor-dependent,affine quantization,chapter04,sym:reconstructed-value,approved
+quant-error,e,sai số giữa giá trị gốc và tái tạo,real,float32,same as x,affine quantization,chapter04,sym:quant-error,approved
+calibration-min,x_{\min},biên dưới khoảng thực được ánh xạ,real,float32,tensor-dependent,affine parameter derivation,chapter04,sym:calibration-min,approved
+calibration-max,x_{\max},biên trên khoảng thực được ánh xạ,real,float32,tensor-dependent,affine parameter derivation,chapter04,sym:calibration-max,approved
+channel-index,c,chỉ số channel,integer >= 1,uint32,dimensionless,quantization granularity,chapter05,sym:channel-index,approved
+channel-scale,s_c,hệ số tỷ lệ của channel c,real > 0,float32,tensor-dependent per integer code,per-channel quantization,chapter05,sym:channel-scale,approved
+sample-count,N_{\text{metric}},số phần tử dùng tính metric,integer > 0,uint64,element,quantization metrics,chapter05,sym:sample-count,approved
+mse-symbol,\mathrm{MSE},sai số bình phương trung bình,real >= 0,float64,square of tensor unit,quantization metrics,chapter05,sym:mse-symbol,approved
+mae-symbol,\mathrm{MAE},sai số tuyệt đối trung bình,real >= 0,float64,same as tensor,quantization metrics,chapter05,sym:mae-symbol,approved
+cosine-symbol,\mathrm{cosim},độ tương đồng cosin,real in [-1;1],float64,dimensionless,quantization metrics,chapter05,sym:cosine-symbol,approved
+sqnr-symbol,\mathrm{SQNR}_{\mathrm{dB}},tỷ số tín hiệu trên nhiễu lượng tử theo decibel,real,float64,decibel,quantization metrics,chapter05,sym:sqnr-symbol,approved
+clipping-threshold-symbol,\tau,ngưỡng cắt đối xứng,real > 0,float32,tensor-dependent,range selection,chapter05,sym:clipping-threshold-symbol,approved
+input-code,q_x,mã activation đầu vào,integer,quantized dtype,dimensionless,integer inference,chapter06,sym:input-code,approved
+input-scale,s_x,scale activation đầu vào,real > 0,float32,input unit per code,integer inference,chapter06,sym:input-scale,approved
+input-zero-point,z_x,zero-point activation đầu vào,integer,quantized dtype,dimensionless,integer inference,chapter06,sym:input-zero-point,approved
+weight-code,q_w,mã weight,integer,quantized dtype,dimensionless,integer inference,chapter06,sym:weight-code,approved
+weight-scale,s_w,scale weight,real > 0,float32,weight unit per code,integer inference,chapter06,sym:weight-scale,approved
+weight-zero-point,z_w,zero-point weight,integer,quantized dtype,dimensionless,integer inference,chapter06,sym:weight-zero-point,approved
+integer-accumulator,a_{\text{acc}},tổng integer đã trừ zero-point,integer,int32,dimensionless,integer inference,chapter06,sym:integer-accumulator,approved
+real-bias,b_{\text{bias}},giá trị bias thực,real,float32,output unit,bias quantization,chapter06,sym:real-bias,approved
+bias-code,q_b,mã bias ở scale tích,integer,int32,dimensionless,bias quantization,chapter06,sym:bias-code,approved
+output-code,q_y,mã đầu ra,integer,quantized dtype,dimensionless,requantization,chapter06,sym:output-code,approved
+output-scale,s_y,scale đầu ra,real > 0,float32,output unit per code,requantization,chapter06,sym:output-scale,approved
+output-zero-point,z_y,zero-point đầu ra,integer,quantized dtype,dimensionless,requantization,chapter06,sym:output-zero-point,approved
+reduction-length,k,số hạng trong dot product,integer >= 0,uint32,element,accumulator bound,chapter06,sym:reduction-length,approved
+accumulator-bound,A_{\max},biên trên độ lớn accumulator,integer >= 0,uint64,dimensionless,accumulator bound,chapter06,sym:accumulator-bound,approved
+max-centered-input,X_{\max},biên độ mã input sau trừ zero-point,integer >= 0,uint32,dimensionless,accumulator bound,chapter06,sym:max-centered-input,approved
+max-centered-weight,W_{\max},biên độ mã weight sau trừ zero-point,integer >= 0,uint32,dimensionless,accumulator bound,chapter06,sym:max-centered-weight,approved
+calibration-count,N_{\mathrm{cal}},số phần tử activation hữu hạn được observer ghi nhận,integer > 0,uint64,activation element,calibration statistics,chapter07,sym:calibration-count,approved
+percentile-level,p,mức phân vị,real in (0;100],float64,percent,nearest-rank percentile,chapter07,sym:percentile-level,approved
+percentile-rank,r_p,hạng một gốc của phân vị p,integer in [1;N_cal],uint64,dimensionless,nearest-rank percentile,chapter07,sym:percentile-rank,approved
+quantize-function,Q,hàm quantization theo encoding đã chốt,function,function,depends on input,fake quantization,chapter08,sym:quantize-function,approved
+dequantize-function,D,hàm dequantization theo cùng encoding,function,function,depends on input,fake quantization,chapter08,sym:dequantize-function,approved
+fake-quantized-value,\widetilde{x},giá trị float sau quantize rồi dequantize,real,float32,same as x,fake quantization,chapter08,sym:fake-quantized-value,approved
+layer-sensitivity-score,\Delta_j,độ đổi metric khi thay cấu hình quantization của layer j,real,float64,metric-dependent,layer sensitivity,chapter08,sym:layer-sensitivity-score,approved
+layer-index,j,chỉ số layer đang được thử,integer >= 1,uint32,dimensionless,layer sensitivity,chapter08,sym:layer-index,approved
+baseline-metric,m_{\mathrm{base}},metric của cấu hình quantization nền,real,float64,metric-dependent,layer sensitivity,chapter08,sym:baseline-metric,approved
+variant-metric,m_j,metric khi thay cấu hình layer j,real,float64,metric-dependent,layer sensitivity,chapter08,sym:variant-metric,approved
+total-latency,T_{\text{total}},độ trễ end-to-end một lượt chạy,real >= 0,float64,millisecond,total latency decomposition,chapter09,sym:total-latency,approved
+setup-latency,T_{\mathrm{setup}},thời gian chuẩn bị được tính trong boundary,real >= 0,float64,millisecond,total latency decomposition,chapter09,sym:setup-latency,approved
+partition-latency,"T_{\mathrm{part},i}",thời gian thực thi partition thứ i,real >= 0,float64,millisecond,total latency decomposition,chapter09,sym:partition-latency,approved
+transfer-latency,"T_{\mathrm{xfer},j}",thời gian truyền hoặc đồng bộ thứ j,real >= 0,float64,millisecond,total latency decomposition,chapter09,sym:transfer-latency,approved
+partition-count,P,số partition trong boundary,integer >= 0,uint32,partition,total latency decomposition,chapter09,sym:partition-count,approved
+transfer-count,R,số lần truyền hoặc đồng bộ trong boundary,integer >= 0,uint32,transfer,total latency decomposition,chapter09,sym:transfer-count,approved
+waveform-sample,x[i_{\text{sample}}],mẫu waveform tại chỉ số i_sample,real,float32,normalized amplitude,waveform,chapter10,sym:waveform-sample,approved
+sample-index,i_{\text{sample}},chỉ số mẫu waveform,integer >= 0,uint64,dimensionless,waveform,chapter10,sym:sample-index,approved
+sample-rate,f_s,số mẫu trong một giây,integer > 0,uint32,hertz,audio sampling,chapter10,sym:sample-rate,approved
+audio-duration,T_{\mathrm{audio}},thời lượng âm thanh,real > 0,float64,second,audio timing,chapter10,sym:audio-duration,approved
+audio-sample-count,N_s,số mẫu waveform,integer >= 0,uint64,sample,audio sampling,chapter10,sym:audio-sample-count,approved
+frame-length,L_{\text{frame}},số mẫu trong một frame,integer > 0,uint32,sample,framing,chapter10,sym:frame-length,approved
+frame-hop,H,số mẫu dịch giữa hai frame kề nhau,integer > 0,uint32,sample,framing,chapter10,sym:frame-hop,approved
+frame-count,F,số frame đầy đủ không padding,integer >= 0,uint64,frame,framing,chapter10,sym:frame-count,approved
+frame-index,t,chỉ số frame,integer >= 0,uint64,dimensionless,STFT,chapter10,sym:frame-index,approved
+frequency-bin-index,k,chỉ số bin tần số,integer >= 0,uint32,dimensionless,STFT,chapter10,sym:frequency-bin-index,approved
+window-sample,w[m],hệ số cửa sổ tại vị trí m,real,float32,dimensionless,STFT,chapter10,sym:window-sample,approved
+stft-coefficient,"X[t,k]",hệ số STFT phức tại frame t và bin k,complex,complex64,amplitude-dependent,STFT,chapter10,sym:stft-coefficient,approved
+mel-energy,"E[t,r]",năng lượng Mel tại frame t và dải r,real >= 0,float32,power-dependent,Mel feature,chapter10,sym:mel-energy,approved
+log-mel-feature,"G[t,r]",đặc trưng log-Mel tại frame t và dải r,real,float32,dimensionless after chosen normalization,log-Mel feature,chapter10,sym:log-mel-feature,approved
+mel-floor,epsilon,ngưỡng sàn dương trước log,real > 0,float32,same as mel energy,log-Mel feature,chapter10,sym:mel-floor,approved
+substitution-count,S_{\text{sub}},số phép thay thế trong alignment tối ưu,integer >= 0,uint64,error,ASR edit rate,chapter10,sym:substitution-count,approved
+deletion-count,D_e,số phép xóa trong alignment tối ưu,integer >= 0,uint64,error,ASR edit rate,chapter10,sym:deletion-count,approved
+insertion-count,I,số phép chèn trong alignment tối ưu,integer >= 0,uint64,error,ASR edit rate,chapter10,sym:insertion-count,approved
+reference-unit-count,N_{\mathrm{ref}},số đơn vị trong transcript tham chiếu,integer > 0,uint64,word or character,ASR edit rate,chapter10,sym:reference-unit-count,approved
+edit-error-rate,R_{\mathrm{err}},tỷ lệ lỗi edit ở mức từ hoặc ký tự,real >= 0,float64,dimensionless,ASR edit rate,chapter10,sym:edit-error-rate,approved
+processing-duration,T_{\mathrm{proc}},thời gian xử lý trong boundary đo,real >= 0,float64,second,RTF,chapter10,sym:processing-duration,approved
+real-time-factor,R_{\mathrm{TF}},tỷ số thời gian xử lý trên thời lượng audio,real >= 0,float64,dimensionless,RTF,chapter10,sym:real-time-factor,approved
+baseline-latency,T_{\mathrm{base}},độ trễ của baseline,real > 0,float64,millisecond,benchmark comparison,chapter11,sym:baseline-latency,approved
+optimized-latency,T_{\mathrm{opt}},độ trễ của cấu hình được đánh giá,real > 0,float64,millisecond,benchmark comparison,chapter11,sym:optimized-latency,approved
+percent-reduction,R_{\downarrow},phần trăm giảm từ baseline sang cấu hình mới,real <= 100,float64,percent,benchmark comparison,chapter11,sym:percent-reduction,approved
+startup-cost,T_{\mathrm{start}},độ trễ khởi tạo được khấu hao,real >= 0,float64,millisecond,amortized latency,chapter11,sym:startup-cost,approved
+steady-cost,T_{\mathrm{steady}},độ trễ ổn định mỗi lượt,real >= 0,float64,millisecond,amortized latency,chapter11,sym:steady-cost,approved
+run-count,K_{\text{run}},số lượt inference chia sẻ cùng startup,integer > 0,uint64,run,amortized latency,chapter11,sym:run-count,approved
+amortized-latency,T_{\mathrm{amort}},độ trễ trung bình mỗi lượt có phân bổ startup,real >= 0,float64,millisecond,amortized latency,chapter11,sym:amortized-latency,approved
+benchmark-count,N_b,số mẫu latency trong benchmark,integer > 0,uint64,sample,latency percentile,chapter11,sym:benchmark-count,approved
+ordered-latency,t_{(i)},latency nhỏ thứ i sau khi sắp tăng dần,real >= 0,float64,millisecond,latency percentile,chapter11,sym:ordered-latency,approved
+percentile-latency,t_p,latency tại phân vị p theo nearest-rank,real >= 0,float64,millisecond,latency percentile,chapter11,sym:percentile-latency,approved

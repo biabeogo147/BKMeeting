@@ -1,4 +1,5 @@
 \chapter{Phân tích và thiết kế hệ thống}
+\label{report:ch3}
 \lead{Một thay đổi ở mô hình có thể ảnh hưởng đến nhiều nơi. Thiết kế cần giúp người đọc lần theo cùng một file từ lúc đóng gói đến khi kiểm tra kết quả trên thiết bị.}
 \section{Yêu cầu và cách xác nhận}
 \term{Yêu cầu chức năng.} Ứng dụng tiếp nhận âm thanh, phát hiện tiếng nói, hiển thị kết quả tạm thời, chốt đoạn và khôi phục văn bản. Người kiểm thử phải lấy được cả chuỗi thô và chuỗi cuối của cùng mẫu. Nhờ đó, khi hai bản ghi ngày khác nhau, nhóm có thể kiểm tra chữ trước khi chuyển sang số.
@@ -39,3 +40,16 @@ Trong một bước nhận dạng, encoder xử lý tensor đặc trưng, trong 
 
 \section{Thiết kế kiểm thử}
 Kiểm tra trên host phát hiện sai khác sau lượng tử hóa. AI Hub kiểm tra một số đầu vào sau biên dịch. Benchmark Android cô lập lời gọi mô hình. Cuối cùng, kiểm thử engine bổ sung việc đọc âm thanh và điều phối. Nếu chỉ kiểm tra tầng cuối, ta khó xác định phần việc nào gây chậm. Nếu chỉ kiểm tra tensor có sẵn, ta bỏ sót sai khác do tiền xử lý hoặc giải mã.
+
+\newpage
+\section*{Kiểm tra đường đi của một tệp mô hình}
+Một bản dựng có thể khởi tạo được phiên dù người thử chọn nhầm biến thể. Để kiểm tra, lần theo từng quyết định từ cấu hình đến tệp trên thiết bị. Dùng cùng một ID mô hình trong suốt quá trình.
+\tb{p{37mm}YY}{Điểm kiểm tra & Thông tin cần đối chiếu & Trường hợp dễ nhầm\\\midrule
+Chọn cấu hình & Đích CPU hoặc HTP, vai trò encoder hay decoder & Cùng tên mô hình có nhiều biến thể.\\
+Đọc manifest & Kiểu biểu diễn, đường dẫn và SHA-256 & Tên tệp giống nhau có thể chứa đồ thị khác nhau.\\
+Sao chép & Tệp đích và checksum kỳ vọng & Tệp tồn tại chưa đủ để tái sử dụng.\\
+Tạo phiên & Thư viện, provider và tệp được mở & Nạp được tệp chưa xác nhận nơi chạy.\\
+Thực thi & Dấu vết phân công và kết quả chạy & Một khối chạy HTP vẫn có thể đi cùng vòng điều khiển CPU.\\}{Các điểm cần đối chiếu khi thay đổi cấu hình.}
+\bkNote{Nếu checksum đúng nhưng kết quả khác, chuyển sang so dữ liệu vào. Kiểm tra số frame, phần padding và kiểu số trước khi kết luận sai khác xuất phát từ mô hình.}
+\subsection*{Ranh giới trách nhiệm}
+Python chuẩn bị đồ thị và thông tin mô tả. Android chọn bộ tệp, tạo phiên và gọi mô hình. Khi thay đổi shape, cần đối chiếu cả hai phía vì tên tệp có thể vẫn giữ nguyên.

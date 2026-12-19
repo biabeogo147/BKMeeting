@@ -1,4 +1,5 @@
 \chapter{Phương pháp thực nghiệm}
+\label{report:ch6}
 \lead{Một phép so sánh cần nêu rõ thứ được giữ cố định, thứ thay đổi và mẫu số. Một trăm lần đo thời gian trên cùng input không cung cấp một trăm bản chép lời độc lập.}
 \section{Mục tiêu và đối chứng}
 RQ1 kiểm tra thay đổi khi dùng mô hình đã lượng tử hóa trước biên dịch. RQ2 kiểm tra hai phương án triển khai trên cùng thiết bị. RQ3 kiểm tra văn bản cuối từ cùng danh sách file âm thanh. Mỗi kết luận ở chương 7 chỉ áp dụng trong phạm vi của phép so sánh tương ứng.
@@ -79,3 +80,14 @@ Bản tổng hợp có thể tính lại thống kê từ JSON. Muốn xuất l�
 Ba tiến trình là ba lần khởi tạo, nhưng các quan sát trong một tiến trình có thể phụ thuộc nhau. Không dùng 300 lượt để suy ra 300 thiết bị độc lập hay độ tin cậy của WER. Thay đổi nhiệt, lịch CPU và trạng thái hệ thống có thể tác động đến từng vòng. Lịch đảo thứ tự giúp giảm một phần ảnh hưởng, chưa cô lập được từng yếu tố.
 
 Phép so chữ khớp tuyệt đối nhạy với một dấu phẩy. Hai chuỗi có thể cùng sai so với người nói. Vì vậy chương sau báo cả vị trí khác biệt và giới hạn của câu trả lời cho từng RQ.
+
+\newpage
+\section*{Kiểm toán phép đo từ tệp đã lưu}
+\subsection*{Từ tiến trình đến thống kê gộp}
+Trước khi gộp, đối chiếu ID mô hình và checksum của bộ đầu vào. Với văn bản, kiểm tra mỗi tệp có đúng 10 dòng mang 10 ID riêng biệt, sau đó ghép các dòng theo ID. Cách này phát hiện trường hợp một mẫu xuất hiện hai lần dù tổng số dòng vẫn bằng 10.
+\tb{p{38mm}YY}{Đại lượng & Mẫu số hoặc số quan sát & Điều cần tránh\\\midrule
+Thời gian gọi & 300 cho từng cấu hình của từng mô hình & Gộp lẫn nhiều mô hình hoặc tính cả warm-up.\\
+PSS, tạo phiên & Ba giá trị cho mỗi chỉ số & Lặp một số đo bộ nhớ thành 100 quan sát.\\
+Khớp văn bản & 10 ID mẫu mỗi lượt so & Đếm hai lượt QNN giống nhau thành 20 bản ghi độc lập.\\
+WER và CER & Tổng đơn vị tham chiếu sau chuẩn hóa & Dùng CPU làm nhãn thật khi thiếu bản chép lời chuẩn.\\}{Đơn vị quan sát thay đổi theo câu hỏi nghiên cứu.}
+\bkNote{Phụ lục D cho phép kiểm tra khác biệt giữa trung vị của ba lượt và trung vị gộp. Để kiểm tra lại phân phối, cần các JSON ngoài Git liệt kê tại Phụ lục C.}

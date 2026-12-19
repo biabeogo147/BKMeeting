@@ -1,0 +1,173 @@
+@inproceedings{jacob2018quantization,
+  author    = {Benoit Jacob and Skirmantas Kligys and Bo Chen and Menglong Zhu and Matthew Tang and Andrew Howard and Hartwig Adam and Dmitry Kalenichenko},
+  title     = {Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference},
+  booktitle = {Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition},
+  year      = {2018},
+  pages     = {2704--2713},
+  doi       = {10.1109/CVPR.2018.00286},
+  url       = {https://openaccess.thecvf.com/content_cvpr_2018/html/Jacob_Quantization_and_Training_CVPR_2018_paper.html}
+}
+
+@article{goldberg1991floatingpoint,
+  author  = {David Goldberg},
+  title   = {What Every Computer Scientist Should Know About Floating-Point Arithmetic},
+  journal = {ACM Computing Surveys},
+  year    = {1991},
+  volume  = {23},
+  number  = {1},
+  pages   = {5--48},
+  doi     = {10.1145/103162.103163}
+}
+
+@article{gholami2021survey,
+  author        = {Amir Gholami and Sehoon Kim and Zhen Dong and Zhewei Yao and Michael W. Mahoney and Kurt Keutzer},
+  title         = {A Survey of Quantization Methods for Efficient Neural Network Inference},
+  year          = {2021},
+  eprint        = {2103.13630},
+  archiveprefix = {arXiv},
+  primaryclass  = {cs.CV},
+  doi           = {10.48550/arXiv.2103.13630}
+}
+
+@article{nagel2021whitepaper,
+  author        = {Markus Nagel and Marios Fournarakis and Rana Ali Amjad and Yelysei Bondarenko and Mart van Baalen and Tijmen Blankevoort},
+  title         = {A White Paper on Neural Network Quantization},
+  year          = {2021},
+  eprint        = {2106.08295},
+  archiveprefix = {arXiv},
+  primaryclass  = {cs.LG},
+  doi           = {10.48550/arXiv.2106.08295}
+}
+
+@online{onnxMatMul,
+  author  = {{ONNX}},
+  title   = {MatMul Operator Documentation},
+  url     = {https://onnx.ai/onnx/operators/onnx__MatMul.html},
+  urldate = {2026-07-22}
+}
+
+@online{onnxGemm,
+  author  = {{ONNX}},
+  title   = {Gemm Operator Documentation},
+  url     = {https://onnx.ai/onnx/operators/onnx__Gemm.html},
+  urldate = {2026-07-22}
+}
+
+@online{onnxQuantizeLinear,
+  author  = {{ONNX}},
+  title   = {QuantizeLinear Operator Documentation},
+  url     = {https://onnx.ai/onnx/operators/onnx__QuantizeLinear.html},
+  urldate = {2026-07-22}
+}
+
+@online{onnxRuntimeQuantization,
+  author   = {{ONNX Runtime}},
+  title    = {Quantize ONNX Models},
+  url      = {https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html},
+  urldate  = {2026-07-22},
+  note     = {Tài liệu trực tuyến hiện hành tại ngày truy cập; mô tả static/dynamic quantization, QDQ/QOperator và calibration methods của ONNX Runtime}
+}
+
+@online{onnxRuntimeQnnEp,
+  author   = {{ONNX Runtime}},
+  title    = {QNN Execution Provider},
+  url      = {https://onnxruntime.ai/docs/execution-providers/QNN-ExecutionProvider.html},
+  urldate  = {2026-07-22},
+  note     = {Tài liệu trực tuyến hiện hành tại ngày truy cập; các phát biểu support chỉ áp dụng trong phạm vi trang và phiên bản tương ứng}
+}
+
+@online{onnxRuntimeEpContext,
+  author   = {{ONNX Runtime}},
+  title    = {ONNX Runtime EP Context Cache Feature Design},
+  url      = {https://onnxruntime.ai/docs/execution-providers/EP-Context-Design.html},
+  urldate  = {2026-07-22},
+  note     = {Tài liệu thiết kế EPContext và compile API hiện hành tại ngày truy cập}
+}
+
+@online{aimetQuantSim,
+  author   = {{Qualcomm Innovation Center}},
+  title    = {AIMET Quantization Simulation Guide},
+  url      = {https://quic.github.io/aimet-pages/releases/latest/tutorials/quantsim.html},
+  urldate  = {2026-07-22},
+  version  = {2.31.0},
+  note     = {Trang latest báo phiên bản AIMET 2.31.0 tại ngày truy cập}
+}
+
+@online{aimetQat,
+  author   = {{Qualcomm Innovation Center}},
+  title    = {AIMET Quantization-Aware Training},
+  url      = {https://quic.github.io/aimet-pages/releases/latest/techniques/qat.html},
+  urldate  = {2026-07-22},
+  version  = {2.31.0}
+}
+
+@online{aimetFeatures,
+  author   = {{Qualcomm Innovation Center}},
+  title    = {AIMET Features and Quantization Tools},
+  url      = {https://quic.github.io/aimet-pages/releases/latest/userguide/quantization_tools.html},
+  urldate  = {2026-07-22},
+  version  = {2.31.0}
+}
+
+@article{bengio2013estimating,
+  author        = {Yoshua Bengio and Nicholas L{\'e}onard and Aaron Courville},
+  title         = {Estimating or Propagating Gradients Through Stochastic Neurons for Conditional Computation},
+  year          = {2013},
+  eprint        = {1308.3432},
+  archiveprefix = {arXiv},
+  primaryclass  = {cs.LG},
+  doi           = {10.48550/arXiv.1308.3432}
+}
+
+@online{qualcommQairtSdk,
+  author   = {{Qualcomm Technologies, Inc.}},
+  title    = {Qualcomm AI Runtime (QAIRT) SDK: Qualcomm Neural Processing SDK for AI Documentation},
+  url      = {https://docs.qualcomm.com/bundle/publicresource/topics/80-63442-10/},
+  urldate  = {2026-07-22},
+  date     = {2026-06-04},
+  number   = {80-63442-10},
+  note     = {Tài liệu chính thức; claim chỉ áp dụng cho revision và phạm vi backend được dẫn}
+}
+
+@article{graves2012transduction,
+  author        = {Alex Graves},
+  title         = {Sequence Transduction with Recurrent Neural Networks},
+  year          = {2012},
+  eprint        = {1211.3711},
+  archiveprefix = {arXiv},
+  primaryclass  = {cs.NE},
+  doi           = {10.48550/arXiv.1211.3711}
+}
+
+@inproceedings{yao2024zipformer,
+  author    = {Zengwei Yao and Liyong Guo and Xiaoyu Yang and Wei Kang and Fangjun Kuang and Yifan Yang and Zengrui Jin and Long Lin and Daniel Povey},
+  title     = {Zipformer: A Faster and Better Encoder for Automatic Speech Recognition},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2024},
+  url       = {https://openreview.net/forum?id=9WD9KwssyT}
+}
+
+@online{nistOpenAsr20,
+  author   = {{National Institute of Standards and Technology}},
+  title    = {OpenASR20 Challenge Results},
+  url      = {https://www.nist.gov/itl/tted/mltg/openasr20-challenge-results},
+  urldate  = {2026-07-22},
+  note     = {Nguồn chính thức liệt kê Word Error Rate là metric chính và Character Error Rate là metric bổ sung}
+}
+
+@online{nistOpenAsr20Plan,
+  author   = {{National Institute of Standards and Technology}},
+  title    = {OpenASR20 Challenge Evaluation Plan, Version 1.5},
+  date     = {2020-10-08},
+  url      = {https://www.nist.gov/system/files/documents/2021/08/03/OpenASR20_EvalPlan_v1_5.pdf},
+  urldate  = {2026-07-22}
+}
+
+@online{torchaudioMelSpectrogram,
+  author   = {{PyTorch}},
+  title    = {MelSpectrogram --- TorchAudio 2.10.0 Documentation},
+  version  = {2.10.0},
+  url      = {https://docs.pytorch.org/audio/stable/generated/torchaudio.transforms.MelSpectrogram.html},
+  urldate  = {2026-07-22},
+  note     = {Tài liệu chính thức mô tả phép ghép Spectrogram và MelScale; tham số mặc định không được xem là cấu hình bắt buộc của project}
+}

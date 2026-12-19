@@ -1,4 +1,5 @@
 \chapter{Kết quả và thảo luận}
+\label{report:ch7}
 \lead{Hai phép đo cho hai góc nhìn. QNN HTP làm giảm thời gian gọi mô hình trên HDK8550. Khi chuyển từ tensor sang âm thanh, hai cấu hình vẫn cho văn bản khác nhau ở hai mẫu.}
 \section{Chất lượng trước khi biên dịch}
 \subsection{Zipformer}
@@ -69,7 +70,7 @@ Giả sử một phiên chỉ được tạo một lần và mỗi lần gọi t
 \]
 Hai đường gặp nhau tại $n\approx2{,}64$. Theo mô hình đơn giản này, từ lần thứ ba chi phí tạo phiên cao hơn được bù bởi phần thời gian tiết kiệm khi gọi encoder.
 
-\pic{\begin{axis}[width=14cm,height=6cm,xmin=0,xmax=6,ymin=0,ymax=3800,xtick={0,1,2,3,4,5,6},xlabel={Số lần gọi encoder},ylabel={Thời gian (ms)},grid=major,grid style={gray!20},legend pos=north west,legend style={font=\small\sffamily,draw=none},tick label style={font=\small\sffamily}]
+\pic{\begin{axis}[width=14cm,height=6cm,xmin=0,xmax=6,ymin=0,ymax=3800,yticklabel style={/pgf/number format/1000 sep={\,}},xtick={0,1,2,3,4,5,6},xlabel={Số lần gọi encoder},ylabel={Thời gian (ms)},grid=major,grid style={gray!20},legend pos=north west,legend style={font=\small\sffamily,draw=none},tick label style={font=\small\sffamily}]
 \addplot[amber,dashed,very thick,domain=0:6]{325.146+536.321*x};
 \addplot[teal,very thick,domain=0:6]{612.405+427.413*x};
 \legend{CPU,HTP}
@@ -128,3 +129,15 @@ RQ3 & 8/10 bản thô và 8/10 văn bản sau VPCD khớp CPU. Hai lượt QNN k
 \term{Khả năng tái lập.} Hồ sơ chứa ID và checksum, nhưng thiếu bộ payload đầy đủ cho việc tái tạo kho Android trên máy hiện tại. Phân tích ở đây kiểm tra số liệu đã lưu. Nó không xác nhận một APK vừa build từ mốc Git mới cho cùng số đo.
 
 \note{Trả lời RQ3}{Mục tiêu ứng dụng khớp FP32 ở 10/10 mẫu vẫn còn mở. Tốc độ đo được đủ để tiếp tục đánh giá QNN, nhưng chưa đủ căn cứ đưa cấu hình đó thành mặc định theo tiêu chí hiện hành. Nên giữ hai mẫu lệch làm trường hợp kiểm thử bắt buộc cho lần cập nhật tiếp theo.}
+
+\newpage
+\section*{Từ sai khác văn bản đến giả thuyết có thể kiểm tra}
+Trong cả hai lượt QNN, các mẫu 1 và 8 đã khác CPU trước VPCD. Kết quả này thu hẹp nơi cần tìm lỗi. Dữ liệu hiện có chưa đủ để kết luận phép tính nào gây khác biệt.
+\tb{p{33mm}YY}{Giả thuyết & Cách kiểm tra tiếp theo & Kết quả cần tìm\\\midrule
+Khác biên VAD & So vị trí cắt trên cùng âm thanh & Khác biệt ở đoạn được chuyển vào encoder.\\
+Khác đặc trưng & Giữ nguyên biên, so log-Mel và chiều dài & Frame đầu tiên có sai khác vượt ngưỡng đã chọn.\\
+Khác điểm token & Giữ nguyên đầu vào encoder và tiền tố & Bước đầu tiên mà thứ tự hai ứng viên thay đổi.\\
+Khác khôi phục & Cố định bản thô và cấu hình VPCD & Sai khác khi hai đầu vào văn bản giống hệt nhau.\\}{Các phép kiểm tra chưa thực hiện.}
+\bkExample{Nếu hai token có điểm 2,52 và 2,49 thì token đầu đứng trước. Với 2,48 và 2,50, thứ tự đảo lại. Đây là ví dụ giả định cho greedy decoding. Beam search còn phụ thuộc điểm của cả giả thuyết.}
+\subsection*{Điều có thể kết luận}
+Tỷ lệ khớp mô tả mức nhất quán với CPU. Muốn biết bản nào ghi đúng ngày tháng, phải so với âm thanh và nhãn độc lập. Tập II, chương 10 giải thích vì sao một thay đổi ở bước đầu có thể ảnh hưởng đến phần còn lại của câu.

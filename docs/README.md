@@ -2,6 +2,22 @@
 
 Đây là entrypoint canonical cho developer và agent. `docs/report/**` là module báo cáo độc lập và không dùng để suy ra current runtime truth.
 
+## Bộ tài liệu kỹ thuật
+
+- [Quy tắc chung](AGENTS.md) và [từ điển](shared/DICTIONARY.md).
+- [Tập I · BKMeeting Technical Report](report/main.pdf) và [hướng dẫn dựng Report](report/README.md).
+- [Tập II · Quantization Guide for Qualcomm NPU](https://github.com/biabeogo147/Quantization-Guide-for-Qualcomm-NPU/tree/docs/handbook). Trong bản clone, dùng docs/quantization-guide/main.pdf tại đúng SHA của submodule. Cần quyền đọc cả hai repo.
+
+Từ gốc BKMeeting, khởi tạo Guide và kiểm tra tài nguyên chung bằng Bash.
+
+~~~bash
+git submodule update --init --recursive
+git submodule status docs/quantization-guide
+python docs/shared/scripts/sync.py
+~~~
+
+Nếu chỉ dựng Report, dùng python docs/shared/scripts/sync.py --report-only. Để cập nhật, chỉnh dữ liệu trong docs/shared, chạy lại lệnh đồng bộ với --write và kiểm tra từng bản dựng. Đẩy nhánh Guide trước khi commit gitlink mới ở repo cha. Muốn trở về phiên bản đã ghi, bảo vệ thay đổi cục bộ trước rồi khởi tạo lại đúng SHA.
+
 ## Tìm theo công việc
 
 - **Model Engineering** · [Chỉ mục](model-engineering/README.md) · [Kiến trúc](model-engineering/architecture.md) · [Zipformer](model-engineering/zipformer-recipe.md) · [VPCD](model-engineering/vpcd-recipe.md)

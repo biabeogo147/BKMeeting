@@ -1,4 +1,5 @@
 \chapter{Tối ưu và biên dịch mô hình}
+\label{report:ch4}
 \lead{Có hai điều kiện riêng cần thỏa mãn. Mô hình phải giữ được đầu ra mong đợi và đồ thị phải biên dịch được cho HTP. Cả hai đều có thể thất bại sau một thay đổi nhỏ.}
 \section{Quy trình từ nguồn đến artifact}
 Trong \texttt{pipeline.py}, recipe là cấu hình xử lý cho một mô hình. Nó mô tả mô hình, shape đầu vào, hành động lượng tử hóa và đích biên dịch. Pipeline nhận các file theo vai trò thay vì dựa vào tên đặt tùy ý. Ở bước đầu, adapter cung cấp ánh xạ giữa vai trò và đường dẫn.
@@ -6,7 +7,7 @@ Trong \texttt{pipeline.py}, recipe là cấu hình xử lý cho một mô hình.
 \input{snippets/guard}
 Nếu thiếu file, hàm dừng trước khi chuẩn bị đồ thị. Khi đầu vào đủ, SHA-256 được tính theo từng vai trò. Sắp xếp theo tên vai trò giúp kết quả ổn định khi thứ tự khai báo thay đổi. Đây là cơ sở để kiểm tra liệu dữ liệu đã dùng ở một bước còn tương ứng với nguồn hiện tại.
 
-\diagram{compile}{Đường đối chứng FP32 và đường AIMET gặp nhau ở bước kiểm tra đầu ra.}
+\diagram{compile}{Sơ đồ đối chiếu FP32 và AIMET. Pipeline xử lý từng cấu hình riêng.}
 
 Ở nhánh FP32, bước quantize được đánh dấu bỏ qua. Ở nhánh AIMET, nhóm kiểm tra mô hình trước khi gửi gói lên AI Hub. Sau biên dịch, nhóm kiểm tra lại trên đầu vào đã giữ và ghi thông tin nhận diện artifact \cite{bk0,bk3}.
 \newpage
@@ -94,3 +95,15 @@ File ONNX vài trăm byte chủ yếu mô tả giao diện với context ngoài.
 
 \section{Kết quả của giai đoạn tối ưu}
 Zipformer tách riêng encoder để biên dịch. VPCD chọn operator trong encoder nhưng biên dịch đồ thị mô hình. Khâu hosted validation kiểm tra năm đầu vào mỗi mô hình. Sau đó mới ghép file CPU, fixture và metadata cho Android. Bằng chứng nhận diện ở phụ lục E cho phép phân biệt hai gói này với các thử nghiệm trước \cite{bk3}. Kiểm tra thiết bị Android dùng HDK8550, không gộp với đích AI Hub.
+
+\newpage
+\section*{Cách kiểm tra quyết định chọn W8A16}
+\lead{Đọc cấu hình, danh sách operator và kết quả chạy thành ba bước riêng. Mỗi bước cho phép trả lời một câu hỏi khác nhau.}
+\tb{p{35mm}YY}{Câu hỏi & Bằng chứng hiện có & Giới hạn\\\midrule
+Đã chọn gì? & MinMax, INT8 cho trọng số, INT16 cho activation và tắt per-channel. & Mô tả cấu hình ở bước chuẩn bị.\\
+Áp dụng ở đâu? & Danh sách MatMul trong encoder được chọn theo tên node. & Số node không bằng số trọng số hằng.\\
+Có chạy trên đích? & Hồ sơ compile, ID và phép thử trên thiết bị được phân tích tại chương 6–7. & Chỉ áp dụng cho phiên bản và đầu vào đã lưu.\\
+Lựa chọn có tối ưu? & Có đối chứng FP32 và kết quả W8A16. & Chưa có so sánh kiểm soát với W8A8 và nhiều phạm vi operator khác.\\}{Phạm vi kết luận của từng nguồn bằng chứng.}
+\subsection*{Nếu cần so sánh với W8A8}
+Cố định mô hình gốc, tập calibration, cách tạo tiền tố VPCD, danh sách operator, cấu hình giải mã và tập đánh giá. Thay đổi độ rộng activation trước. Nếu backend đồng thời thay đổi cách chia đồ thị, cần ghi nhận thay đổi đó khi giải thích thời gian.
+\bkCase{Với VPCD, một phép MatMul có thể nhận hai tensor phát sinh khi chạy. Đếm node trong encoder rồi suy ra số encoding trọng số sẽ bỏ qua trường hợp này. Đối chiếu đoạn mã ở mục 4.6 với số liệu đã lưu.}

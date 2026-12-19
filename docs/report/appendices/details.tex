@@ -94,3 +94,20 @@ Mỗi dòng dưới đây là SHA-256 của một đối tượng riêng. Khi đ
 \par\term{Ứng dụng · cpu.json}\par\nopagebreak{\small\texttt{ac28e9788b6b92e8587ed6ad56f44171967c3608d68c1428818c4397e12c0d68}}
 \par\term{Ứng dụng · npu.json và npu-repeat.json}\par\nopagebreak{\small\texttt{4b2ee7f7fe3524e106a90cdf552dca2edd9f889899977a7c3e660f08e015fe94}}
 \par\term{Ứng dụng · comparison.json}\par\nopagebreak{\small\texttt{b16dc7896df297c5be1860dfa8c1f3267ece557ee429d7176748306b9223a265}}
+
+\chapter{Tra cứu Quantization Guide}
+\lead{Tập II trình bày nguyên lý. Bảng dưới đây giúp tìm bằng chứng tương ứng ở Tập I ngay cả khi đọc ngoại tuyến.}
+\tb{Yll}{Câu hỏi & Tập II & Tập I\\\midrule
+Vì sao giảm số bit chưa đủ để dự đoán tốc độ? & 1–3 & Chương~\ref{report:ch2}\\
+Scale và zero-point ảnh hưởng ra sao? & 4–5 & Chương~\ref{report:ch2}\\
+MatMul được tích lũy và đổi scale thế nào? & 6 & Chương~\ref{report:ch4}\\
+Vì sao cần tiền tố VPCD khi calibration? & 7 & Chương~\ref{report:ch4}\\
+W8A16 có tối ưu cho mọi operator không? & 8 & Chương~\ref{report:ch4}\\
+Xác nhận thực thi trên HTP ở đâu? & 9 & Chương~\ref{report:ch5}–\ref{report:ch6}\\
+Vì sao token thay đổi? & 10 & Chương~\ref{report:ch7}\\
+Khi nào có đủ bằng chứng triển khai? & 11 & Chương~\ref{report:ch8}\\}{Số trong cột Tập II là chương của Guide, phiên bản 1.1.}
+\section*{Ví dụ tra cứu}
+Khi cần đánh giá W8A16, xem cách chọn precision ở Tập II, chương 8. Sau đó kiểm tra danh sách operator ở Tập I, mục 4.6 và thời gian gọi thực đo tại mục 7.3. Phụ lục E cung cấp định danh của các tệp tương ứng.
+\medskip
+
+\href{https://github.com/biabeogo147/Quantization-Guide-for-Qualcomm-NPU/blob/docs/handbook/main.pdf}{Mở Tập II trên nhánh tài liệu}. Để lấy đúng phiên bản đi cùng báo cáo, dùng commit của submodule \path{docs/quantization-guide} trong BKMeeting.

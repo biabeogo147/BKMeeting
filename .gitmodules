@@ -1,0 +1,3 @@
+[submodule "docs/quantization-guide"]
+	path = docs/quantization-guide
+	url = https://github.com/biabeogo147/Quantization-Guide-for-Qualcomm-NPU.git

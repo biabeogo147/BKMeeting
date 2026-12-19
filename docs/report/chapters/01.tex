@@ -1,4 +1,5 @@
 \chapter{Giới thiệu}
+\label{report:ch1}
 \lead{Chỉ một từ khác đi có thể khiến hai bản chép lời ghi hai năm khác nhau. Cần kiểm tra gì khi đưa một phần xử lý lên NPU?}
 \section{Bối cảnh}
 Khi đọc lại bản ghi cuộc họp, người dùng thường tìm một ngày hẹn, con số hoặc quyết định. Họ cần câu có thể đọc ngay, trong khi bộ nhận dạng tiếng nói thường trả về một chuỗi từ. BKMeeting giải quyết hai việc nối tiếp nhau. Zipformer nhận dạng tiếng nói tiếng Việt. VPCD khôi phục dấu câu, cách viết hoa và cách trình bày số.
@@ -21,7 +22,7 @@ FP32 là dạng số thực dấu phẩy động 32 bit. Bản đối chứng d�
 \tb{lYY}{Mã & Câu hỏi & Cách trả lời \\\midrule
 RQ1 & Sau lượng tử hóa, chất lượng Zipformer và đầu ra VPCD thay đổi ra sao? & So Zipformer với bản chép lời chuẩn và VPCD với FP32 ở mục 7.1.\\
 RQ2 & So với CPU, QNN HTP thay đổi thời gian và bộ nhớ thế nào? & So thời gian mỗi lần gọi, bộ nhớ tiến trình và tạo phiên ở mục 7.3–7.5.\\
-RQ3 & Trong 10 file, hai cấu hình khớp nhau ở bao nhiêu mẫu tại mỗi bước trước và sau VPCD? & So chuỗi trước và sau VPCD theo từng mẫu ở mục 7.6–7.7.\\}{Mỗi câu hỏi dùng một đối chứng và một đơn vị quan sát riêng.}
+RQ3 & Trong 10 file, hai cấu hình khớp nhau ở bao nhiêu mẫu tại mỗi bước trước và sau VPCD? & So chuỗi trước và sau VPCD theo từng mẫu ở mục 7.6–7.7.\\}{Đối chứng và đơn vị quan sát theo từng phép so sánh.}
 
 \section{Phạm vi}
 Báo cáo bắt đầu từ các mô hình đã huấn luyện. Quá trình chuẩn bị và đánh giá cục bộ dùng Python, bước biên dịch cho phần cứng sử dụng Qualcomm AI Hub. Ứng dụng thực hiện nhận dạng trên Android. Màn hình mặc định cho chọn âm thanh mẫu. Việc có mã thu microphone chưa chứng minh chất lượng của một phiên họp trực tiếp kéo dài.
@@ -31,3 +32,15 @@ Báo cáo bắt đầu từ các mô hình đã huấn luyện. Quá trình chu�
 
 \section{Cách đọc báo cáo}
 Chương 2 giải thích thuật ngữ. Chương 3 mô tả kiến trúc. Chương 4 và 5 lần theo mô hình từ đồ thị đến ứng dụng. Chương 6 xác định phép đo, chương 7 phân tích kết quả và chương 8 đề xuất thứ tự kiểm chứng tiếp theo.
+
+\newpage
+\section*{Từ câu hỏi đến bằng chứng}
+\lead{Khi người dùng nói ứng dụng chậm, câu hỏi đầu tiên là họ chờ thao tác nào. Khi họ nói bản chép lời sai, cần xác định phiên bản văn bản đang đọc.}
+\tb{p{37mm}YY}{Tình huống & Quan sát cần giữ & Nơi kiểm tra\\\midrule
+Chờ lâu khi mở ứng dụng & Thời điểm nạp tệp và tạo phiên từng thành phần & Chi phí tạo phiên ở chương 7 chỉ giải thích một phần quá trình khởi động.\\
+Chữ xuất hiện rồi thay đổi & Chuỗi tạm, bản thô và kết quả sau VPCD & Chương 5 mô tả thời điểm chốt đoạn.\\
+Một ngày tháng khác nhau & Âm thanh gốc và hai trường văn bản của cùng mẫu & Chương 7 chỉ ra vị trí khác nhau. Cần nghe bản ghi để lập nhãn.\\
+Nghi ngờ CPU xử lý thay HTP & Cấu hình phiên và bằng chứng phân công thực thi & Chương 6 mô tả kiểm tra trên thiết bị.\\}{Cách chọn dữ liệu trước khi đưa ra kết luận.}
+\bkNote{Để kiểm tra một kết luận, bắt đầu bằng tên khối được đo và đơn vị quan sát. Trong báo cáo này một lần gọi VPCD có thể chỉ là một bước trong quá trình khôi phục cả câu.}
+\subsection*{Quan hệ với Tập II}
+Tập II giải thích cách chọn miền lượng tử hóa và cách đọc bằng chứng thực thi. Phụ lục F của tập này nối các câu hỏi kỹ thuật với từng chương của Guide. Các số đo BKMeeting được giữ tại Tập I để có thể xem cùng điều kiện thử nghiệm.
